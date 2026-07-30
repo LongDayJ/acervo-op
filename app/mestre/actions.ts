@@ -137,6 +137,25 @@ export async function deleteOrigem(id: number): Promise<{ error?: string }> {
   return {}
 }
 
+// ─── ARMAS ───────────────────────────────────────────────────────────────────
+export async function createArma(data: object): Promise<{ data?: object; error?: string }> {
+  const res = await authFetch('/armas', 'POST', data)
+  if (!res.ok) return { error: extractMessage(await res.text()) }
+  return { data: await res.json() }
+}
+
+export async function updateArma(id: number, data: object): Promise<{ data?: object; error?: string }> {
+  const res = await authFetch(`/armas/${id}`, 'PATCH', data)
+  if (!res.ok) return { error: extractMessage(await res.text()) }
+  return { data: await res.json() }
+}
+
+export async function deleteArma(id: number): Promise<{ error?: string }> {
+  const res = await authFetch(`/armas/${id}`, 'DELETE')
+  if (!res.ok) return { error: extractMessage(await res.text()) }
+  return {}
+}
+
 // ─── USUARIOS ────────────────────────────────────────────────────────────────
 export async function createUsuario(data: { name: string; surname?: string; email: string; password: string; roleId?: number }) {
   const cookieStore = await cookies()

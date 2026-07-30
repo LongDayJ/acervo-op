@@ -21,7 +21,7 @@ async function fetchAll() {
     return []
   }
 
-  const [fontes, rituais, poderes, origens, elementos, usuarios, roles, classes, trilhas] = await Promise.all([
+  const [fontes, rituais, poderes, origens, elementos, usuarios, roles, classes, trilhas, armas] = await Promise.all([
     fetch(`${API}/fontes`,    { cache: 'no-store' }).then(safe).catch(() => []),
     fetch(`${API}/rituais`,   { cache: 'no-store' }).then(safe).catch(() => []),
     fetch(`${API}/poderes`,   { cache: 'no-store' }).then(safe).catch(() => []),
@@ -31,8 +31,9 @@ async function fetchAll() {
     fetch(`${API}/roles`,      { cache: 'no-store', headers: authHeaders }).then((r) => safeLog(r, '/roles')).catch((e) => { console.error('[fetchAll] /roles', e); return [] }),
     fetch(`${API}/classes`,   { cache: 'no-store' }).then(safe).catch(() => []).then((list: any[]) => list.sort((a, b) => ['combatente','especialista','ocultista','sobrevivente'].indexOf(a.slug) - ['combatente','especialista','ocultista','sobrevivente'].indexOf(b.slug))),
     fetch(`${API}/trilhas`,   { cache: 'no-store' }).then(safe).catch(() => []),
+    fetch(`${API}/armas`,     { cache: 'no-store' }).then(safe).catch(() => []),
   ])
-  return { fontes, rituais, poderes, origens, elementos, usuarios, roles, classes, trilhas }
+  return { fontes, rituais, poderes, origens, elementos, usuarios, roles, classes, trilhas, armas }
 }
 
 export default async function MestrePage() {

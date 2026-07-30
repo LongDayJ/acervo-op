@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rituais — Ordem Paranormal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            bg:       '#0c0c0e',
+            surface:  '#141416',
+            card:     '#1a1a1c',
+            border:   '#27272a',
+            muted:    '#52525b',
+            subtle:   '#71717a',
+            text:     '#fafafa',
+            'text-2': '#a1a1aa',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { font-family: 'Inter', sans-serif; }
+    body { background: #0c0c0e; color: #fafafa; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 2px; }
+
+    /* Element accent colors */
+    .el-morte     { color: #a1a1aa; }
+    .el-sangue    { color: #f87171; }
+    .el-energia   { color: #c084fc; }
+    .el-conhecimento { color: #facc15; }
+
+    .dot-morte     { background: #737373; }
+    .dot-sangue    { background: #ef4444; }
+    .dot-energia   { background: #a855f7; }
+    .dot-conhecimento { background: #eab308; }
+
+    .badge-morte     { background: #1c1c1e; color: #a1a1aa; border-color: #3f3f46; }
+    .badge-sangue    { background: #1f1315; color: #f87171; border-color: #450a0a; }
+    .badge-energia   { background: #1a1127; color: #c084fc; border-color: #3b0764; }
+    .badge-conhecimento { background: #1c1a0e; color: #facc15; border-color: #422006; }
+
+    .bar-morte     { border-left-color: #737373; }
+    .bar-sangue    { border-left-color: #ef4444; }
+    .bar-energia   { border-left-color: #a855f7; }
+    .bar-conhecimento { border-left-color: #eab308; }
+
+    /* Card grid item */
+    .ritual-card {
+      background: #141416;
+      border: 1px solid #27272a;
+      border-top: 2px solid transparent;
+      border-radius: 6px;
+      padding: 14px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: left;
+    }
+    .ritual-card:hover { background: #1a1a1c; }
+    .ritual-card.active { background: #1e1e20; border-color: #3f3f46; }
+
+    /* Detail transition */
+    #detail-pane { transition: opacity 0.2s; }
+    #detail-pane.fading { opacity: 0; }
+
+    /* Filter pill */
+    .pill {
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid #27272a;
+      font-size: 12px;
+      font-weight: 500;
+      color: #71717a;
+      background: #141416;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+    .pill:hover { color: #fafafa; border-color: #52525b; }
+    .pill.active { background: #1e1e20; color: #fafafa; border-color: #52525b; }
+
+    /* Stat cell */
+    .stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: #52525b; font-weight: 600; margin-bottom: 4px; }
+    .stat-value { font-size: 14px; font-weight: 600; color: #fafafa; }
+
+    /* Mod row */
+    .mod-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-radius: 6px;
+      background: #141416;
+      border: 1px solid #27272a;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .mod-row:hover { background: #1e1e20; }
+  </style>
+</head>
+<body class="dark">
+
+  <!-- Nav -->
+  <nav style="height:52px; background:#0c0c0e; border-bottom:1px solid #27272a; display:flex; align-items:center; justify-content:space-between; padding:0 24px; flex-shrink:0;">
+    <div style="display:flex; align-items:center; gap:8px;">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a1a1aa" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      <span style="font-size:13px; font-weight:600; color:#fafafa; letter-spacing:-0.01em;">Compêndio</span>
+      <span style="color:#27272a; margin:0 4px;">·</span>
+      <span style="font-size:12px; color:#52525b;">Ordem Paranormal</span>
+    </div>
+    <div style="display:flex; align-items:center; gap:24px;">
+      <a href="#" style="font-size:12px; font-weight:500; color:#52525b; text-decoration:none;">Início</a>
+      <a href="#" style="font-size:12px; font-weight:500; color:#52525b; text-decoration:none;">Origens</a>
+      <a href="#" style="font-size:12px; font-weight:500; color:#52525b; text-decoration:none;">Poderes</a>
+      <a href="#" style="font-size:12px; font-weight:600; color:#fafafa; text-decoration:none; border-bottom:2px solid #fafafa; padding-bottom:2px;">Rituais</a>
+      <a href="#" style="font-size:12px; font-weight:500; color:#52525b; text-decoration:none;">Armas</a>
+    </div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <button style="background:none; border:none; cursor:pointer; color:#52525b; display:flex; align-items:center;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+      </button>
+      <button style="background:none; border:none; cursor:pointer; color:#52525b; display:flex; align-items:center;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <div style="flex:1; display:flex; overflow:hidden; min-height:0;">
+
+    <!-- Left: list -->
+    <div style="width:50%; border-right:1px solid #27272a; display:flex; flex-direction:column; overflow:hidden;">
+
+      <!-- Header -->
+      <div style="padding:20px 20px 0; flex-shrink:0;">
+        <div style="margin-bottom:16px;">
+          <h1 style="font-size:16px; font-weight:700; color:#fafafa; margin:0 0 2px;">Rituais</h1>
+          <p style="font-size:12px; color:#52525b; margin:0;" id="count-label">84 rituais no compêndio</p>
+        </div>
+
+        <!-- Search -->
+        <div style="position:relative; margin-bottom:12px;">
+          <svg style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#52525b;" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Buscar..."
+            oninput="filterRituais()"
+            style="width:100%; height:32px; background:#141416; border:1px solid #27272a; border-radius:6px; padding:0 10px 0 32px; font-size:13px; color:#fafafa; outline:none; box-sizing:border-box;"
+            onfocus="this.style.borderColor='#52525b'" onblur="this.style.borderColor='#27272a'"
+          />
+        </div>
+
+        <!-- Filters -->
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;">
+          <button class="pill active" onclick="filterCircle(this, '')" id="circle-all">Todos</button>
+          <button class="pill" onclick="filterCircle(this, '1')">1°</button>
+          <button class="pill" onclick="filterCircle(this, '2')">2°</button>
+          <button class="pill" onclick="filterCircle(this, '3')">3°</button>
+          <button class="pill" onclick="filterCircle(this, '4')">4°</button>
+          <span style="width:1px; background:#27272a; margin:0 2px;"></span>
+          <button class="pill" onclick="filterElemento(this, '')">Todos</button>
+          <button class="pill" onclick="filterElemento(this, 'morte')"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#737373; margin-right:5px; vertical-align:middle;"></span>Morte</button>
+          <button class="pill" onclick="filterElemento(this, 'sangue')"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#ef4444; margin-right:5px; vertical-align:middle;"></span>Sangue</button>
+          <button class="pill" onclick="filterElemento(this, 'energia')"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#a855f7; margin-right:5px; vertical-align:middle;"></span>Energia</button>
+          <button class="pill" onclick="filterElemento(this, 'conhecimento')"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#eab308; margin-right:5px; vertical-align:middle;"></span>Conhecimento</button>
+        </div>
+      </div>
+
+      <!-- List -->
+      <div id="ritual-list" style="flex:1; overflow-y:auto; padding:0 20px 16px;">
+      </div>
+    </div>
+
+    <!-- Right: detail -->
+    <div id="detail-pane" style="flex:1; overflow-y:auto; padding:28px 32px;">
+      <div id="detail-inner">
+        <!-- Filled by JS -->
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ── Data ──────────────────────────────────────────────────────────────────
+
+    const RITUAIS = [
+      {
+        id: 'decadencia',
+        nome: 'Decadência',
+        elemento: 'morte',
+        circulo: 1,
+        fonte: 'Livro Básico',
+        descricao: 'Acelera o tempo ao redor do alvo, fazendo a entropia consumi-lo rapidamente. O alvo sofre 2d8 de dano de Morte e envelhece visivelmente.',
+        execucao: 'Padrão',
+        alcance: 'Toque',
+        alvo: '1 ser',
+        duracao: 'Instantânea',
+        modificacoes: [
+          { nome: 'Discente', pe: 2, requisito: 'Muda alcance para Curto' },
+        ],
+      },
+      {
+        id: 'amaldicoar_arma',
+        nome: 'Amaldiçoar Arma',
+        elemento: 'sangue',
+        circulo: 1,
+        fonte: 'Livro Básico',
+        descricao: 'Quando aprender este ritual, escolha um elemento entre Conhecimento, Energia, Morte e Sangue. Este ritual passa a ser do elemento escolhido. Você imbui a arma ou munições com o elemento, fazendo com que causem +1d6 de dano do tipo do elemento.',
+        execucao: 'Padrão',
+        alcance: 'Toque',
+        alvo: '1 arma ou munição',
+        duracao: 'Cena',
+        modificacoes: [
+          { nome: 'Discente',    pe: 2, requisito: '2º círculo' },
+          { nome: 'Verdadeiro',  pe: 5, requisito: '3º círculo, Afinidade' },
+        ],
+      },
+      {
+        id: 'eletrocussao',
+        nome: 'Eletrocussão',
+        elemento: 'energia',
+        circulo: 2,
+        fonte: 'Sobrevivendo ao Horror',
+        descricao: 'Dispara um arco de energia letal que salta entre inimigos próximos. O alvo e até 2 seres adjacentes sofrem 2d6 de dano de Energia.',
+        execucao: 'Padrão',
+        alcance: 'Médio',
+        alvo: 'Até 3 seres',
+        duracao: 'Instantânea',
+        modificacoes: [],
+      },
+      {
+        id: 'terceiro_olho',
+        nome: 'Terceiro Olho',
+        elemento: 'conhecimento',
+        circulo: 1,
+        fonte: 'Livro Básico',
+        descricao: 'Permite enxergar auras paranormais, revelando entidades invisíveis e rastros de rituais recentes no ambiente. A mente se expande para perceber o outro lado.',
+        execucao: 'Livre',
+        alcance: 'Pessoal',
+        alvo: 'Você',
+        duracao: 'Cena',
+        modificacoes: [],
+      },
+      {
+        id: 'chamas_fantasmas',
+        nome: 'Chamas Fantasmas',
+        elemento: 'morte',
+        circulo: 2,
+        fonte: 'Livro Básico',
+        descricao: 'Você conjura labaredas espectrais invisíveis para olhos comuns. Causam 2d6 de dano de Morte em um alvo à distância.',
+        execucao: 'Padrão',
+        alcance: 'Médio',
+        alvo: '1 ser',
+        duracao: 'Instantânea',
+        modificacoes: [
+          { nome: 'Discente', pe: 2, requisito: 'Muda para área de Curto' },
+        ],
+      },
+      {
+        id: 'corrente_vermelha',
+        nome: 'Corrente Vermelha',
+        elemento: 'sangue',
+        circulo: 3,
+        fonte: 'Livro Básico',
+        descricao: 'Drena a vitalidade do alvo. O alvo sofre 3d8 de dano de Sangue e você recupera PV iguais à metade do dano causado.',
+        execucao: 'Padrão',
+        alcance: 'Curto',
+        alvo: '1 ser',
+        duracao: 'Instantânea',
+        modificacoes: [
+          { nome: 'Verdadeiro', pe: 4, requisito: 'Afinidade em Sangue' },
+        ],
+      },
+      {
+        id: 'praga',
+        nome: 'Praga',
+        elemento: 'morte',
+        circulo: 4,
+        fonte: 'Livro Básico',
+        descricao: 'Amaldiçoa o alvo com uma doença sobrenatural. O alvo fica envenenado e sofre 1d6 de dano de Morte no início de cada turno.',
+        execucao: 'Padrão',
+        alcance: 'Médio',
+        alvo: '1 ser',
+        duracao: 'Sustentada',
+        modificacoes: [],
+      },
+    ]
+
+    // ── State ─────────────────────────────────────────────────────────────────
+
+    let selectedId    = RITUAIS[1].id
+    let filterCircle  = ''
+    let filterElemVal = ''
+    let searchQuery   = ''
+
+    // ── Element config ────────────────────────────────────────────────────────
+
+    const EL = {
+      morte:       { label: 'Morte',       dot: '#737373', text: '#a1a1aa', bg: '#1c1c1e', border: '#3f3f46' },
+      sangue:      { label: 'Sangue',      dot: '#ef4444', text: '#f87171', bg: '#1f1315', border: '#450a0a' },
+      energia:     { label: 'Energia',     dot: '#a855f7', text: '#c084fc', bg: '#1a1127', border: '#3b0764' },
+      conhecimento:{ label: 'Conhecimento',dot: '#eab308', text: '#facc15', bg: '#1c1a0e', border: '#422006' },
+    }
+
+    function elDot(el) {
+      const c = EL[el]
+      return `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${c.dot};flex-shrink:0;margin-top:1px;"></span>`
+    }
+
+    function elBadge(el) {
+      const c = EL[el]
+      return `<span style="padding:2px 8px;border-radius:4px;background:${c.bg};border:1px solid ${c.border};color:${c.text};font-size:11px;font-weight:600;">${c.label}</span>`
+    }
+
+    // ── Render list ───────────────────────────────────────────────────────────
+
+    function renderList() {
+      const list = document.getElementById('ritual-list')
+      const q = searchQuery.toLowerCase()
+
+      const filtered = RITUAIS.filter(r => {
+        if (filterCircle && String(r.circulo) !== filterCircle) return false
+        if (filterElemVal && r.elemento !== filterElemVal) return false
+        if (q && !r.nome.toLowerCase().includes(q)) return false
+        return true
+      })
+
+      document.getElementById('count-label').textContent =
+        filtered.length === RITUAIS.length
+          ? `${RITUAIS.length} rituais no compêndio`
+          : `${filtered.length} de ${RITUAIS.length} rituais`
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<p style="font-size:13px;color:#52525b;padding:24px 12px;">Nenhum ritual encontrado.</p>`
+        return
+      }
+
+      const grid = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 0 16px;">${
+        filtered.map(r => {
+          const active = r.id === selectedId
+          const c = EL[r.elemento]
+          return `
+            <button
+              class="ritual-card${active ? ' active' : ''}"
+              style="border-top-color:${c.dot};"
+              onclick="selectRitual('${r.id}')"
+            >
+              <!-- Name + circle -->
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+                <span style="font-size:13px;font-weight:600;color:#fafafa;line-height:1.3;text-align:left;">${r.nome}</span>
+                <span style="flex-shrink:0;width:20px;height:20px;border-radius:50%;border:1px solid #3f3f46;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:#a1a1aa;">${r.circulo}</span>
+              </div>
+
+              <!-- Badges -->
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                <span style="padding:2px 7px;border-radius:4px;background:${c.bg};border:1px solid ${c.border};color:${c.text};font-size:10px;font-weight:600;">${c.label}</span>
+                <span style="padding:2px 7px;border-radius:4px;background:#141416;border:1px solid #3f3f46;color:#71717a;font-size:10px;font-weight:500;">${r.circulo}º Círculo</span>
+              </div>
+
+              <!-- Source -->
+              <div style="display:flex;align-items:center;gap:5px;margin-top:auto;padding-top:6px;border-top:1px solid #1f1f22;">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#52525b" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                <span style="font-size:10px;color:#52525b;text-transform:uppercase;letter-spacing:0.05em;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.fonte}</span>
+              </div>
+            </button>
+          `
+        }).join('')
+      }</div>`
+
+      list.innerHTML = grid
+    }
+
+    // ── Render detail ─────────────────────────────────────────────────────────
+
+    function renderDetail() {
+      const r = RITUAIS.find(x => x.id === selectedId)
+      if (!r) return
+
+      const c = EL[r.elemento]
+
+      const modsHtml = r.modificacoes.length === 0 ? '' : `
+        <div style="margin-top:24px;">
+          <p style="font-size:10px;text-transform:uppercase;letter-spacing:0.1em;color:#52525b;font-weight:600;margin:0 0 10px;">Modificações</p>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            ${r.modificacoes.map(m => `
+              <div class="mod-row">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <span style="font-size:13px;font-weight:600;color:${c.text};">${m.nome}</span>
+                  <span style="padding:1px 7px;border-radius:4px;background:#1a1a1c;border:1px solid #27272a;font-size:11px;color:#a1a1aa;">+${m.pe} PE</span>
+                </div>
+                <span style="font-size:11px;color:#52525b;">${m.requisito}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `
+
+      document.getElementById('detail-inner').innerHTML = `
+        <!-- Header row: meta + symbol -->
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px;">
+          <div style="flex:1;">
+            <!-- Element + badges -->
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+              ${elBadge(r.elemento)}
+              <span style="font-size:12px;color:#52525b;padding:2px 8px;border-radius:4px;border:1px solid #27272a;background:#141416;">${r.circulo}º Círculo</span>
+              <span style="font-size:12px;color:#3f3f46;">·</span>
+              <span style="font-size:12px;color:#52525b;">${r.fonte}</span>
+            </div>
+            <h2 style="font-size:22px;font-weight:700;color:#fafafa;margin:0;letter-spacing:-0.02em;line-height:1.2;">${r.nome}</h2>
+          </div>
+
+          <!-- Symbol placeholder -->
+          <div style="flex-shrink:0;width:200px;height:200px;border-radius:8px;background:#141416;border:1px solid #27272a;display:flex;align-items:center;justify-content:center;opacity:0.7;">
+            <svg width="200" height="200" viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <!-- Outer circle -->
+              <circle cx="28" cy="28" r="25" stroke="${c.dot}" stroke-width="1" opacity="0.5"/>
+              <!-- Inner circle -->
+              <circle cx="28" cy="28" r="16" stroke="${c.dot}" stroke-width="0.75" opacity="0.4"/>
+              <!-- Pentagrama -->
+              <polygon
+                points="28,6 33.5,22.5 50,22.5 36.5,32.5 42,49 28,39 14,49 19.5,32.5 6,22.5 22.5,22.5"
+                stroke="${c.dot}" stroke-width="0.75" fill="none" opacity="0.35"
+              />
+              <!-- Center dot -->
+              <circle cx="28" cy="28" r="2" fill="${c.dot}" opacity="0.5"/>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Description -->
+        <p style="font-size:14px;color:#a1a1aa;line-height:1.65;margin:0;max-width:520px;">${r.descricao}</p>
+
+        <!-- Divider -->
+        <div style="height:1px;background:#1f1f22;margin:20px 0;"></div>
+
+        <!-- Stats -->
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:0;">
+          ${[
+            ['Execução', r.execucao],
+            ['Alcance',  r.alcance],
+            ['Alvo',     r.alvo],
+            ['Duração',  r.duracao],
+          ].map(([label, val], i) => `
+            <div style="padding:12px 0;${i < 3 ? 'border-right:1px solid #1f1f22;padding-right:16px;margin-right:16px;' : ''}">
+              <p class="stat-label">${label}</p>
+              <p class="stat-value">${val}</p>
+            </div>
+          `).join('')}
+        </div>
+
+        ${modsHtml}
+      `
+    }
+
+    // ── Interactions ──────────────────────────────────────────────────────────
+
+    function selectRitual(id) {
+      selectedId = id
+      const pane = document.getElementById('detail-pane')
+      pane.classList.add('fading')
+      setTimeout(() => {
+        renderDetail()
+        renderList()
+        pane.classList.remove('fading')
+      }, 150)
+    }
+
+    window.filterCircle = function(btn, val) {
+      filterCircle = val
+      document.querySelectorAll('[onclick^="filterCircle"]').forEach(b => b.classList.remove('active'))
+      btn.classList.add('active')
+      filterRituais()
+    }
+
+    window.filterElemento = function(btn, val) {
+      filterElemVal = val
+      document.querySelectorAll('[onclick^="filterElemento"]').forEach(b => b.classList.remove('active'))
+      btn.classList.add('active')
+      filterRituais()
+    }
+
+    function filterRituais() {
+      searchQuery = document.getElementById('search-input').value
+      renderList()
+    }
+
+    // ── Init ──────────────────────────────────────────────────────────────────
+
+    renderList()
+    renderDetail()
+  </script>
+</body>
+</html>

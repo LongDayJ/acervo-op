@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { BookOpen, Users, Zap, Route, ArrowRight } from 'lucide-react'
+import { BookOpen, Users, Zap, Route, Sword, ArrowRight } from 'lucide-react'
 
 const sections = [
   {
@@ -38,6 +38,15 @@ const sections = [
     bg: 'bg-fuchsia-50 hover:bg-fuchsia-100 dark:bg-fuchsia-950/35 dark:hover:bg-fuchsia-950/55',
     border: 'border-fuchsia-200 hover:border-fuchsia-300 dark:border-fuchsia-900/35 dark:hover:border-fuchsia-700/45',
   },
+  {
+    href: '/armas',
+    icon: Sword,
+    label: 'Armas',
+    description: 'Tabela de armas com dano, crítico, alcance e modificações.',
+    accent: 'text-red-600 dark:text-red-400',
+    bg: 'bg-red-50 hover:bg-red-100 dark:bg-red-950/35 dark:hover:bg-red-950/55',
+    border: 'border-red-200 hover:border-red-300 dark:border-red-900/35 dark:hover:border-red-700/45',
+  },
 ]
 
 export default function HomePage() {
@@ -53,7 +62,7 @@ export default function HomePage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {sections.map(({ href, icon: Icon, label, description, accent, bg, border }) => (
             <Link
               key={href}

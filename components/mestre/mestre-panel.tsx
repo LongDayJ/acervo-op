@@ -10,6 +10,7 @@ import {
   createPoder, updatePoder, deletePoder,
   createTrilha, updateTrilha, deleteTrilha,
   createOrigem, updateOrigem, deleteOrigem,
+  createArma, updateArma, deleteArma,
   createUsuario, updateUsuario, deleteUsuario,
 } from '@/app/mestre/actions'
 
@@ -61,6 +62,17 @@ interface TrilhaLocal {
   classe: ClasseLocal; fonte: Fonte; habilidades: TrilhaHabilidadeLocal[]
 }
 
+interface ArmaLocal {
+  id: number; slug: string; nome: string; descricao: string | null; paranormal: boolean
+  proficiencia: string; tipoCombate: string; subtipo: string | null; empunhadura: string
+  danoUmaMao: string | null; danoDuasMaos: string | null
+  criticoMargem: number; criticoMulti: number
+  alcance: string | null; tipoDano: string
+  agil: boolean; automatica: boolean; acoplavel: boolean
+  espacos: number; capacidade: number | null
+  fonte: Fonte
+}
+
 interface Props {
   fontes: Fonte[]
   rituais: Ritual[]
@@ -71,6 +83,7 @@ interface Props {
   roles: RoleOption[]
   classes: ClasseLocal[]
   trilhas: TrilhaLocal[]
+  armas: ArmaLocal[]
   currentUserId: number
   canManageUsers: boolean
 }
@@ -328,7 +341,7 @@ function EntityTable<T extends { id: number }>({
 
 // --- TABS --------------------------------------------------------------------
 
-type Tab = 'elementos' | 'fontes' | 'rituais' | 'poderes' | 'trilhas' | 'origens' | 'usuarios'
+type Tab = 'elementos' | 'fontes' | 'rituais' | 'poderes' | 'trilhas' | 'origens' | 'armas' | 'usuarios'
 const TABS: { id: Tab; label: string }[] = [
   { id: 'elementos', label: 'Elementos' },
   { id: 'fontes',    label: 'Fontes'    },
@@ -336,6 +349,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'poderes',   label: 'Poderes'   },
   { id: 'trilhas',   label: 'Trilhas'   },
   { id: 'origens',   label: 'Origens'   },
+  { id: 'armas',     label: 'Armas'     },
   { id: 'usuarios',  label: 'Usuarios'  },
 ]
 
@@ -1376,9 +1390,252 @@ function UsuariosTab({ usuarios: initial, roles, currentUserId, canManageUsers }
   )
 }
 
+// --- ARMAS TAB ---------------------------------------------------------------
+
+const PROFICIENCIAS_OPT = ['simples', 'tatica', 'pesada'] as const
+const TIPOS_COMBATE_OPT = ['corpo_a_corpo', 'distancia'] as const
+const SUBTIPOS_OPT      = ['arremesso', 'disparo', 'fogo'] as const
+const EMPUNHADURAS_OPT  = ['leve', 'uma_mao', 'duas_maos', 'versatil'] as const
+const ALCANCES_OPT      = ['curto', 'medio', 'longo', 'extremo'] as const
+const TIPOS_DANO_OPT    = ['corte', 'impacto', 'perfuracao', 'balistico', 'fogo'] as const
+const MARGENS_OPT       = [20, 19, 18] as const
+const MULTIS_OPT        = [2, 3, 4] as const
+
+const BLANK_ARMA = {
+  nome: '', descricao: '', slug: '',
+  paranormal: false, fonteId: '',
+  proficiencia: 'simples', tipoCombate: 'corpo_a_corpo',
+  subtipo: '', empunhadura: 'uma_mao',
+  danoUmaMao: '', danoDuasMaos: '',
+  criticoMargem: 20, criticoMulti: 2,
+  alcance: '', tipoDano: 'corte',
+  agil: false, automatica: false, acoplavel: false,
+  espacos: 1, capacidade: '',
+}
+
+type ArmaForm = typeof BLANK_ARMA
+
+function ArmasTab({ armas: initial, fontes }: { armas: ArmaLocal[]; fontes: Fonte[] }) {
+  const [armas, setArmas] = useState(initial)
+  const [modal, setModal] = useState<'create' | ArmaLocal | null>(null)
+  const [isPending, start] = useTransition()
+  const [err, setErr] = useState<string | null>(null)
+  const [form, setForm] = useState<ArmaForm>(BLANK_ARMA)
+
+  const f = (k: keyof ArmaForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    setForm((prev) => ({ ...prev, [k]: e.target.value }))
+  const fBool = (k: keyof ArmaForm) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setForm((prev) => ({ ...prev, [k]: e.target.checked }))
+  const fNum = (k: keyof ArmaForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setForm((prev) => ({ ...prev, [k]: Number(e.target.value) }))
+
+  function toPayload(form: ArmaForm) {
+    return {
+      nome:          form.nome.trim(),
+      slug:          form.slug.trim() || undefined,
+      descricao:     form.descricao.trim() || null,
+      paranormal:    form.paranormal,
+      fonteId:       Number(form.fonteId),
+      proficiencia:  form.proficiencia,
+      tipoCombate:   form.tipoCombate,
+      subtipo:       form.subtipo || null,
+      empunhadura:   form.empunhadura,
+      danoUmaMao:    form.danoUmaMao.trim() || null,
+      danoDuasMaos:  form.danoDuasMaos.trim() || null,
+      criticoMargem: form.criticoMargem,
+      criticoMulti:  form.criticoMulti,
+      alcance:       form.alcance || null,
+      tipoDano:      form.tipoDano,
+      agil:          form.agil,
+      automatica:    form.automatica,
+      acoplavel:     form.acoplavel,
+      espacos:       Number(form.espacos),
+      capacidade:    form.capacidade !== '' ? Number(form.capacidade) : null,
+    }
+  }
+
+  function openCreate() { setForm(BLANK_ARMA); setModal('create'); setErr(null) }
+  function openEdit(a: ArmaLocal) {
+    setForm({
+      nome: a.nome, descricao: a.descricao ?? '', slug: a.slug,
+      paranormal: a.paranormal, fonteId: String(a.fonte.id),
+      proficiencia: a.proficiencia, tipoCombate: a.tipoCombate,
+      subtipo: a.subtipo ?? '', empunhadura: a.empunhadura,
+      danoUmaMao: a.danoUmaMao ?? '', danoDuasMaos: a.danoDuasMaos ?? '',
+      criticoMargem: a.criticoMargem, criticoMulti: a.criticoMulti,
+      alcance: a.alcance ?? '', tipoDano: a.tipoDano,
+      agil: a.agil, automatica: a.automatica, acoplavel: a.acoplavel,
+      espacos: a.espacos, capacidade: a.capacidade !== null ? String(a.capacidade) : '',
+    })
+    setModal(a); setErr(null)
+  }
+
+  function handleSubmit() {
+    setErr(null)
+    if (!form.nome.trim()) { setErr('Nome obrigatório'); return }
+    if (!form.fonteId) { setErr('Fonte obrigatória'); return }
+    const payload = toPayload(form)
+    start(async () => {
+      if (typeof modal === 'string') {
+        const result = await createArma(payload)
+        if (result.error) { setErr(result.error); return }
+        setArmas((prev) => [...prev, result.data as ArmaLocal])
+      } else if (modal) {
+        const result = await updateArma(modal.id, payload)
+        if (result.error) { setErr(result.error); return }
+        const updated = result.data as ArmaLocal
+        setArmas((prev) => prev.map((a) => a.id === updated.id ? updated : a))
+      }
+      setModal(null)
+    })
+  }
+
+  function handleDelete(id: number) {
+    if (!confirm('Deletar esta arma?')) return
+    start(async () => {
+      const result = await deleteArma(id)
+      if (result.error) { alert(result.error); return }
+      setArmas((prev) => prev.filter((a) => a.id !== id))
+    })
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">{armas.length} arma(s) cadastrada(s)</p>
+        <button onClick={openCreate} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary/15 border border-primary/30 text-primary text-xs font-medium hover:bg-primary/25 transition-colors">
+          <Plus className="h-3.5 w-3.5" /> Adicionar
+        </button>
+      </div>
+
+      <EntityTable
+        columns={[
+          { key: 'nome',  label: 'Nome', render: (a) => <span className="font-medium">{a.nome}{a.paranormal && <span className="ml-1.5 text-[10px] text-violet-400">paranormal</span>}</span> },
+          { key: 'prof',  label: 'Prof.', render: (a) => <span className="text-xs text-muted-foreground capitalize">{a.proficiencia}</span> },
+          { key: 'dano',  label: 'Dano', render: (a) => <span className="font-mono text-xs">{a.danoUmaMao ?? a.danoDuasMaos ?? '—'}</span> },
+          { key: 'tipo',  label: 'Tipo', render: (a) => <span className="text-xs text-muted-foreground">{a.tipoDano}</span> },
+          { key: 'fonte', label: 'Fonte', render: (a) => <span className="text-xs text-muted-foreground">{a.fonte?.nome ?? '—'}</span> },
+        ]}
+        rows={armas} onEdit={openEdit} onDelete={handleDelete} isPending={isPending}
+      />
+
+      {modal !== null && (
+        <Modal title={typeof modal === 'string' ? 'Nova Arma' : 'Editar Arma'} onClose={() => setModal(null)}>
+          {/* Identificação */}
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Nome"><Input value={form.nome} onChange={f('nome')} placeholder="Ex: Espada" /></Field>
+            <Field label="Slug (opcional)"><Input value={form.slug} onChange={f('slug')} placeholder="gerado automaticamente" /></Field>
+          </div>
+          <Field label="Descrição">
+            <MarkdownTextarea value={form.descricao} onChange={f('descricao')} rows={3} placeholder="Descrição da arma..." />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Fonte">
+              <Select value={form.fonteId} onChange={f('fonteId')}>
+                <option value="">Selecione...</option>
+                {fontes.map((fo) => <option key={fo.id} value={fo.id}>{fo.nome}</option>)}
+              </Select>
+            </Field>
+            <Field label="Paranormal">
+              <label className="flex items-center gap-2 h-8 cursor-pointer">
+                <input type="checkbox" checked={form.paranormal} onChange={fBool('paranormal')} className="rounded border-border" />
+                <span className="text-sm text-foreground">Paranormal</span>
+              </label>
+            </Field>
+          </div>
+
+          {/* Classificação */}
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground pt-1">Classificação</p>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Proficiência">
+              <Select value={form.proficiencia} onChange={f('proficiencia')}>
+                {PROFICIENCIAS_OPT.map((p) => <option key={p} value={p}>{p}</option>)}
+              </Select>
+            </Field>
+            <Field label="Tipo de Combate">
+              <Select value={form.tipoCombate} onChange={f('tipoCombate')}>
+                {TIPOS_COMBATE_OPT.map((t) => <option key={t} value={t}>{t}</option>)}
+              </Select>
+            </Field>
+            <Field label="Subtipo (distância)">
+              <Select value={form.subtipo} onChange={f('subtipo')}>
+                <option value="">—</option>
+                {SUBTIPOS_OPT.map((s) => <option key={s} value={s}>{s}</option>)}
+              </Select>
+            </Field>
+            <Field label="Empunhadura">
+              <Select value={form.empunhadura} onChange={f('empunhadura')}>
+                {EMPUNHADURAS_OPT.map((e) => <option key={e} value={e}>{e}</option>)}
+              </Select>
+            </Field>
+          </div>
+
+          {/* Combate */}
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground pt-1">Combate</p>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Dano Uma Mão"><Input value={form.danoUmaMao} onChange={f('danoUmaMao')} placeholder="Ex: 1d8" /></Field>
+            <Field label="Dano Duas Mãos"><Input value={form.danoDuasMaos} onChange={f('danoDuasMaos')} placeholder="Ex: 1d10" /></Field>
+            <Field label="Margem Crítico">
+              <Select value={form.criticoMargem} onChange={fNum('criticoMargem')}>
+                {MARGENS_OPT.map((m) => <option key={m} value={m}>{m}</option>)}
+              </Select>
+            </Field>
+            <Field label="Multiplicador Crítico">
+              <Select value={form.criticoMulti} onChange={fNum('criticoMulti')}>
+                {MULTIS_OPT.map((m) => <option key={m} value={m}>x{m}</option>)}
+              </Select>
+            </Field>
+            <Field label="Alcance">
+              <Select value={form.alcance} onChange={f('alcance')}>
+                <option value="">—</option>
+                {ALCANCES_OPT.map((a) => <option key={a} value={a}>{a}</option>)}
+              </Select>
+            </Field>
+            <Field label="Tipo de Dano">
+              <Select value={form.tipoDano} onChange={f('tipoDano')}>
+                {TIPOS_DANO_OPT.map((t) => <option key={t} value={t}>{t}</option>)}
+              </Select>
+            </Field>
+          </div>
+
+          {/* Habilidades */}
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground pt-1">Habilidades</p>
+          <div className="flex gap-4">
+            {([['agil', 'Ágil'], ['automatica', 'Automática'], ['acoplavel', 'Acoplável']] as const).map(([key, label]) => (
+              <label key={key} className="flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" checked={form[key] as boolean} onChange={fBool(key)} className="rounded border-border" />
+                <span className="text-sm text-foreground">{label}</span>
+              </label>
+            ))}
+          </div>
+
+          {/* Inventário */}
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground pt-1">Inventário</p>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Espaços">
+              <Input type="number" min={0} max={10} value={form.espacos} onChange={fNum('espacos')} />
+            </Field>
+            <Field label="Capacidade (contagem)">
+              <Input type="number" min={1} value={form.capacidade} onChange={f('capacidade')} placeholder="—" />
+            </Field>
+          </div>
+
+          {err && <p className="text-xs text-rose-400">{err}</p>}
+          <div className="flex justify-end gap-2 pt-1">
+            <button onClick={() => setModal(null)} className="h-8 px-3 rounded text-xs text-muted-foreground hover:text-foreground transition-colors">Cancelar</button>
+            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-white text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
+              {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} Salvar
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
 // --- MAIN --------------------------------------------------------------------
 
-export function MestrePanel({ fontes, rituais, poderes, origens, elementos, usuarios, roles, classes, trilhas, currentUserId, canManageUsers }: Props) {
+export function MestrePanel({ fontes, rituais, poderes, origens, elementos, usuarios, roles, classes, trilhas, armas, currentUserId, canManageUsers }: Props) {
   const [tab, setTab] = useState<Tab>('rituais')
 
   const visibleTabs = TABS.filter((t) => t.id !== 'usuarios' || canManageUsers)
@@ -1406,6 +1663,7 @@ export function MestrePanel({ fontes, rituais, poderes, origens, elementos, usua
         {tab === 'poderes'   && <PoderesTab poderes={poderes} fontes={fontes} elementos={elementos} />}
         {tab === 'trilhas'   && <TrilhasTab trilhas={trilhas} classes={classes} fontes={fontes} />}
         {tab === 'origens'   && <OrigensTab origens={origens} fontes={fontes} />}
+        {tab === 'armas'     && <ArmasTab armas={armas} fontes={fontes} />}
         {tab === 'usuarios'  && canManageUsers && <UsuariosTab usuarios={usuarios} roles={roles} currentUserId={currentUserId} canManageUsers={canManageUsers} />}
       </div>
     </div>

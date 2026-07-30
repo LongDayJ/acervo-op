@@ -1,14 +1,17 @@
-import { getClasses, getTrilhas } from '@/lib/data'
+import { getClasses, getTrilhas, getPoderes } from '@/lib/data'
 import { TrilhasClient } from '@/components/trilhas-client'
+import type { Poder } from '@/lib/types'
 
 export const dynamic = 'force-dynamic'
 
 export default async function TrilhasPage() {
   try {
     const [classes, trilhas] = await Promise.all([getClasses(), getTrilhas()])
+    let poderes: Poder[] = []
+    try { poderes = await getPoderes() } catch { /* API pode não ter o endpoint ainda */ }
     return (
       <main>
-        <TrilhasClient classes={classes} trilhas={trilhas} />
+        <TrilhasClient classes={classes} trilhas={trilhas} poderes={poderes} />
       </main>
     )
   } catch {

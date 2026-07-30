@@ -1,4 +1,4 @@
-import type { Ritual, Origem, Poder, Elemento, Classe, Trilha } from '@/lib/types'
+import type { Ritual, Origem, Poder, Elemento, Classe, Trilha, Arma } from '@/lib/types'
 
 const API = process.env.API_URL ?? 'http://localhost:3001'
 
@@ -55,6 +55,10 @@ export async function getClasses(): Promise<Classe[]> {
 
 export async function getTrilhas(): Promise<Trilha[]> {
   return apiFetch<Trilha[]>('/trilhas')
+}
+
+export async function getArmas(): Promise<Arma[]> {
+  return apiFetch<Arma[]>('/armas')
 }
 
 const TIPO_ORDER = ['Combatente', 'Especialista', 'Ocultista', 'Paranormal', 'Geral']

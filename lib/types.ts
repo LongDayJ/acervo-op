@@ -71,6 +71,39 @@ export interface Trilha {
   habilidades: TrilhaHabilidade[]
 }
 
+export type ArmaEmpunhadura = 'leve' | 'uma_mao' | 'duas_maos' | 'versatil'
+export type ArmaProficiencia = 'simples' | 'tatica' | 'pesada'
+export type ArmaTipoCombate = 'corpo_a_corpo' | 'distancia'
+export type ArmaSubtipo = 'arremesso' | 'disparo' | 'fogo'
+export type ArmaTipoDano = 'corte' | 'impacto' | 'perfuracao' | 'balistico' | 'fogo'
+export type ArmaAlcance = 'curto' | 'medio' | 'longo' | 'extremo'
+export type ArmaCategoria = '0' | 'I' | 'II' | 'III' | 'IV'
+
+export interface Arma {
+  id: number
+  slug: string
+  nome: string
+  descricao: string | null
+  categoria: ArmaCategoria
+  paranormal: boolean
+  proficiencia: ArmaProficiencia
+  tipoCombate: ArmaTipoCombate
+  subtipo: ArmaSubtipo | null
+  empunhadura: ArmaEmpunhadura
+  danoUmaMao: string | null
+  danoDuasMaos: string | null
+  criticoMargem: number
+  criticoMulti: number
+  alcance: ArmaAlcance | null
+  tipoDano: ArmaTipoDano
+  agil: boolean
+  automatica: boolean
+  acoplavel: boolean
+  espacos: number
+  capacidade: number | null
+  fonte: Fonte
+}
+
 export interface Poder {
   id: number
   slug: string

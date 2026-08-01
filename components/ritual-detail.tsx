@@ -118,45 +118,43 @@ export function RitualDetail({ ritual }: RitualDetailProps) {
   return (
     <div className="h-full overflow-y-auto">
       {/* ── Header ── */}
-      <div className="relative px-5 pt-5 pb-4">
-        {/* Symbol — absolute top-right */}
-        <div className="absolute top-4 right-4">
-          <PentagramSymbol color={elC.dot} size={200} />
+      <div className="flex items-start gap-4 px-5 pt-5 pb-4">
+        {/* Left: badges + title */}
+        <div className="flex-1 min-w-0 space-y-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            {ritual.elementos.map((el) => {
+              const c = EL[el] ?? DEFAULT_EL
+              return (
+                <span
+                  key={el}
+                  style={{ background: c.bg, color: c.text, border: `1px solid ${c.border}` }}
+                  className="inline-block px-2 py-0.5 rounded text-[11px] font-semibold leading-none"
+                >
+                  {el}
+                </span>
+              )
+            })}
+
+            <span className="inline-block px-2 py-0.5 rounded text-[11px] font-medium leading-none bg-white/5 border border-white/10 text-muted-foreground">
+              {ritual.circulo}º Círculo
+            </span>
+
+            <span className="text-border/60">·</span>
+
+            <span className="text-[11px] text-muted-foreground/60">
+              {ritual.fonte.abreviacao ?? ritual.fonte.nome}
+            </span>
+          </div>
+
+          <h2 className="text-xl font-bold tracking-tight text-foreground leading-tight">
+            {ritual.nome}
+          </h2>
         </div>
 
-        {/* Badges row — leave room for symbol */}
-        <div className="flex items-center gap-2 flex-wrap" style={{ marginRight: 216 }}>
-          {ritual.elementos.map((el) => {
-            const c = EL[el] ?? DEFAULT_EL
-            return (
-              <span
-                key={el}
-                style={{ background: c.bg, color: c.text, border: `1px solid ${c.border}` }}
-                className="inline-block px-2 py-0.5 rounded text-[11px] font-semibold leading-none"
-              >
-                {el}
-              </span>
-            )
-          })}
-
-          <span className="inline-block px-2 py-0.5 rounded text-[11px] font-medium leading-none bg-white/5 border border-white/10 text-muted-foreground">
-            {ritual.circulo}º Círculo
-          </span>
-
-          <span className="text-border/60">·</span>
-
-          <span className="text-[11px] text-muted-foreground/60">
-            {ritual.fonte.abreviacao ?? ritual.fonte.nome}
-          </span>
+        {/* Right: pentagram */}
+        <div className="flex-shrink-0">
+          <PentagramSymbol color={elC.dot} size={140} />
         </div>
-
-        {/* Title */}
-        <h2
-          className="text-xl font-bold tracking-tight text-foreground leading-tight mt-3"
-          style={{ marginRight: 216 }}
-        >
-          {ritual.nome}
-        </h2>
       </div>
 
       {/* ── Description ── */}

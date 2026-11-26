@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server'
 import { getRituais, getPoderes, getOrigens } from '@/lib/data'
-
-// ISR: revalida a cada 5 minutos -- dados raramente mudam
-export const revalidate = 300
+import { getSession } from '@/lib/session'
 
 export async function GET() {
+  if (!(await getSession())) {
+    return NextResponse.json({ message: 'Nao autenticado' }, { status: 401 })
+  }
+
   try {
     const [rituais, poderes, origens] = await Promise.all([
       getRituais(),

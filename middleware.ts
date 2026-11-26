@@ -43,5 +43,9 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/mestre/:path*', '/fichas/:path*', '/campanhas/:path*'],
+  // Tudo exige login, exceto: / (home), /login, /change-password, /api/* (route handlers
+  // validam por conta própria), assets do Next e arquivos estáticos.
+  matcher: [
+    '/((?!$|login|change-password|api/|_next/|favicon|apple-|icon|.*\\..*).*)',
+  ],
 }

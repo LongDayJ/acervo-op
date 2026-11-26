@@ -1,21 +1,45 @@
-import type { Ritual, Origem, Poder, Elemento, Classe, Trilha, Arma } from '@/lib/types'
+import { cookies } from 'next/headers'
+import type { Ritual, Origem, Poder, Elemento, Classe, Trilha, Arma, FichaListItem, FichaPersonagem } from '@/lib/types'
 
 const API = process.env.API_URL ?? 'http://localhost:3001'
 
-async function apiFetch<T>(path: string): Promise<T> {
+export async function apiFetchAuth<T>(path: string, method = 'GET', body?: object): Promise<T> {
+  const cookieStore = await cookies()
+  const jwt = cookieStore.get('jwt')?.value
+
   let res: Response
   try {
-    res = await fetch(`${API}${path}`, { cache: 'no-store' })
+    res = await fetch(`${API}${path}`, {
+      method,
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    })
   } catch (err) {
-    throw new Error(`API indisponivel em ${API}${path}: ${(err as Error).message}`)
+    throw new Error(`API indisponível em ${API}${path}: ${(err as Error).message}`)
   }
 
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}))
-    throw new Error(`API ${res.status} ${path} - ${body?.detail ?? body?.message ?? 'sem detalhes'}`)
+    const text = await res.text().catch(() => '')
+    throw new Error(`API ${res.status} ${path}: ${text}`)
   }
 
   return res.json() as Promise<T>
+}
+
+export async function getFichas(): Promise<FichaListItem[]> {
+  return apiFetchAuth<FichaListItem[]>('/fichas')
+}
+
+export async function getFichaById(id: number): Promise<FichaPersonagem> {
+  return apiFetchAuth<FichaPersonagem>(`/fichas/${id}`)
+}
+
+async function apiFetch<T>(path: string): Promise<T> {
+  return apiFetchAuth<T>(path)
 }
 
 export async function getRituais(): Promise<Ritual[]> {

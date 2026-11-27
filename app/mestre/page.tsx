@@ -13,7 +13,11 @@ async function fetchAll() {
     ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
   }
 
-  const safe = (r: Response) => r.ok ? r.json() : []
+  const safe = (r: Response) => {
+    if (r.ok) return r.json()
+    console.error(`[fetchAll] ${r.url} ${r.status}`)
+    return []
+  }
   const safeLog = async (r: Response, label: string) => {
     if (r.ok) return r.json()
     const body = await r.text().catch(() => '')
@@ -22,16 +26,16 @@ async function fetchAll() {
   }
 
   const [fontes, rituais, poderes, origens, elementos, usuarios, roles, classes, trilhas, armas] = await Promise.all([
-    fetch(`${API}/fontes`,    { cache: 'no-store' }).then(safe).catch(() => []),
-    fetch(`${API}/rituais`,   { cache: 'no-store' }).then(safe).catch(() => []),
-    fetch(`${API}/poderes`,   { cache: 'no-store' }).then(safe).catch(() => []),
-    fetch(`${API}/origens`,   { cache: 'no-store' }).then(safe).catch(() => []),
-    fetch(`${API}/elementos`, { cache: 'no-store' }).then(safe).catch(() => []),
+    fetch(`${API}/fontes`,    { cache: 'no-store', headers: authHeaders }).then(safe).catch(() => []),
+    fetch(`${API}/rituais`,   { cache: 'no-store', headers: authHeaders }).then(safe).catch(() => []),
+    fetch(`${API}/poderes`,   { cache: 'no-store', headers: authHeaders }).then(safe).catch(() => []),
+    fetch(`${API}/origens`,   { cache: 'no-store', headers: authHeaders }).then(safe).catch(() => []),
+    fetch(`${API}/elementos`, { cache: 'no-store', headers: authHeaders }).then(safe).catch(() => []),
     fetch(`${API}/auth/users`, { cache: 'no-store', headers: authHeaders }).then((r) => safeLog(r, '/auth/users')).catch((e) => { console.error('[fetchAll] /auth/users', e); return [] }),
     fetch(`${API}/roles`,      { cache: 'no-store', headers: authHeaders }).then((r) => safeLog(r, '/roles')).catch((e) => { console.error('[fetchAll] /roles', e); return [] }),
-    fetch(`${API}/classes`,   { cache: 'no-store' }).then(safe).catch(() => []).then((list: any[]) => list.sort((a, b) => ['combatente','especialista','ocultista','sobrevivente'].indexOf(a.slug) - ['combatente','especialista','ocultista','sobrevivente'].indexOf(b.slug))),
-    fetch(`${API}/trilhas`,   { cache: 'no-store' }).then(safe).catch(() => []),
-    fetch(`${API}/armas`,     { cache: 'no-store' }).then(safe).catch(() => []),
+    fetch(`${API}/classes`,   { cache: 'no-store', headers: authHeaders }).then(safe).catch(() => []).then((list: any[]) => list.sort((a, b) => ['combatente','especialista','ocultista','sobrevivente'].indexOf(a.slug) - ['combatente','especialista','ocultista','sobrevivente'].indexOf(b.slug))),
+    fetch(`${API}/trilhas`,   { cache: 'no-store', headers: authHeaders }).then(safe).catch(() => []),
+    fetch(`${API}/armas`,     { cache: 'no-store', headers: authHeaders }).then(safe).catch(() => []),
   ])
   return { fontes, rituais, poderes, origens, elementos, usuarios, roles, classes, trilhas, armas }
 }

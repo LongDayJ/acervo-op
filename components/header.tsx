@@ -81,7 +81,7 @@ export function Header({ user }: HeaderProps) {
                     {user.email}
                   </div>
                   <div className="inline-block mt-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] px-1.5 py-0.5 rounded bg-primary/15 text-primary">
-                    {user.isAdmin ? 'Mestre' : 'Jogador'}
+                    {user.isAdmin ? 'Admin' : 'Usuário'}
                   </div>
                 </div>
 
@@ -102,6 +102,20 @@ export function Header({ user }: HeaderProps) {
                     Fichas
                   </Link>
 
+                  <Link
+                    href="/campanhas"
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-2 w-full px-2.5 py-[7px] rounded-md text-xs text-muted-foreground no-underline transition-colors hover:bg-primary/10 hover:text-foreground [&_svg]:w-[13px] [&_svg]:h-[13px] [&_svg]:opacity-60 [&_svg]:shrink-0"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                      <circle cx="9" cy="7" r="4" />
+                      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
+                    Campanhas
+                  </Link>
+
                   {user.isAdmin && (
                     <>
                       <Link
@@ -114,7 +128,7 @@ export function Header({ user }: HeaderProps) {
                           <path d="M2 17l10 5 10-5" />
                           <path d="M2 12l10 5 10-5" />
                         </svg>
-                        Painel do Mestre
+                        Painel Admin
                       </Link>
                       <div className="h-px bg-border my-1" />
                     </>

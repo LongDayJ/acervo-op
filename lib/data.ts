@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers'
-import type { Ritual, Origem, Poder, Elemento, Classe, Trilha, Arma, FichaListItem, FichaPersonagem } from '@/lib/types'
+import type { Ritual, Origem, Poder, Elemento, Classe, Trilha, Arma, FichaListItem, FichaVisao, CampanhaResumo, CampanhaDetalhe, FichaCampanhaItem } from '@/lib/types'
 
 const API = process.env.API_URL ?? 'http://localhost:3001'
 
@@ -34,8 +34,20 @@ export async function getFichas(): Promise<FichaListItem[]> {
   return apiFetchAuth<FichaListItem[]>('/fichas')
 }
 
-export async function getFichaById(id: number): Promise<FichaPersonagem> {
-  return apiFetchAuth<FichaPersonagem>(`/fichas/${id}`)
+export async function getFichaById(id: number): Promise<FichaVisao> {
+  return apiFetchAuth<FichaVisao>(`/fichas/${id}`)
+}
+
+export async function getCampanhas(): Promise<CampanhaResumo[]> {
+  return apiFetchAuth<CampanhaResumo[]>('/campanhas')
+}
+
+export async function getCampanhaById(id: number): Promise<CampanhaDetalhe> {
+  return apiFetchAuth<CampanhaDetalhe>(`/campanhas/${id}`)
+}
+
+export async function getFichasDaCampanha(campanhaId: number): Promise<FichaCampanhaItem[]> {
+  return apiFetchAuth<FichaCampanhaItem[]>(`/fichas/campanha/${campanhaId}`)
 }
 
 async function apiFetch<T>(path: string): Promise<T> {

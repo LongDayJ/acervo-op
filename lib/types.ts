@@ -119,8 +119,14 @@ export interface Poder {
 // ——— Fichas de Personagem ———
 
 export interface PericiaEntry {
+  /** Legado: true equivale a grau 1. Mantido em sincronia com `grau`. */
   treinada: boolean
+  /** 0 destreinado, 1 treinado (+5), 2 veterano (+10), 3 expert (+15). */
+  grau?: 0 | 1 | 2 | 3
+  /** Outros bônus, somados ao do grau. */
   bonus: number
+  /** Atributo-base alterado para esta ficha; ausente = o atributo padrão da perícia. */
+  atributo?: 'agi' | 'for' | 'int' | 'pre' | 'vig'
 }
 
 export interface PoderFichaItem {
@@ -147,6 +153,20 @@ export interface RituaisData {
 }
 
 export interface ArmaFichaItem {
+  nome: string
+  dano: string
+  critico: string
+  alcance: string
+  tipo: string
+  espacos: number
+  /** Contagem de munição (regra opcional): ataques que a arma faz antes de recarregar. */
+  capacidade?: number
+  /** Munição na arma agora. Ausente significa carregada (igual à capacidade). */
+  municao?: number
+}
+
+/** Arma do catálogo do site já no formato dos campos de ataque da ficha. */
+export interface ArmaCatalogo {
   nome: string
   dano: string
   critico: string
@@ -182,7 +202,22 @@ export interface FichaPersonagem {
   pvAtual: number | null
   peAtual: number | null
   sanAtual: number | null
+  /** Total, mantido em sincronia: 10 + AGI + defesaEquip + defesaOutros. */
   defesa: number
+  defesaEquip: number
+  defesaOutros: number
+  protecao: string | null
+  proficiencias: string | null
+  /** Regras opcionais em uso nesta ficha. */
+  regraNexExperiencia: boolean
+  regraMunicao: boolean
+  /** Sanidade vira Pontos de Determinação (ocupam peMax/peAtual). */
+  regraSemSanidade: boolean
+  /** Evolução por patentes (também usa Pontos de Determinação). */
+  regraPatente: boolean
+  prestigio: number
+  /** Nível de experiência (1 a 20): vale no lugar do NEX com a regra NEX & Experiência. */
+  nivelExperiencia: number
   fortitude: number
   reflexos: number
   vontade: number
@@ -199,10 +234,84 @@ export interface FichaPersonagem {
   transtornos: string | null
   notas: string | null
   background: string | null
-  shareToken: string | null
-  isPublic: boolean
+  aparenciaTexto: string | null
+  campanhaId: number | null
+  fichaOrigemId: number | null
+  mestrePodeEditar: boolean
+  /** Ausentes quando quem le nao e o dono. */
+  shareToken?: string | null
+  isPublic?: boolean
   createdAt: string
   updatedAt: string
 }
 
-export type FichaListItem = Pick<FichaPersonagem, 'id' | 'nome' | 'classe' | 'nex' | 'updatedAt'>
+export type FichaListItem = Pick<FichaPersonagem, 'id' | 'nome' | 'classe' | 'nex' | 'campanhaId' | 'updatedAt'>
+
+// ——— Campanhas ———
+
+export type PapelCampanha = 'mestre' | 'jogador'
+
+export interface CampanhaResumo {
+  id: number
+  nome: string
+  descricao: string | null
+  papel: PapelCampanha
+  totalJogadores: number
+  createdAt: string
+}
+
+export interface MembroCampanha {
+  userId: number
+  nome: string
+  joinedAt: string
+}
+
+export interface CampanhaDetalhe {
+  id: number
+  nome: string
+  descricao: string | null
+  papel: PapelCampanha
+  mestre: { id: number; nome: string }
+  membros: MembroCampanha[]
+  /** So o mestre recebe. null = convites desligados. */
+  codigoConvite?: string | null
+  createdAt: string
+}
+
+/** Item da lista de fichas de uma campanha. classe, nex e mestrePodeEditar so vem para o mestre. */
+export interface FichaCampanhaItem {
+  id: number
+  nome: string | null
+  aparenciaTexto: string | null
+  donoId: number
+  donoNome: string
+  temAvatar: boolean
+  classe?: string | null
+  nex?: number | null
+  mestrePodeEditar?: boolean
+}
+
+// ——— Resposta de GET /fichas/:id ———
+
+export type FichaCompleta = FichaPersonagem & {
+  visao: 'completa'
+  ehDono: boolean
+  podeEditar: boolean
+  temAvatar: boolean
+  /** Nome do jogador dono da ficha. */
+  donoNome: string | null
+}
+
+/** Colega de campanha: so nome e aparencia. */
+export interface FichaReduzida {
+  visao: 'reduzida'
+  id: number
+  nome: string | null
+  aparenciaTexto: string | null
+  donoId: number
+  ehDono: false
+  podeEditar: false
+  temAvatar: boolean
+}
+
+export type FichaVisao = FichaCompleta | FichaReduzida

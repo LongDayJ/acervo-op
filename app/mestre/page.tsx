@@ -49,7 +49,7 @@ export default async function MestrePage() {
   return (
     <main className="max-w-[1200px] mx-auto px-4 py-8">
       <div className="mb-8">
-        <h1 className="text-xl font-bold text-foreground tracking-tight">Painel do Mestre</h1>
+        <h1 className="text-xl font-bold text-foreground tracking-tight">Painel Admin</h1>
         <p className="text-sm text-muted-foreground mt-1">Gerencie o conteudo do compendio</p>
       </div>
       <MestrePanel {...data} currentUserId={session.id} canManageUsers={session.email === 'mestre@op.com'} />

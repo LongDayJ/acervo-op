@@ -1,7 +1,9 @@
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/session'
-import { getFichaById } from '@/lib/data'
+import { getArmas, getCampanhas, getFichaById } from '@/lib/data'
+import type { ArmaCatalogo } from '@/lib/types'
 import FichaEditor from '@/components/ficha/FichaEditor'
+import FichaReduzidaView from '@/components/ficha/FichaReduzidaView'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,5 +22,29 @@ export default async function FichaPage({ params }: Props) {
   const ficha = await getFichaById(fichaId).catch(() => null)
   if (!ficha) notFound()
 
-  return <FichaEditor initialFicha={ficha} />
+  if (ficha.visao === 'reduzida') return <FichaReduzidaView ficha={ficha} />
+
+  const campanhas = await getCampanhas().catch(() => [])
+  // Catálogo só para preencher "Novo ataque"; se falhar, o formulário segue manual.
+  const armas = await getArmas().catch(() => [])
+  const catalogoArmas: ArmaCatalogo[] = armas.map((a) => ({
+    nome: a.nome,
+    dano: a.danoUmaMao ?? a.danoDuasMaos ?? '',
+    critico: a.criticoMargem >= 20 ? `x${a.criticoMulti}` : `${a.criticoMargem}/x${a.criticoMulti}`,
+    alcance: a.alcance ?? '',
+    tipo: a.tipoDano ?? '',
+    espacos: a.espacos,
+  }))
+
+  return (
+    <FichaEditor
+      initialFicha={ficha}
+      ehDono={ficha.ehDono}
+      podeEditar={ficha.podeEditar}
+      temAvatar={ficha.temAvatar}
+      donoNome={ficha.donoNome}
+      campanhas={campanhas}
+      catalogoArmas={catalogoArmas}
+    />
+  )
 }

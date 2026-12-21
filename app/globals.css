@@ -59,7 +59,7 @@
   --secondary-foreground: oklch(0.820 0.038 290);
 
   --muted:             oklch(0.190 0.030 292);
-  --muted-foreground:  oklch(0.510 0.060 292);
+  --muted-foreground:  oklch(0.700 0.050 292);
 
   /* Accent */
   --accent:            oklch(0.210 0.032 292);
@@ -142,5 +142,40 @@
   }
   ::-webkit-scrollbar-thumb:hover {
     background: oklch(0.580 0.190 295);
+  }
+}
+
+
+/* ──────────────────────────────────────────────
+   IMPRESSÃO — sempre no tema claro, sem menus (a ficha imprime como papel)
+   ────────────────────────────────────────────── */
+@media print {
+  html,
+  html.dark,
+  html.light {
+    color-scheme: light;
+    --background: #fff;
+    --foreground: #111;
+    --card: #fff;
+    --card-foreground: #111;
+    --muted: #f1f1f4;
+    --muted-foreground: #555;
+    --accent: #eee;
+    --border: #bbb;
+    --input: #bbb;
+    --popover: #fff;
+    --popover-foreground: #111;
+  }
+  body {
+    background: #fff;
+  }
+  body > header,
+  header,
+  nav[aria-label='Navegacao de secoes'] {
+    display: none !important;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }

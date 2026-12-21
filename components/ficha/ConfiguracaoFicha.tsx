@@ -1,0 +1,163 @@
+'use client'
+
+import { useEffect, useRef } from 'react'
+import type { FichaPersonagem } from '@/lib/types'
+import { nivelDeExposicao } from '@/lib/ficha-rules'
+import { useFicha } from './FichaContext'
+import { useModoJogo } from './JogoContext'
+
+type CampoRegra = 'regraNexExperiencia' | 'regraMunicao' | 'regraSemSanidade' | 'regraPatente'
+
+interface Regra {
+  campo: CampoRegra
+  titulo: string
+  fonte: string
+  descricao: string
+}
+
+// Mesmas opções do quadro "Regras opcionais" da ficha de papel.
+const REGRAS: Regra[] = [
+  {
+    campo: 'regraNexExperiencia',
+    titulo: 'NEX & Experiência',
+    fonte: 'SaH, p. 98',
+    descricao:
+      'Nível de experiência (1 a 20) no lugar do NEX para PV, PE, SAN, limite de PE por turno e pré-requisitos. O NEX passa a ser só a exposição ao Outro Lado.',
+  },
+  {
+    campo: 'regraMunicao',
+    titulo: 'Contagem de munição',
+    fonte: 'OPRPG, p. 174',
+    descricao:
+      'Cada ataque gasta 1 de munição e a arma recarrega (ação de movimento). Defina a capacidade de cada arma de fogo na aba Combate; as armas do livro já vêm sugeridas pelo nome.',
+  },
+  {
+    campo: 'regraSemSanidade',
+    titulo: 'Jogando sem Sanidade',
+    fonte: 'SaH, p. 104',
+    descricao:
+      'Pontos de Determinação (PD) tomam o lugar de PE e Sanidade: a barra de Sanidade some, a de Esforço vira Determinação e não existe mais enlouquecendo.',
+  },
+  {
+    campo: 'regraPatente',
+    titulo: 'Evolução por patente',
+    fonte: 'SaH, p. 108',
+    descricao:
+      'Patente e pontos de prestígio no lugar de NEX. PV e PD máximos saem da classe, da patente, do Vigor e da Presença. Também usa PD.',
+  },
+]
+
+/** Painel de regras opcionais da ficha. Abre pelo ícone de engrenagem. */
+export default function ConfiguracaoFicha({
+  aberto,
+  onFechar,
+  podeEditar,
+}: {
+  aberto: boolean
+  onFechar: () => void
+  podeEditar: boolean
+}) {
+  const { ficha, update } = useFicha()
+  const { jogo, alternar: alternarJogo } = useModoJogo()
+  const ref = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (aberto && !el.open) el.showModal()
+    if (!aberto && el.open) el.close()
+  }, [aberto])
+
+  function alternar(campo: CampoRegra, valor: boolean) {
+    const patch: Partial<FichaPersonagem> = { [campo]: valor }
+    // Ao ligar NEX & Experiência, o nível de experiência parte do nível de exposição atual (1 nível = 5% de NEX).
+    if (campo === 'regraNexExperiencia' && valor) {
+      patch.nivelExperiencia = ficha.nex !== null && ficha.nex >= 5 ? Math.min(20, nivelDeExposicao(ficha.nex)) : 1
+    }
+    update(patch)
+  }
+
+  return (
+    <dialog
+      ref={ref}
+      onClose={onFechar}
+      onClick={(e) => {
+        if (e.target === ref.current) ref.current?.close()
+      }}
+      aria-labelledby="config-titulo"
+      className="m-auto w-[min(30rem,calc(100vw-2rem))] rounded-lg border border-border bg-card p-5 text-foreground backdrop:bg-black/60"
+    >
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div>
+          <h2 id="config-titulo" className="text-base font-semibold">
+            Configurações da ficha
+          </h2>
+          <p className="text-xs text-muted-foreground">As regras opcionais valem só para esta ficha.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => ref.current?.close()}
+          aria-label="Fechar configurações"
+          className="flex h-9 w-9 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          ✕
+        </button>
+      </div>
+
+      {!podeEditar && (
+        <p className="mb-3 rounded border border-border bg-muted/60 px-2 py-1.5 text-xs text-muted-foreground">
+          Somente leitura: só quem pode editar a ficha altera as regras.
+        </p>
+      )}
+
+      {podeEditar && (
+        <div className="mb-4 rounded border border-border p-3">
+          <label htmlFor="config-modo-jogo" className="flex cursor-pointer items-start gap-3">
+            <input
+              id="config-modo-jogo"
+              type="checkbox"
+              role="switch"
+              checked={jogo}
+              onChange={alternarJogo}
+              className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--primary)]"
+            />
+            <span className="min-w-0">
+              <span className="text-sm font-semibold">Modo de jogo</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                Trava a construção do personagem (identidade, atributos, perícias, máximos, NEX e defesa) e deixa só o que se usa na mesa. Vale neste navegador.
+              </span>
+            </span>
+          </label>
+        </div>
+      )}
+
+      <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">Regras opcionais</h3>
+      <ul className="space-y-2">
+        {REGRAS.map((r) => {
+          const id = `regra-${r.campo}`
+          return (
+            <li key={r.campo} className="rounded border border-border p-3">
+              <label htmlFor={id} className="flex cursor-pointer items-start gap-3">
+                <input
+                  id={id}
+                  type="checkbox"
+                  checked={Boolean(ficha[r.campo])}
+                  disabled={!podeEditar}
+                  onChange={(e) => alternar(r.campo, e.target.checked)}
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--primary)]"
+                />
+                <span className="min-w-0">
+                  <span className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="text-sm font-semibold">{r.titulo}</span>
+                    <span className="text-[11px] text-muted-foreground">{r.fonte}</span>
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">{r.descricao}</span>
+                </span>
+              </label>
+            </li>
+          )
+        })}
+      </ul>
+    </dialog>
+  )
+}

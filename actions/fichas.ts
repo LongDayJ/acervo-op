@@ -2,6 +2,7 @@
 
 import { cookies } from 'next/headers'
 import type { FichaListItem, FichaPersonagem } from '@/lib/types'
+import { apiRequest, type ActionResult } from '@/lib/api'
 
 const API = process.env.API_URL ?? 'http://localhost:3001'
 
@@ -45,10 +46,14 @@ export async function createFicha(nome?: string): Promise<FichaPersonagem> {
   return res.json()
 }
 
-export async function updateFicha(id: number, data: Partial<FichaPersonagem>): Promise<FichaPersonagem> {
-  const res = await authFetch(`/fichas/${id}`, 'PATCH', data)
-  if (!res.ok) throw new Error('Erro ao salvar ficha')
-  return res.json()
+/**
+ * Não lança: erro de server action é mascarado no navegador, então o motivo da API (por exemplo,
+ * "property nivelExperiencia should not exist") viaja como dado e a ficha o mostra ao usuário.
+ */
+export async function updateFicha(id: number, data: Partial<FichaPersonagem>): Promise<ActionResult<FichaPersonagem>> {
+  const r = await apiRequest<FichaPersonagem>(`/fichas/${id}`, 'PATCH', data)
+  if (!r.ok) console.error('[updateFicha] API recusou o PATCH:', r.error, '| campos:', Object.keys(data).join(', '))
+  return r
 }
 
 export async function shareFicha(id: number): Promise<{ shareToken: string }> {
@@ -64,4 +69,34 @@ export async function unshareFicha(id: number): Promise<void> {
 export async function deleteFicha(id: number): Promise<void> {
   const res = await authFetch(`/fichas/${id}`, 'DELETE')
   if (!res.ok) throw new Error('Erro ao excluir ficha')
+}
+
+export async function criarFichaNaCampanha(
+  campanhaId: number,
+  nome?: string,
+): Promise<ActionResult<{ id: number }>> {
+  return apiRequest('/fichas', 'POST', { nome: nome || undefined, campanhaId })
+}
+
+export async function clonarFicha(id: number, campanhaId: number): Promise<ActionResult<{ id: number }>> {
+  return apiRequest(`/fichas/${id}/clonar`, 'POST', { campanhaId })
+}
+
+/**
+ * Criação guiada: cria a ficha (já na campanha, se houver) e grava tudo o que o jogador escolheu.
+ * Se a gravação falhar, a ficha recém-criada é apagada para não sobrar uma ficha em branco.
+ */
+export async function criarFichaGuiada(
+  dados: Partial<FichaPersonagem>,
+  campanhaId?: number,
+): Promise<ActionResult<{ id: number }>> {
+  const criada = await apiRequest<{ id: number }>('/fichas', 'POST', { nome: dados.nome, campanhaId })
+  if (!criada.ok) return criada
+
+  const salva = await apiRequest(`/fichas/${criada.data.id}`, 'PATCH', dados)
+  if (!salva.ok) {
+    await apiRequest(`/fichas/${criada.data.id}`, 'DELETE')
+    return { ok: false, error: salva.error }
+  }
+  return { ok: true, data: { id: criada.data.id } }
 }

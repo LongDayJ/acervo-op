@@ -1353,7 +1353,7 @@ function UsuariosTab({ usuarios: initial, roles, currentUserId, canManageUsers }
           { key: 'name', label: 'Nome', render: (u) => u.name },
           { key: 'email', label: 'Email', render: (u) => <span className="text-xs text-muted-foreground">{u.email}</span> },
           { key: 'role', label: 'Role', render: (u) => (
-            <span className={cn('text-xs px-1.5 py-0.5 rounded', u.roleName === 'mestre' ? 'bg-primary/15 text-primary' : 'bg-muted/30 text-muted-foreground')}>
+            <span className={cn('text-xs px-1.5 py-0.5 rounded', u.roleName === 'admin' ? 'bg-primary/15 text-primary' : 'bg-muted/30 text-muted-foreground')}>
               {u.roleName ?? <span className="opacity-40">sem role</span>}
             </span>
           )},

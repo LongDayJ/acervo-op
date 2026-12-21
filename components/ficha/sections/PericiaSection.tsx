@@ -1,70 +1,261 @@
 'use client'
 
+import {
+  ATRIBUTO_NOME,
+  GRAUS,
+  PERICIAS,
+  atributoDaPericia,
+  bonusDaPericia,
+  grauDaPericia,
+  valorAtributo,
+  type Atributo,
+  type Grau,
+} from '@/lib/ficha-rules'
+import { ORDEM_ATRIBUTOS } from '@/lib/criacao'
+import IconeD20 from '../IconeD20'
 import { useFicha } from '../FichaContext'
+import { useRoll } from '../RollContext'
+import { useModoJogo } from '../JogoContext'
+import { useEdicao } from '../EdicaoContext'
+import { Fragment, useState } from 'react'
 
-const PERICIAS = [
-  'Acrobacia', 'Adestramento', 'Atletismo', 'Atualidades', 'Ciências',
-  'Crime', 'Diplomacia', 'Enganação', 'Fortitude', 'Furtividade',
-  'Iniciativa', 'Intimidação', 'Intuição', 'Investigação', 'Luta',
-  'Medicina', 'Ocultismo', 'Percepção', 'Pontaria', 'Profissão',
-  'Reflexos', 'Religião', 'Sobrevivência', 'Tecnologia', 'Vontade',
-]
+const NOME_COMPLETO: Record<Atributo, string> = {
+  agi: 'Agilidade',
+  for: 'Força',
+  int: 'Intelecto',
+  pre: 'Presença',
+  vig: 'Vigor',
+}
+
+/** A linha inteira ganha a cor do grau de treinamento (classes literais para o Tailwind enxergar). */
+const COR_LINHA: Record<Grau, string> = {
+  0: 'text-foreground',
+  1: 'text-emerald-400',
+  2: 'text-sky-400',
+  3: 'text-amber-400',
+}
 
 export default function PericiaSection() {
   const { ficha, update } = useFicha()
+  const { rolarPericia } = useRoll()
+  const { jogo } = useModoJogo()
+  const { editando } = useEdicao()
+  const [busca, setBusca] = useState('')
+  const [soTreinadas, setSoTreinadas] = useState(false)
+  const [agrupar, setAgrupar] = useState(false)
 
-  function setTreinada(nome: string, value: boolean) {
+  function setGrau(nome: string, grau: Grau) {
+    const atual = ficha.pericias[nome]
     update({
-      pericias: {
-        ...ficha.pericias,
-        [nome]: { treinada: value, bonus: ficha.pericias[nome]?.bonus ?? 0 },
-      },
+      pericias: { ...ficha.pericias, [nome]: { ...atual, treinada: grau > 0, grau, bonus: atual?.bonus ?? 0 } },
     })
   }
 
   function setBonus(nome: string, value: number) {
+    const atual = ficha.pericias[nome]
     update({
       pericias: {
         ...ficha.pericias,
-        [nome]: { treinada: ficha.pericias[nome]?.treinada ?? false, bonus: value },
+        [nome]: { ...atual, treinada: atual?.treinada ?? false, grau: grauDaPericia(atual), bonus: value },
       },
     })
   }
 
-  return (
-    <section className="rounded border border-zinc-800 bg-zinc-900/50 p-4">
-      <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 md:grid-cols-3">
-        {PERICIAS.map((p) => {
-          const entry = ficha.pericias[p]
-          const treinada = entry?.treinada ?? false
-          const bonus = entry?.bonus ?? 0
+  /** Troca o atributo-base da perícia nesta ficha. Voltar ao padrão remove a marca. */
+  function setAtributo(nome: string, atributo: Atributo) {
+    const atual = ficha.pericias[nome]
+    const padrao = PERICIAS.find((p) => p.nome === nome)?.atributo
+    const entrada = { ...atual, treinada: atual?.treinada ?? false, grau: grauDaPericia(atual), bonus: atual?.bonus ?? 0 }
+    if (atributo === padrao) delete entrada.atributo
+    else entrada.atributo = atributo
+    update({ pericias: { ...ficha.pericias, [nome]: entrada } })
+  }
 
-          return (
-            <div
-              key={p}
-              className="flex items-center gap-2 rounded px-2 py-1.5 hover:bg-zinc-800/50"
+  const linhaInput =
+    'border-0 border-b border-muted-foreground/60 bg-transparent py-0.5 text-center text-sm text-inherit focus:border-primary focus:outline-none'
+
+  const termo = busca.trim().toLowerCase()
+  const visiveis = PERICIAS.filter(({ nome }) => {
+    if (termo && !nome.toLowerCase().includes(termo)) return false
+    return !soTreinadas || grauDaPericia(ficha.pericias[nome]) > 0
+  })
+  // Agrupado: uma seção por atributo, na ordem da ficha. Senão, a lista única de sempre.
+  const grupos: { atributo: Atributo | null; itens: typeof visiveis }[] = agrupar
+    ? ORDEM_ATRIBUTOS.map((a) => ({ atributo: a as Atributo | null, itens: visiveis.filter((p) => atributoDaPericia(ficha, p.nome) === a) })).filter((g) => g.itens.length > 0)
+    : [{ atributo: null, itens: visiveis }]
+
+  const renderLinha = ({ nome, atributo: atributoPadrao, somenteTreinada, carga }: (typeof PERICIAS)[number]) => {
+    const atributo = atributoDaPericia(ficha, nome)
+              const entry = ficha.pericias[nome]
+              const grau = grauDaPericia(entry)
+              const attr = valorAtributo(ficha, atributo)
+              const total = bonusDaPericia(entry)
+              const bloqueada = somenteTreinada && grau === 0
+              const dados = attr > 0 ? `${attr}d20` : '2d20 (menor)'
+
+              return (
+                <tr key={nome} className={COR_LINHA[grau]}>
+                  <td className="py-[2px] pr-1">
+                    <button
+                      type="button"
+                      disabled={bloqueada}
+                      onClick={() => rolarPericia(nome, attr, total)}
+                      title={bloqueada ? 'Exige treinamento' : `Rolar ${dados} ${total >= 0 ? '+' : '−'} ${Math.abs(total)}`}
+                      aria-label={`Rolar ${nome}`}
+                      className="rounded p-1.5 text-inherit hover:bg-accent disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
+                    >
+                      <IconeD20 size={18} />
+                    </button>
+                  </td>
+                  <td className={`py-[2px] pr-2 ${grau > 0 ? 'font-semibold' : ''}`}>
+                    {nome}
+                    {somenteTreinada && <span title="Somente treinada" className="ml-0.5 align-super text-xs">*</span>}
+                    {carga && <span title="Sofre penalidade de carga" className="ml-0.5 align-super text-xs">+</span>}
+                    {grau > 0 && <span className="sr-only"> (treinada)</span>}
+                  </td>
+                  <td className="py-[2px] text-center text-sm text-muted-foreground">
+                    {editando ? (
+                      <select
+                        value={atributo}
+                        onChange={(e) => setAtributo(nome, e.target.value as Atributo)}
+                        aria-label={`Atributo de ${nome}`}
+                        className="w-16 rounded border border-primary/60 bg-background py-0.5 text-center text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      >
+                        {ORDEM_ATRIBUTOS.map((a) => (
+                          <option key={a} value={a}>
+                            {ATRIBUTO_NOME[a]}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span
+                        className={atributo !== atributoPadrao ? 'font-bold text-primary' : ''}
+                        title={atributo !== atributoPadrao ? `Atributo alterado (padrão: ${ATRIBUTO_NOME[atributoPadrao]})` : undefined}
+                      >
+                        {ATRIBUTO_NOME[atributo]}
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-[2px] text-center">
+                    <select
+                      value={grau}
+                      onChange={(e) => setGrau(nome, Number(e.target.value) as Grau)}
+                      disabled={jogo || !editando}
+                      aria-label={`Grau de treinamento em ${nome}`}
+                      title={editando ? undefined : 'Ligue o lápis para alterar o treino'}
+                      className={`w-14 ${linhaInput} ${grau === 0 ? 'text-muted-foreground' : ''} ${editando ? '' : 'appearance-none disabled:opacity-100 border-transparent!'}`}
+                    >
+                      {GRAUS.map((g) => (
+                        <option key={g.grau} value={g.grau} className="bg-background text-foreground">
+                          {g.bonus}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="py-[2px] text-center">
+                    <input
+                      type="number"
+                      value={entry?.bonus ?? 0}
+                      onChange={(e) => setBonus(nome, Math.trunc(Number(e.target.value)) || 0)}
+                      readOnly={jogo || !editando}
+                      tabIndex={editando ? 0 : -1}
+                      title={editando ? undefined : 'Ligue o lápis para alterar os bônus'}
+                      aria-label={`Outros bônus de ${nome}`}
+                      className={`w-12 ${linhaInput} ${editando ? '' : 'cursor-default border-transparent! focus:border-transparent!'} ${(entry?.bonus ?? 0) === 0 ? 'text-muted-foreground' : ''} [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none`}
+                    />
+                  </td>
+                  <td
+                    className="py-[2px] pl-1 text-center text-base font-bold"
+                    title={`${dados} ${total >= 0 ? '+' : '−'} ${Math.abs(total)}`}
+                  >
+                    {total >= 0 ? '+' : '−'}
+                    {Math.abs(total)}
+                  </td>
+                </tr>
+              )
+  }
+
+  return (
+    <section className="py-1" aria-label="Perícias">
+      <h2 className="mb-3 bg-primary px-2 py-1 text-center text-base font-bold uppercase tracking-wider text-primary-foreground">Perícias</h2>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <input
+          type="search"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          placeholder="Buscar perícia"
+          aria-label="Buscar perícia"
+          className="min-h-9 min-w-0 flex-1 border-0 border-b border-muted-foreground/60 bg-transparent px-0 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+        />
+        <button
+          type="button"
+          aria-pressed={agrupar}
+          onClick={() => setAgrupar((v) => !v)}
+          title="Separar as perícias por atributo, com divisores"
+          className={`min-h-9 rounded border border-border px-3 text-xs ${agrupar ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'}`}
+        >
+          Por atributo
+        </button>
+        <div role="group" aria-label="Quais perícias mostrar" className="flex overflow-hidden rounded border border-border text-xs">
+          {[
+            { v: false, t: 'Todas' },
+            { v: true, t: 'Treinadas' },
+          ].map((o) => (
+            <button
+              key={o.t}
+              type="button"
+              aria-pressed={soTreinadas === o.v}
+              onClick={() => setSoTreinadas(o.v)}
+              className={`min-h-9 px-3 ${soTreinadas === o.v ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'}`}
             >
-              <button
-                type="button"
-                onClick={() => setTreinada(p, !treinada)}
-                title={treinada ? 'Treinada' : 'Não treinada'}
-                className={`h-4 w-4 rounded-full border transition-colors ${
-                  treinada
-                    ? 'border-zinc-300 bg-zinc-300'
-                    : 'border-zinc-600 bg-transparent'
-                }`}
-              />
-              <span className="flex-1 text-sm">{p}</span>
-              <input
-                type="number"
-                value={bonus}
-                onChange={(e) => setBonus(p, Number(e.target.value))}
-                className="w-14 rounded border border-zinc-700 bg-zinc-900 px-1 py-0.5 text-center text-xs focus:outline-none focus:ring-1 focus:ring-zinc-500"
-              />
-            </div>
-          )
-        })}
+              {o.t}
+            </button>
+          ))}
+        </div>
       </div>
+      <p className="mb-1 text-xs text-muted-foreground">
+        <span className="font-semibold">*</span> só treinada · <span className="font-semibold">+</span> penalidade de carga · nome em destaque: treinada
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[24rem] text-[15px]">
+          <thead>
+            <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+              <th className="w-9 pb-1" />
+              <th className="pb-1 font-semibold">Perícia</th>
+              <th className="pb-1 text-center font-semibold">Atrib.</th>
+              <th className="pb-1 text-center font-semibold">Treino</th>
+              <th className="pb-1 text-center font-semibold">Outros</th>
+              <th className="pb-1 text-center font-semibold">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {grupos.map((g) => (
+              <Fragment key={g.atributo ?? 'todas'}>
+                {g.atributo && (
+                  <tr>
+                    <th
+                      colSpan={6}
+                      scope="colgroup"
+                      className="border-t border-border pb-1 pt-3 text-left text-xs font-bold uppercase tracking-wider text-foreground"
+                    >
+                      {NOME_COMPLETO[g.atributo]} <span className="font-normal text-muted-foreground">({ATRIBUTO_NOME[g.atributo]})</span>
+                    </th>
+                  </tr>
+                )}
+                {g.itens.map(renderLinha)}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {busca.trim() || soTreinadas ? (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {soTreinadas && !PERICIAS.some(({ nome }) => grauDaPericia(ficha.pericias[nome]) > 0)
+            ? 'Nenhuma perícia treinada ainda. Escolha "Todas" para treinar.'
+            : 'Filtro ligado: algumas perícias podem estar escondidas.'}
+        </p>
+      ) : null}
+      <p className="mt-2 text-xs text-muted-foreground">Cor da linha: verde treinado, azul veterano, amarelo expert.</p>
     </section>
   )
 }

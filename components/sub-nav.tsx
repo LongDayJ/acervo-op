@@ -10,6 +10,8 @@ interface NavItem {
   label: string
   exact?: boolean
   adminOnly?: boolean
+  /** Só aparece para quem está logado. */
+  authOnly?: boolean
   icon: React.ReactElement
 }
 
@@ -66,8 +68,32 @@ const NAV_ITEMS: NavItem[] = [
     ),
   },
   {
+    href: '/fichas',
+    label: 'Fichas',
+    authOnly: true,
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+        <polyline points="14 2 14 8 20 8" />
+        <line x1="16" y1="13" x2="8" y2="13" />
+        <line x1="16" y1="17" x2="8" y2="17" />
+      </svg>
+    ),
+  },
+  {
+    href: '/campanhas',
+    label: 'Campanhas',
+    authOnly: true,
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10" />
+        <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+      </svg>
+    ),
+  },
+  {
     href: '/mestre',
-    label: 'Mestre',
+    label: 'Admin',
     adminOnly: true,
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -89,14 +115,16 @@ export function SubNav({ user }: SubNavProps) {
   const isActive = (href: string, exact?: boolean) =>
     exact ? pathname === href : pathname === href || pathname.startsWith(href + '/')
 
-  const visibleItems = NAV_ITEMS.filter((item) => !item.adminOnly || user?.isAdmin)
+  const visibleItems = NAV_ITEMS.filter(
+    (item) => (!item.adminOnly || user?.isAdmin) && (!item.authOnly || user),
+  )
 
   return (
     <nav
       className="h-10 flex items-center px-4 bg-card border-b border-border gap-0.5 overflow-visible"
       aria-label="Navegacao de secoes"
     >
-      <div className="flex items-stretch h-full flex-1 gap-0.5">
+      <div className="flex items-stretch h-full flex-1 min-w-0 gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {visibleItems.map(({ href, label, icon, exact }) => {
           const active = isActive(href, exact)
           return (

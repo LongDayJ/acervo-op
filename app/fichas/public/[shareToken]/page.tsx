@@ -23,7 +23,7 @@ export default async function PublicFichaPage({ params }: Props) {
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold">{ficha.nome ?? '—'}</h1>
-          <p className="text-zinc-400">
+          <p className="text-muted-foreground">
             {ficha.classe ?? '—'}
             {ficha.trilha ? ` · ${ficha.trilha}` : ''}
             {ficha.nex ? ` · NEX ${ficha.nex}%` : ''}
@@ -31,14 +31,14 @@ export default async function PublicFichaPage({ params }: Props) {
         </div>
         <button
           onClick={() => window.print()}
-          className="rounded border border-zinc-700 px-3 py-1.5 text-sm hover:bg-zinc-800 print:hidden"
+          className="rounded border border-border px-3 py-1.5 text-sm hover:bg-accent print:hidden"
         >
           Imprimir
         </button>
       </div>
 
       {/* Atributos */}
-      <section className="mb-6 grid grid-cols-5 gap-3 rounded border border-zinc-800 bg-zinc-900 p-4">
+      <section className="mb-6 grid grid-cols-5 gap-3 rounded border border-border bg-background p-4">
         {[
           ['AGI', ficha.agi],
           ['FOR', ficha.forAttr],
@@ -47,7 +47,7 @@ export default async function PublicFichaPage({ params }: Props) {
           ['VIG', ficha.vig],
         ].map(([label, val]) => (
           <div key={label as string} className="text-center">
-            <p className="text-xs text-zinc-500">{label}</p>
+            <p className="text-xs text-muted-foreground">{label}</p>
             <p className="text-2xl font-bold">{val}</p>
           </div>
         ))}
@@ -60,8 +60,8 @@ export default async function PublicFichaPage({ params }: Props) {
           ['PE', ficha.peAtual ?? ficha.peMax, ficha.peMax],
           ['SAN', (ficha.sanMax - ficha.sanPerdida), ficha.sanMax],
         ].map(([label, cur, max]) => (
-          <div key={label as string} className="rounded border border-zinc-800 bg-zinc-900 p-3 text-center">
-            <p className="text-xs text-zinc-500">{label}</p>
+          <div key={label as string} className="rounded border border-border bg-background p-3 text-center">
+            <p className="text-xs text-muted-foreground">{label}</p>
             <p className="text-xl font-bold">{cur} / {max}</p>
           </div>
         ))}
@@ -69,8 +69,8 @@ export default async function PublicFichaPage({ params }: Props) {
 
       {/* Notas */}
       {ficha.notas && (
-        <section className="rounded border border-zinc-800 bg-zinc-900 p-4">
-          <h2 className="mb-2 text-sm font-semibold text-zinc-400">Notas</h2>
+        <section className="rounded border border-border bg-background p-4">
+          <h2 className="mb-2 text-sm font-semibold text-muted-foreground">Notas</h2>
           <p className="whitespace-pre-wrap text-sm">{ficha.notas}</p>
         </section>
       )}

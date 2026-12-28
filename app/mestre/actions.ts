@@ -156,6 +156,82 @@ export async function deleteArma(id: number): Promise<{ error?: string }> {
   return {}
 }
 
+// ─── ITENS ───────────────────────────────────────────────────────────────────
+export async function createItem(data: object): Promise<{ data?: object; error?: string }> {
+  const res = await authFetch('/itens', 'POST', data)
+  if (!res.ok) return { error: extractMessage(await res.text()) }
+  return { data: await res.json() }
+}
+
+export async function updateItem(id: number, data: object): Promise<{ data?: object; error?: string }> {
+  const res = await authFetch(`/itens/${id}`, 'PATCH', data)
+  if (!res.ok) return { error: extractMessage(await res.text()) }
+  return { data: await res.json() }
+}
+
+export async function deleteItem(id: number): Promise<{ error?: string }> {
+  const res = await authFetch(`/itens/${id}`, 'DELETE')
+  if (!res.ok) return { error: extractMessage(await res.text()) }
+  return {}
+}
+
+// ─── CONDICOES ───────────────────────────────────────────────────────────────
+export async function createCondicao(data: object): Promise<{ data?: object; error?: string }> {
+  const res = await authFetch('/condicoes', 'POST', data)
+  if (!res.ok) return { error: extractMessage(await res.text()) }
+  return { data: await res.json() }
+}
+
+export async function updateCondicao(id: number, data: object): Promise<{ data?: object; error?: string }> {
+  const res = await authFetch(`/condicoes/${id}`, 'PATCH', data)
+  if (!res.ok) return { error: extractMessage(await res.text()) }
+  return { data: await res.json() }
+}
+
+export async function deleteCondicao(id: number): Promise<{ error?: string }> {
+  const res = await authFetch(`/condicoes/${id}`, 'DELETE')
+  if (!res.ok) return { error: extractMessage(await res.text()) }
+  return {}
+}
+
+// ─── PROTECOES ───────────────────────────────────────────────────────────────
+export async function createProtecao(data: object): Promise<{ data?: object; error?: string }> {
+  const res = await authFetch('/protecoes', 'POST', data)
+  if (!res.ok) return { error: extractMessage(await res.text()) }
+  return { data: await res.json() }
+}
+
+export async function updateProtecao(id: number, data: object): Promise<{ data?: object; error?: string }> {
+  const res = await authFetch(`/protecoes/${id}`, 'PATCH', data)
+  if (!res.ok) return { error: extractMessage(await res.text()) }
+  return { data: await res.json() }
+}
+
+export async function deleteProtecao(id: number): Promise<{ error?: string }> {
+  const res = await authFetch(`/protecoes/${id}`, 'DELETE')
+  if (!res.ok) return { error: extractMessage(await res.text()) }
+  return {}
+}
+
+// ─── MODIFICACOES ───────────────────────────────────────────────────────────────
+export async function createModificacao(data: object): Promise<{ data?: object; error?: string }> {
+  const res = await authFetch('/modificacoes', 'POST', data)
+  if (!res.ok) return { error: extractMessage(await res.text()) }
+  return { data: await res.json() }
+}
+
+export async function updateModificacao(id: number, data: object): Promise<{ data?: object; error?: string }> {
+  const res = await authFetch(`/modificacoes/${id}`, 'PATCH', data)
+  if (!res.ok) return { error: extractMessage(await res.text()) }
+  return { data: await res.json() }
+}
+
+export async function deleteModificacao(id: number): Promise<{ error?: string }> {
+  const res = await authFetch(`/modificacoes/${id}`, 'DELETE')
+  if (!res.ok) return { error: extractMessage(await res.text()) }
+  return {}
+}
+
 // ─── USUARIOS ────────────────────────────────────────────────────────────────
 export async function createUsuario(data: { name: string; surname?: string; email: string; password: string; roleId?: number }) {
   const cookieStore = await cookies()

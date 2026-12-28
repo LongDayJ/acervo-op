@@ -1,6 +1,6 @@
 'use server'
 
-import { getPoderes, getRituais } from '@/lib/data'
+import { getItens, getPoderes, getRituais } from '@/lib/data'
 import { descreverRitual } from '@/lib/criacao'
 import type { ActionResult } from '@/lib/api'
 
@@ -13,6 +13,10 @@ export interface ItemCatalogo {
   circulo?: number
   /** Só poderes paranormais. */
   elemento?: string
+  /** Só itens: grupo, categoria (0 a IV) e espaços. */
+  tipo?: string
+  categoria?: string
+  espacos?: number
 }
 
 /** Catálogo do site para preencher "adicionar" nas abas da ficha. Carregado sob demanda. */
@@ -61,5 +65,24 @@ export async function catalogoRituais(): Promise<ActionResult<ItemCatalogo[]>> {
     }
   } catch {
     return { ok: false, error: 'Não foi possível carregar o catálogo de rituais.' }
+  }
+}
+
+export async function catalogoItens(): Promise<ActionResult<ItemCatalogo[]>> {
+  try {
+    const itens = await getItens()
+    return {
+      ok: true,
+      data: itens.map((i) => ({
+        nome: i.nome,
+        descricao: i.descricao ?? '',
+        tipo: i.tipo,
+        categoria: i.categoria,
+        espacos: i.espacos,
+        rotulo: `${i.tipo} · categoria ${i.categoria} · ${i.espacos} esp.`,
+      })),
+    }
+  } catch {
+    return { ok: false, error: 'Não foi possível carregar o catálogo de itens.' }
   }
 }

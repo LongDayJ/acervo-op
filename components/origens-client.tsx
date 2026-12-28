@@ -1,119 +1,98 @@
 'use client'
 
-import { useState, useMemo } from 'react'
-import { Search, X } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { CatalogoBase, ordenacaoDe, type ColunaCatalogo } from '@/components/catalogo/catalogo-base'
 import { OrigemDetail } from '@/components/origem-detail'
-import { cn } from '@/lib/utils'
+import { PericiasBadges, periciaDe } from '@/components/pericias-badges'
+import { alternar, lista, soValidos, type ParamsIniciais } from '@/lib/catalogo-url'
 import type { Origem } from '@/lib/types'
 
-interface OrigensClientProps {
-  origens: Origem[]
-  initialSearch?: string
+const ORDENS = ['nome', 'nome-desc', 'poder', 'poder-desc', 'fonte', 'fonte-desc'] as const
+type Ordem = (typeof ORDENS)[number]
+
+// Os dados trazem frases ("Acrobacia e Atletismo."); separa em perícias individuais.
+// Só perícias reais entram no filtro; texto livre ("à escolha do mestre", "mais uma"…) é descartado.
+function periciasDe(o: Origem): string[] {
+  const achadas = (o.periciasTreinadas ?? [])
+    .filter((t) => !/elemento do ritual/i.test(t))
+    .flatMap((t) => t.replace(/\([^)]*\)/g, '').split(/\s*(?:,|\be\b)\s*/))
+    .map((p) => periciaDe(p)?.nome)
+    .filter((p): p is string => !!p)
+  return [...new Set(achadas)]
 }
 
-export function OrigensClient({ origens, initialSearch = '' }: OrigensClientProps) {
-  const [search, setSearch] = useState(initialSearch)
-  const [selectedNome, setSelectedNome] = useState<string | null>(origens[0]?.nome ?? null)
+export function OrigensClient({ origens, inicial }: { origens: Origem[]; inicial: ParamsIniciais }) {
+  const nomeFonte = (o: Origem) => o.fonte.abreviacao ?? o.fonte.nome
+  const fontesTodas = useMemo(() => [...new Set(origens.map(nomeFonte))].sort(), [origens])
+  const periciasTodas = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const o of origens) for (const p of periciasDe(o)) m.set(p, (m.get(p) ?? 0) + 1)
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'))
+  }, [origens])
 
-  const filtered = useMemo(
-    () => origens.filter((o) => o.nome.toLowerCase().includes(search.toLowerCase())),
-    [origens, search]
-  )
+  const [busca, setBusca] = useState(inicial.q ?? '')
+  const [pericias, setPericias] = useState(soValidos(lista(inicial, 'pericias'), periciasTodas.map(([p]) => p)))
+  const [fontes, setFontes] = useState(soValidos(lista(inicial, 'fonte'), fontesTodas))
+  const [ordem, setOrdem] = useState<Ordem>(ORDENS.some((o) => o === inicial.ordem) ? (inicial.ordem as Ordem) : 'nome')
 
-  const selectedOrigem =
-    (filtered.find((o) => o.nome === selectedNome) ?? filtered[0]) || null
+  const filtrados = useMemo(() => {
+    const q = busca.trim().toLowerCase()
+    const l = origens.filter(
+      (o) =>
+        (!q || o.nome.toLowerCase().includes(q) || o.descricao.toLowerCase().includes(q) || o.nomeDoPoder.toLowerCase().includes(q)) &&
+        // Várias perícias: a origem precisa ter todas (afunila a procura por uma combinação).
+        pericias.every((p) => periciasDe(o).includes(p)) &&
+        (fontes.length === 0 || fontes.includes(nomeFonte(o))),
+    )
+    const porNome = (a: Origem, b: Origem) => a.nome.localeCompare(b.nome, 'pt-BR')
+    const chaveOrdem = (o: Origem) => (ordem.startsWith('poder') ? o.nomeDoPoder : ordem.startsWith('fonte') ? nomeFonte(o) : o.nome)
+    const sentido = ordem.endsWith('-desc') ? -1 : 1
+    return [...l].sort((a, b) => sentido * chaveOrdem(a).localeCompare(chaveOrdem(b), 'pt-BR') || porNome(a, b))
+  }, [origens, busca, pericias, fontes, ordem])
+
+  const temFiltro = busca.trim() !== '' || pericias.length > 0 || fontes.length > 0
+  const colunas: ColunaCatalogo<Origem>[] = [
+    { rotulo: 'Nome', ordenacao: ordenacaoDe(ordem, setOrdem, 'nome', 'nome-desc'), celula: (o) => o.nome },
+    { rotulo: 'Perícias', className: 'max-sm:hidden lg:max-xl:hidden', celula: (o) => <PericiasBadges frases={o.periciasTreinadas} /> },
+    { rotulo: 'Poder', ordenacao: ordenacaoDe(ordem, setOrdem, 'poder', 'poder-desc'), celula: (o) => <span title={o.nomeDoPoder}>{o.nomeDoPoder}</span> },
+    { rotulo: 'Fonte', className: 'w-20', ordenacao: ordenacaoDe(ordem, setOrdem, 'fonte', 'fonte-desc'), celula: nomeFonte },
+  ]
 
   return (
-    <div className="flex flex-col" style={{ height: 'calc(100vh - 92px)' }}>
-      <div className="border-b border-border bg-card/40 px-3 py-2 shrink-0">
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar origem..."
-              className={cn(
-                'w-full h-8 pl-8 pr-3 rounded bg-background/60 border border-border',
-                'text-xs text-foreground placeholder:text-muted-foreground/60',
-                'focus:outline-none focus:ring-1 focus:ring-primary/50 focus:border-primary/50 transition-colors'
-              )}
-            />
-            {search && (
-              <button
-                onClick={() => setSearch('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            )}
-          </div>
-          <span className="text-xs text-muted-foreground whitespace-nowrap tabular-nums shrink-0">
-            {filtered.length} {filtered.length === 1 ? 'origem' : 'origens'}
-          </span>
-        </div>
-      </div>
-
-      <div className="flex gap-3 px-3 py-3 overflow-hidden flex-1">
-        <div className="w-[58%] min-w-0 overflow-hidden">
-          <div className="flex flex-col h-full border border-border rounded overflow-hidden bg-card">
-            <div
-              className="grid shrink-0 border-b border-border bg-secondary/30"
-              style={{ gridTemplateColumns: '1.4fr 1.6fr 60px' }}
-            >
-              <div className="px-3 py-1.5 text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-wider">Nome</div>
-              <div className="px-3 py-1.5 text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-wider">Pericias Treinadas</div>
-              <div className="px-2 py-1.5 text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-wider text-center">Fonte</div>
-            </div>
-
-            <div className="flex-1 overflow-y-auto">
-              {filtered.length === 0 ? (
-                <div className="flex items-center justify-center h-20 text-xs text-muted-foreground">
-                  Nenhuma origem encontrada
-                </div>
-              ) : (
-                filtered.map((origem) => {
-                  const selected = selectedOrigem?.nome === origem.nome
-                  return (
-                    <button
-                      key={origem.nome}
-                      onClick={() => setSelectedNome(origem.nome)}
-                      className={cn(
-                        'w-full grid border-b border-border/20 text-left transition-colors items-center',
-                        selected
-                          ? 'bg-primary/[0.08] border-l-2 border-l-primary'
-                          : 'hover:bg-white/[0.025] border-l-2 border-l-transparent'
-                      )}
-                      style={{ gridTemplateColumns: '1.4fr 1.6fr 60px' }}
-                    >
-                      <div className="px-3 py-[5px] text-xs font-medium text-foreground truncate">
-                        {origem.nome}
-                      </div>
-                      <div className="px-3 py-[5px] text-[11px] text-muted-foreground/55 truncate">
-                        {origem.periciasTreinadas?.join(', ') ?? '—'}
-                      </div>
-                      <div className="px-2 py-[5px] text-[11px] text-muted-foreground/50 text-center truncate">
-                        {origem.fonte.abreviacao ?? origem.fonte.nome}
-                      </div>
-                    </button>
-                  )
-                })
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex-1 min-w-0 overflow-hidden border border-border rounded bg-card">
-          {selectedOrigem ? (
-            <OrigemDetail origem={selectedOrigem} />
-          ) : (
-            <div className="flex items-center justify-center h-full">
-              <p className="text-xs text-muted-foreground">Selecione uma origem</p>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+    <CatalogoBase
+      titulo="Origens"
+      filtrados={filtrados}
+      totalGeral={origens.length}
+      chaveDe={(o) => o.slug}
+      itemInicial={inicial.item ?? null}
+      rotuloLista="Lista de origens"
+      rotuloFicha="Ficha da origem"
+      onLimpar={() => { setBusca(''); setPericias([]); setFontes([]) }}
+      temFiltro={temFiltro}
+      params={{
+        q: busca.trim() || undefined,
+        pericias: pericias.join(',') || undefined,
+        fonte: fontes.join(',') || undefined,
+        ordem: ordem !== 'nome' ? ordem : undefined,
+      }}
+      colunas={colunas}
+      busca={{ valor: busca, onChange: setBusca, placeholder: 'Buscar por nome, descrição ou poder…', rotulo: 'Buscar origem' }}
+      grupos={[
+        {
+          rotulo: 'Fonte',
+          opcoes: fontesTodas.map((f) => ({ valor: f, contagem: origens.filter((o) => nomeFonte(o) === f).length })),
+          selecionados: fontes,
+          onAlternar: (v) => setFontes((l) => alternar(l, v)),
+        },
+        {
+          rotulo: 'Perícia',
+          titulo: 'Perícia treinada (todas as marcadas)',
+          opcoes: periciasTodas.map(([p, n]) => ({ valor: p, contagem: n })),
+          selecionados: pericias,
+          onAlternar: (v) => setPericias((l) => alternar(l, v)),
+        },
+      ]}
+      renderFicha={(o) => <OrigemDetail origem={o} />}
+    />
   )
 }

@@ -1,240 +1,160 @@
 'use client'
 
-import { cn } from '@/lib/utils'
+import { useEffect, useState } from 'react'
+import { cn, getElementStyle } from '@/lib/utils'
+import { Etiqueta } from '@/components/catalogo/catalogo-base'
 import type { Ritual } from '@/lib/types'
 
-// ── Element config ─────────────────────────────────────────────────────────────
+// ── Pentagrama (fallback quando o ritual não tem símbolo oficial) ──────────────
 
-const EL: Record<string, { dot: string; text: string; bg: string; border: string }> = {
-  Morte:         { dot: '#737373', text: '#a1a1aa', bg: 'rgba(115,115,115,0.12)', border: 'rgba(115,115,115,0.35)' },
-  Medo:          { dot: '#71717a', text: '#a1a1aa', bg: 'rgba(113,113,122,0.12)', border: 'rgba(113,113,122,0.35)' },
-  Sangue:        { dot: '#ef4444', text: '#f87171', bg: 'rgba(239,68,68,0.12)',   border: 'rgba(239,68,68,0.35)'   },
-  Conhecimento:  { dot: '#eab308', text: '#facc15', bg: 'rgba(234,179,8,0.12)',   border: 'rgba(234,179,8,0.35)'   },
-  Energia:       { dot: '#a855f7', text: '#c084fc', bg: 'rgba(168,85,247,0.12)',  border: 'rgba(168,85,247,0.35)'  },
-  'Morto-Vivo':  { dot: '#7c3aed', text: '#a78bfa', bg: 'rgba(124,58,237,0.12)', border: 'rgba(124,58,237,0.35)'  },
+const COR_ELEMENTO: Record<string, string> = {
+  Morte: '#737373', Medo: '#71717a', Sangue: '#ef4444', Conhecimento: '#eab308', Energia: '#a855f7', 'Morto-Vivo': '#7c3aed',
 }
 
-const DEFAULT_EL = { dot: '#52525b', text: '#a1a1aa', bg: 'rgba(82,82,91,0.12)', border: 'rgba(82,82,91,0.35)' }
-
-// ── Pentagrama SVG ─────────────────────────────────────────────────────────────
-
-function PentagramSymbol({ color, size = 200 }: { color: string; size?: number }) {
-  // 5-pointed star: alternating outer (r=90) and inner (r=35) vertices
-  const path =
-    'M100,10 L120.6,71.7 L185.6,72.2 L133.3,110.8 L152.9,172.8 ' +
-    'L100,135 L47.1,172.8 L66.7,110.8 L14.4,72.2 L79.4,71.7 Z'
-
+function PentagramSymbol({ color, size }: { color: string; size: number }) {
+  const path = 'M100,10 L120.6,71.7 L185.6,72.2 L133.3,110.8 L152.9,172.8 L100,135 L47.1,172.8 L66.7,110.8 L14.4,72.2 L79.4,71.7 Z'
   return (
-    <div
-      className="rounded-xl border border-white/10 flex items-center justify-center flex-shrink-0"
-      style={{
-        width: size,
-        height: size,
-        background: 'rgba(0,0,0,0.25)',
-      }}
-    >
-      <svg width={size * 0.7} height={size * 0.7} viewBox="0 0 200 200">
-        {/* outer glow */}
+    <div className="flex flex-shrink-0 items-center justify-center rounded-xl border border-white/10 bg-black/80 dark:bg-black/25" style={{ width: size, height: size }}>
+      <svg width={size * 0.7} height={size * 0.7} viewBox="0 0 200 200" aria-hidden="true">
         <path d={path} fill="none" stroke={color} strokeWidth="12" strokeOpacity="0.15" />
-        {/* outline */}
         <path d={path} fill="none" stroke={color} strokeWidth="2.5" strokeOpacity="0.6" />
-        {/* internal pentagram lines */}
         <g stroke={color} strokeWidth="1.2" strokeOpacity="0.25">
-          <line x1="100" y1="10"    x2="152.9" y2="172.8" />
-          <line x1="185.6" y1="72.2" x2="47.1"  y2="172.8" />
-          <line x1="14.4"  y1="72.2" x2="152.9" y2="172.8" />
-          <line x1="100"   y1="10"   x2="47.1"  y2="172.8" />
-          <line x1="185.6" y1="72.2" x2="14.4"  y2="72.2"  />
+          <line x1="100" y1="10" x2="152.9" y2="172.8" />
+          <line x1="185.6" y1="72.2" x2="47.1" y2="172.8" />
+          <line x1="14.4" y1="72.2" x2="152.9" y2="172.8" />
+          <line x1="100" y1="10" x2="47.1" y2="172.8" />
+          <line x1="185.6" y1="72.2" x2="14.4" y2="72.2" />
         </g>
-        {/* center dot */}
         <circle cx="100" cy="100" r="4" fill={color} opacity="0.5" />
       </svg>
     </div>
   )
 }
 
-// ── Stat cell ──────────────────────────────────────────────────────────────────
-
-function StatCell({ label, value }: { label: string; value: string }) {
+/** Símbolo oficial em branco (imagem usada como máscara) sobre o fundo escuro. */
+function RitualSymbol({ slug, variante, size }: { slug: string; variante: string; size: number }) {
+  const url = `/api/rituais/${slug}/simbolo${variante ? `?variante=${encodeURIComponent(variante)}` : ''}`
+  const mask = `url("${url}") center / contain no-repeat`
   return (
-    <div className="flex flex-col gap-1 p-3 rounded-lg bg-white/[0.03] border border-white/[0.06]">
-      <span className="text-[9px] font-semibold text-muted-foreground/50 uppercase tracking-widest">
-        {label}
-      </span>
-      <span className="text-xs text-foreground/90 font-medium leading-snug">{value}</span>
+    <div className="flex flex-shrink-0 items-center justify-center rounded-xl border border-white/10 bg-black/80 dark:bg-black/25" style={{ width: size, height: size }} role="img" aria-label="Símbolo do ritual">
+      <div style={{ width: size * 0.8, height: size * 0.8, background: '#fafafa', mask, WebkitMask: mask }} />
     </div>
   )
 }
 
-// ── Modification row ───────────────────────────────────────────────────────────
-
-const MOD_LABEL: Record<string, string> = {
-  discente: 'Discente',
-  Discente: 'Discente',
-  verdadeiro: 'Verdadeiro',
-  Verdadeiro: 'Verdadeiro',
+/** Variante padrão ('') ou a do primeiro elemento do ritual (ex.: Amaldiçoar Arma, que tem um símbolo por elemento). */
+function varianteDoSimbolo(ritual: Ritual): string | null {
+  const vs = (ritual.simbolos ?? []).map((s) => s.variante)
+  if (vs.length === 0) return null
+  if (vs.includes('')) return ''
+  return ritual.elementos.find((e) => vs.includes(e)) ?? vs[0]
 }
 
-const MOD_COLOR: Record<string, { text: string; bg: string; border: string }> = {
-  Discente:   { text: '#818cf8', bg: 'rgba(129,140,248,0.1)', border: 'rgba(129,140,248,0.25)' },
-  Verdadeiro: { text: '#c084fc', bg: 'rgba(192,132,252,0.1)', border: 'rgba(192,132,252,0.25)' },
+const MOD_LABEL: Record<string, string> = { discente: 'Discente', Discente: 'Discente', verdadeiro: 'Verdadeiro', Verdadeiro: 'Verdadeiro' }
+const MOD_COR: Record<string, string> = {
+  Discente: 'border-indigo-300 bg-indigo-50 text-indigo-800 dark:border-indigo-400/30 dark:bg-indigo-400/10 dark:text-indigo-300',
+  Verdadeiro: 'border-purple-300 bg-purple-50 text-purple-800 dark:border-purple-400/30 dark:bg-purple-400/10 dark:text-purple-300',
 }
 
-const DEFAULT_MOD = { text: '#a1a1aa', bg: 'rgba(161,161,170,0.1)', border: 'rgba(161,161,170,0.25)' }
+const CAMPOS: { rotulo: string; chave: keyof Ritual }[] = [
+  { rotulo: 'Execução', chave: 'execucao' },
+  { rotulo: 'Alcance', chave: 'alcance' },
+  { rotulo: 'Alvo', chave: 'alvo' },
+  { rotulo: 'Área', chave: 'area' },
+  { rotulo: 'Efeito', chave: 'efeito' },
+  { rotulo: 'Duração', chave: 'duracao' },
+  { rotulo: 'Resistência', chave: 'resistencia' },
+]
 
-// ── Main component ─────────────────────────────────────────────────────────────
+export function RitualDetail({ ritual }: { ritual: Ritual }) {
+  const primario = ritual.elementos[0] ?? ''
+  const variantes = (ritual.simbolos ?? []).map((s) => s.variante).filter(Boolean)
+  const escolhivel = variantes.length > 1
+  const [escolhida, setEscolhida] = useState<string | null>(null)
+  useEffect(() => setEscolhida(null), [ritual.slug])
+  const variante = escolhivel && escolhida && variantes.includes(escolhida) ? escolhida : varianteDoSimbolo(ritual)
+  // O cabeçalho acompanha o elemento escolhido (ex.: Amaldiçoar Arma).
+  const destaque = variante && ritual.elementos.includes(variante) ? variante : primario
 
-interface RitualDetailProps {
-  ritual: Ritual
-}
-
-export function RitualDetail({ ritual }: RitualDetailProps) {
-  const primaryEl = ritual.elementos[0] ?? ''
-  const elC = EL[primaryEl] ?? DEFAULT_EL
-
-  const primaryStats: { label: string; key: keyof Ritual }[] = [
-    { label: 'Execução',  key: 'execucao' },
-    { label: 'Alcance',   key: 'alcance'  },
-    { label: 'Alvo',      key: 'alvo'     },
-    { label: 'Duração',   key: 'duracao'  },
-  ]
-
-  const secondaryStats: { label: string; key: keyof Ritual }[] = [
-    { label: 'Área',       key: 'area'       },
-    { label: 'Efeito',     key: 'efeito'     },
-    { label: 'Resistência', key: 'resistencia' },
-  ]
-
-  const visiblePrimary = primaryStats.filter(
-    ({ key }) => ritual[key] && ritual[key] !== '-'
-  )
-
-  const visibleSecondary = secondaryStats.filter(
-    ({ key }) => ritual[key] && ritual[key] !== '-'
-  )
-
-  const hasMods = ritual.modificacoes && ritual.modificacoes.length > 0
+  const campos = CAMPOS.filter(({ chave }) => ritual[chave] && ritual[chave] !== '-')
+  const mods = [...(ritual.modificacoes ?? [])].sort((a, b) => {
+    const ordem: Record<string, number> = { Discente: 0, discente: 0, Verdadeiro: 1, verdadeiro: 1 }
+    return (ordem[a.tipo] ?? 2) - (ordem[b.tipo] ?? 2)
+  })
 
   return (
-    <div className="h-full overflow-y-auto">
-      {/* ── Header ── */}
-      <div className="flex items-start gap-4 px-5 pt-5 pb-4">
-        {/* Left: badges + title */}
-        <div className="flex-1 min-w-0 space-y-3">
-          <div className="flex items-center gap-2 flex-wrap">
+    <article className="space-y-5">
+      <header className={cn('flex flex-wrap items-stretch gap-4 rounded-lg border p-4 transition-colors', destaque ? getElementStyle(destaque).pill : 'border-border bg-white/5')}>
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {ritual.elementos.map((el) => {
-              const c = EL[el] ?? DEFAULT_EL
+              const classe = cn('inline-block rounded px-2 py-[3px] text-[11px] font-extrabold uppercase leading-none tracking-[0.14em]', getElementStyle(el).pill)
+              if (!escolhivel || !variantes.includes(el)) return <span key={el} className={classe}>{el}</span>
+              const ativo = el === variante
               return (
-                <span
-                  key={el}
-                  style={{ background: c.bg, color: c.text, border: `1px solid ${c.border}` }}
-                  className="inline-block px-2 py-0.5 rounded text-[11px] font-semibold leading-none"
-                >
+                <button key={el} type="button" onClick={() => setEscolhida(el)} aria-pressed={ativo} title={`Ver símbolo de ${el}`} className={cn(classe, 'cursor-pointer transition-opacity', ativo ? 'ring-1 ring-white/60' : 'opacity-50 hover:opacity-100')}>
                   {el}
-                </span>
+                </button>
               )
             })}
-
-            <span className="inline-block px-2 py-0.5 rounded text-[11px] font-medium leading-none bg-white/5 border border-white/10 text-muted-foreground">
-              {ritual.circulo}º Círculo
-            </span>
-
-            <span className="text-border/60">·</span>
-
-            <span className="text-[11px] text-muted-foreground/60">
-              {ritual.fonte.abreviacao ?? ritual.fonte.nome}
-            </span>
           </div>
-
-          <h2 className="text-xl font-bold tracking-tight text-foreground leading-tight">
-            {ritual.nome}
-          </h2>
+          <h2 className="text-3xl font-extrabold uppercase tracking-wide text-foreground">{ritual.nome}</h2>
+          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{ritual.fonte.abreviacao ?? ritual.fonte.nome}</p>
         </div>
-
-        {/* Right: pentagram */}
-        <div className="flex-shrink-0">
-          <PentagramSymbol color={elC.dot} size={140} />
-        </div>
-      </div>
-
-      {/* ── Description ── */}
-      <div className="px-5 pb-4">
-        <p className="text-[13px] leading-relaxed text-foreground/80">
-          {ritual.descricao}
-        </p>
-      </div>
-
-      {/* ── Stats ── */}
-      {visiblePrimary.length > 0 && (
-        <div className="px-5 pb-4">
-          <div className="h-px bg-border/40 mb-4" />
-          <div className="grid grid-cols-4 gap-2">
-            {visiblePrimary.map(({ label, key }) => (
-              <StatCell key={key} label={label} value={String(ritual[key])} />
-            ))}
+        <div className="flex w-full shrink-0 items-center justify-between gap-4 sm:w-auto sm:justify-start">
+          <div className="rounded bg-black/70 px-4 py-2 text-center text-white">
+            <p className="text-[10px] font-bold uppercase tracking-widest opacity-70">Círculo</p>
+            <p className="text-3xl font-extrabold leading-none">{ritual.circulo}º</p>
           </div>
+          {variante !== null ? <RitualSymbol slug={ritual.slug} variante={variante} size={120} /> : <PentagramSymbol color={COR_ELEMENTO[primario] ?? '#52525b'} size={120} />}
+        </div>
+      </header>
 
-          {visibleSecondary.length > 0 && (
-            <div
-              className="grid gap-2 mt-2"
-              style={{ gridTemplateColumns: `repeat(${visibleSecondary.length}, minmax(0, 1fr))` }}
-            >
-              {visibleSecondary.map(({ label, key }) => (
-                <StatCell key={key} label={label} value={String(ritual[key])} />
+      <div className="grid gap-x-8 gap-y-5 2xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+        <section>
+          <Etiqueta>Conjuração</Etiqueta>
+          {campos.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Sem dados de conjuração.</p>
+          ) : (
+            <dl>
+              {campos.map(({ rotulo, chave }) => (
+                <div key={chave} className="flex gap-3 py-[3px] text-[13px]">
+                  <dt className="w-24 shrink-0 text-right text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{rotulo}</dt>
+                  <dd className="min-w-0 flex-1 font-medium text-foreground/90">{String(ritual[chave])}</dd>
+                </div>
               ))}
-            </div>
+            </dl>
+          )}
+        </section>
+
+        <div className="space-y-5">
+          <section>
+            <Etiqueta>Descrição</Etiqueta>
+            <p className="whitespace-pre-line text-[14px] leading-relaxed text-foreground/85">{ritual.descricao}</p>
+          </section>
+
+          {mods.length > 0 && (
+            <section>
+              <Etiqueta>Modificações</Etiqueta>
+              <div className="space-y-2">
+                {mods.map((mod, i) => {
+                  const rotulo = MOD_LABEL[mod.tipo] ?? mod.tipo
+                  return (
+                    <div key={i} className={cn('space-y-1 rounded-lg border p-3', MOD_COR[rotulo] ?? 'border-border bg-white/5 text-muted-foreground')}>
+                      <p className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                        {rotulo}
+                        {mod.custo_pe > 0 && <span className="font-medium opacity-80">{mod.custo_pe} PE</span>}
+                        {mod.requisitos && mod.requisitos.length > 0 && <span className="font-medium opacity-60">· {mod.requisitos.join(', ')}</span>}
+                      </p>
+                      <p className="text-[13px] leading-relaxed text-foreground/80">{mod.descricao}</p>
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
           )}
         </div>
-      )}
-
-      {/* ── Modifications ── */}
-      {hasMods && (
-        <div className="px-5 pb-6">
-          <div className="h-px bg-border/40 mb-4" />
-          <h3 className="text-[10px] font-semibold text-muted-foreground/50 uppercase tracking-widest mb-2">
-            Modificações
-          </h3>
-          <div className="space-y-1.5">
-            {[...ritual.modificacoes!]
-              .sort((a, b) => {
-                const order: Record<string, number> = { Discente: 0, discente: 0, Verdadeiro: 1, verdadeiro: 1 }
-                return (order[a.tipo] ?? 2) - (order[b.tipo] ?? 2)
-              })
-              .map((mod, i) => {
-                const label = MOD_LABEL[mod.tipo] ?? mod.tipo
-                const c = MOD_COLOR[label] ?? DEFAULT_MOD
-                return (
-                  <div
-                    key={i}
-                    className="rounded-lg border p-3 space-y-1.5"
-                    style={{ borderColor: c.border, background: c.bg }}
-                  >
-                    {/* Mod header */}
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold" style={{ color: c.text }}>
-                        {label}
-                      </span>
-                      {mod.custo_pe > 0 && (
-                        <span className="text-[10px] text-muted-foreground/70">
-                          {mod.custo_pe} PE
-                        </span>
-                      )}
-                      {mod.requisitos && mod.requisitos.length > 0 && (
-                        <span className="text-[10px] text-muted-foreground/50">
-                          · {mod.requisitos.join(', ')}
-                        </span>
-                      )}
-                    </div>
-                    {/* Mod description */}
-                    <p className="text-[12px] text-foreground/75 leading-relaxed">
-                      {mod.descricao}
-                    </p>
-                  </div>
-                )
-              })}
-          </div>
-        </div>
-      )}
-    </div>
+      </div>
+    </article>
   )
 }

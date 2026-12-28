@@ -24,6 +24,10 @@ export async function loginAction(
     return { error: 'Servidor indisponivel' }
   }
 
+  if (res.status === 429) {
+    return { error: 'Muitas tentativas. Aguarde um minuto.' }
+  }
+
   if (!res.ok) {
     return { error: 'E-mail ou senha incorretos' }
   }

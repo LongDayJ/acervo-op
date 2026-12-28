@@ -1,7 +1,9 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { cn } from '@/lib/utils'
+import { CatalogoBase, Etiqueta, ordenacaoDe, type ColunaCatalogo } from '@/components/catalogo/catalogo-base'
+import { alternar, lista, soValidos, type ParamsIniciais } from '@/lib/catalogo-url'
 import type { Classe, Trilha, Poder } from '@/lib/types'
 import { PoderSelectorModal } from '@/components/poder-selector-modal'
 
@@ -164,9 +166,8 @@ interface Props {
   classes: Classe[]
   trilhas: Trilha[]
   poderes: Poder[]
+  inicial: ParamsIniciais
 }
-
-// ── Component ──────────────────────────────────────────────────────────────────
 
 // Chave: `${classeId}-${rowIndex}`
 type SelectedPoderes = Record<string, Poder>
@@ -176,303 +177,257 @@ interface PoderModal {
   classeSlug: string
 }
 
-export function TrilhasClient({ classes, trilhas, poderes }: Props) {
-  const [classeAtiva, setClasseAtiva] = useState<number>(classes[0]?.id ?? 0)
-  const [trilhaAtiva, setTrilhaAtiva] = useState<number | null>(null)
+const ORDENS = ['classe', 'classe-desc', 'nome', 'nome-desc', 'fonte', 'fonte-desc'] as const
+type Ordem = (typeof ORDENS)[number]
+
+const COR_CLASSE: Record<string, string> = {
+  combatente: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
+  especialista: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+  ocultista: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30',
+  sobrevivente: 'bg-lime-500/15 text-lime-300 border-lime-500/30',
+}
+const corClasse = (c: Classe) => COR_CLASSE[getProgKey(c)] ?? 'bg-white/10 text-foreground/80 border-border'
+
+// ── Progressão da classe (tabela + poderes escolhidos) ─────────────────────────
+
+function ProgressaoClasse({
+  classe, trilha, selectedPoderes, onEscolher,
+}: {
+  classe: Classe
+  trilha: Trilha
+  selectedPoderes: SelectedPoderes
+  onEscolher: (m: PoderModal) => void
+}) {
+  const rows = PROGRESSAO[getProgKey(classe)] ?? []
+  const nexCol = nexLabel(classe)
+  const stats = STATS[getProgKey(classe)]
+  const trilhaMap = useMemo<Record<number, { nome: string; descricao: string }>>(
+    () => Object.fromEntries(trilha.habilidades.map((h) => [h.progressao, { nome: h.nome, descricao: h.descricao }])),
+    [trilha],
+  )
+
+  return (
+    <div className="space-y-6">
+      <section>
+        <Etiqueta>Tabela de progressão</Etiqueta>
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className="w-full border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-border bg-white/[0.03] text-left text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                <th className="px-3 py-2">{nexCol}</th>
+                <th className="px-3 py-2">Habilidades</th>
+                {stats && (<><th className="px-3 py-2">PV</th><th className="px-3 py-2">PE</th><th className="px-3 py-2">SAN</th></>)}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, i) => {
+                const nexNum = parseInt(row.nex)
+                const abil = row.trilha ? trilhaMap[nexNum] : null
+                const n = i + 1
+                return (
+                  <tr key={i} className={cn('border-b border-border/30', row.trilha ? 'bg-primary/[0.08]' : i % 2 ? 'bg-white/[0.02]' : '')}>
+                    <td className="whitespace-nowrap px-3 py-1.5 font-semibold tabular-nums text-primary/80">{row.nex}</td>
+                    <td className="px-3 py-1.5 text-foreground/80">
+                      {abil ? <span className="font-semibold text-primary">{abil.nome}</span> : <span className={row.trilha ? 'italic text-primary/60' : ''}>{row.habilidades}</span>}
+                    </td>
+                    {stats && (
+                      <>
+                        <td className="whitespace-nowrap px-3 py-1.5 tabular-nums text-foreground/60">{calcStat(stats.pv.baseFixed, stats.pv.perNex, stats.pv.baseAttr, n)}</td>
+                        <td className="whitespace-nowrap px-3 py-1.5 tabular-nums text-foreground/60">{calcStat(stats.pe.baseFixed, stats.pe.perNex, stats.pe.baseAttr, n)}</td>
+                        <td className="whitespace-nowrap px-3 py-1.5 tabular-nums text-foreground/60">{calcStat(stats.san.baseFixed, stats.san.perNex, null, n)}</td>
+                      </>
+                    )}
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <Etiqueta>Detalhes por {nexCol}</Etiqueta>
+        {rows.map((row, i) => {
+          const nexNum = parseInt(row.nex)
+          const abil = row.trilha ? trilhaMap[nexNum] : null
+          const nome = abil ? abil.nome : row.habilidades
+          const desc = abil ? abil.descricao : row.descricao
+          const ehPoder = !row.trilha && row.habilidades.startsWith('Poder de ')
+          const rowKey = `${classe.id}-${i}`
+          const escolhido = ehPoder ? (selectedPoderes[rowKey] ?? null) : null
+          return (
+            <div key={i} className="space-y-1">
+              <div className="flex items-baseline gap-2">
+                <span className="shrink-0 text-[10px] font-semibold uppercase tracking-widest text-primary/70">{nexCol} {row.nex}</span>
+                <h4 className={cn('text-sm font-bold', row.trilha ? 'text-primary' : 'text-foreground')}>{nome}</h4>
+              </div>
+              {ehPoder &&
+                (escolhido ? (
+                  <div className="flex items-start justify-between gap-3 rounded-lg border border-border/40 bg-white/[0.03] px-3 py-2">
+                    <div className="min-w-0 space-y-0.5">
+                      <span className="text-sm font-semibold text-foreground">{escolhido.nome}</span>
+                      {escolhido.descricao && <p className="line-clamp-3 text-[12px] leading-snug text-muted-foreground/70">{escolhido.descricao}</p>}
+                    </div>
+                    <button type="button" onClick={() => onEscolher({ rowKey, classeSlug: classe.slug })} className="shrink-0 whitespace-nowrap rounded border border-border/50 px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground">
+                      Trocar
+                    </button>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => onEscolher({ rowKey, classeSlug: classe.slug })} className="rounded border border-primary/20 px-2.5 py-1.5 text-[11px] text-primary/80 transition-colors hover:border-primary/40 hover:text-primary">
+                    + Escolher poder
+                  </button>
+                ))}
+              {!ehPoder && desc && <p className="text-sm leading-relaxed text-muted-foreground" dangerouslySetInnerHTML={{ __html: renderDesc(desc) }} />}
+            </div>
+          )
+        })}
+      </section>
+    </div>
+  )
+}
+
+// ── Ficha da trilha ───────────────────────────────────────────────────────────
+
+function FichaTrilha({
+  trilha, selectedPoderes, onEscolher,
+}: {
+  trilha: Trilha
+  selectedPoderes: SelectedPoderes
+  onEscolher: (m: PoderModal) => void
+}) {
+  const [aba, setAba] = useState<'trilha' | 'progressao'>('trilha')
+  const classe = trilha.classe
+
+  return (
+    <article className="space-y-5">
+      <header className={cn('flex flex-wrap items-center gap-4 rounded-lg border p-4', corClasse(classe))}>
+        <div className="min-w-0 flex-[1_1_14rem] space-y-2">
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.18em]">Trilha de {classe.nome}</p>
+          <h2 className="text-3xl font-extrabold uppercase tracking-wide text-foreground">{trilha.nome}</h2>
+          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{trilha.fonte.abreviacao ?? trilha.fonte.nome}</p>
+        </div>
+      </header>
+
+      <div role="tablist" aria-label="Seções da trilha" className="flex gap-1 border-b border-border">
+        {([['trilha', 'Habilidades da trilha'], ['progressao', `Progressão de ${classe.nome}`]] as const).map(([id, rotulo]) => (
+          <button key={id} type="button" role="tab" aria-selected={aba === id} onClick={() => setAba(id)} className={cn('-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition-colors', aba === id ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
+            {rotulo}
+          </button>
+        ))}
+      </div>
+
+      {aba === 'trilha' ? (
+        <div className="space-y-5">
+          {trilha.descricao && (
+            <section>
+              <Etiqueta>Descrição</Etiqueta>
+              <p className="text-[14px] leading-relaxed text-foreground/85" dangerouslySetInnerHTML={{ __html: renderDesc(trilha.descricao) }} />
+            </section>
+          )}
+          <section className="space-y-3">
+            <Etiqueta>Habilidades</Etiqueta>
+            {trilha.habilidades.map((hab) => (
+              <div key={hab.id} className="rounded-lg border border-border/60 p-3">
+                <p className="flex flex-wrap items-baseline gap-2">
+                  <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">{nexStr(classe, hab.progressao)}</span>
+                  <span className="text-sm font-bold text-foreground">{hab.nome}</span>
+                </p>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-foreground/80" dangerouslySetInnerHTML={{ __html: renderDesc(hab.descricao) }} />
+              </div>
+            ))}
+          </section>
+        </div>
+      ) : (
+        <ProgressaoClasse classe={classe} trilha={trilha} selectedPoderes={selectedPoderes} onEscolher={onEscolher} />
+      )}
+    </article>
+  )
+}
+
+// ── Página ────────────────────────────────────────────────────────────────────
+
+export function TrilhasClient({ classes, trilhas, poderes, inicial }: Props) {
+  const nomeFonte = (t: Trilha) => t.fonte.abreviacao ?? t.fonte.nome
+  const fontesTodas = useMemo(() => [...new Set(trilhas.map(nomeFonte))].sort(), [trilhas])
+
+  const [busca, setBusca] = useState(inicial.q ?? '')
+  const [classesSel, setClassesSel] = useState(soValidos(lista(inicial, 'classe'), classes.map((c) => c.slug)))
+  const [fontes, setFontes] = useState(soValidos(lista(inicial, 'fonte'), fontesTodas))
+  const [ordem, setOrdem] = useState<Ordem>(ORDENS.some((o) => o === inicial.ordem) ? (inicial.ordem as Ordem) : 'classe')
   const [selectedPoderes, setSelectedPoderes] = useState<SelectedPoderes>({})
   const [poderModal, setPoderModal] = useState<PoderModal | null>(null)
 
-  const classeObj = classes.find((c) => c.id === classeAtiva) ?? null
-  const trilhasDaClasse = trilhas.filter((t) => t.classe.id === classeAtiva)
-
-  const trilhaSelecionada = useMemo(() => {
-    if (trilhaAtiva !== null) return trilhasDaClasse.find((t) => t.id === trilhaAtiva) ?? null
-    return trilhasDaClasse[0] ?? null
-  }, [trilhaAtiva, trilhasDaClasse])
-
-  function handleClasseChange(id: number) {
-    setClasseAtiva(id)
-    setTrilhaAtiva(null)
-  }
-
-  const progRows = classeObj ? (PROGRESSAO[getProgKey(classeObj)] ?? []) : []
-  const nexCol   = classeObj ? nexLabel(classeObj) : 'NEX'
-
-  // Map progressao → trilha ability
-  const trilhaMap = useMemo<Record<number, { nome: string; descricao: string }>>(() => {
-    if (!trilhaSelecionada) return {}
-    return Object.fromEntries(
-      trilhaSelecionada.habilidades.map((h) => [h.progressao, { nome: h.nome, descricao: h.descricao }])
+  const filtrados = useMemo(() => {
+    const q = busca.trim().toLowerCase()
+    const l = trilhas.filter(
+      (t) =>
+        (!q || t.nome.toLowerCase().includes(q) || t.descricao.toLowerCase().includes(q) || t.habilidades.some((h) => h.nome.toLowerCase().includes(q))) &&
+        (classesSel.length === 0 || classesSel.includes(t.classe.slug)) &&
+        (fontes.length === 0 || fontes.includes(nomeFonte(t))),
     )
-  }, [trilhaSelecionada])
+    const nome = (a: Trilha, b: Trilha) => a.nome.localeCompare(b.nome, 'pt-BR')
+    const posClasse = (t: Trilha) => classes.findIndex((c) => c.id === t.classe.id)
+    const sentido = ordem.endsWith('-desc') ? -1 : 1
+    return [...l].sort((a, b) => {
+      if (ordem.startsWith('nome')) return sentido * nome(a, b)
+      if (ordem.startsWith('fonte')) return sentido * nomeFonte(a).localeCompare(nomeFonte(b)) || nome(a, b)
+      return sentido * (posClasse(a) - posClasse(b)) || nome(a, b)
+    })
+  }, [trilhas, classes, busca, classesSel, fontes, ordem])
 
-  function handleSelectPoder(poder: Poder) {
-    if (!poderModal) return
-    setSelectedPoderes((prev) => ({ ...prev, [poderModal.rowKey]: poder }))
-  }
+  const temFiltro = busca.trim() !== '' || classesSel.length > 0 || fontes.length > 0
+  const colunas: ColunaCatalogo<Trilha>[] = [
+    { rotulo: 'Nome', ordenacao: ordenacaoDe(ordem, setOrdem, 'nome', 'nome-desc'), celula: (t) => t.nome },
+    { rotulo: 'Classe', className: 'w-32', ordenacao: ordenacaoDe(ordem, setOrdem, 'classe', 'classe-desc'), celula: (t) => <span className={cn('inline-block rounded border px-[6px] py-[2px] text-[10px] font-medium leading-tight', corClasse(t.classe))}>{t.classe.nome}</span> },
+    { rotulo: 'Fonte', className: 'w-20 max-sm:hidden', ordenacao: ordenacaoDe(ordem, setOrdem, 'fonte', 'fonte-desc'), celula: nomeFonte },
+  ]
 
-  const modalCurrentPoder = poderModal ? (selectedPoderes[poderModal.rowKey] ?? null) : null
+  const modalAtual = poderModal ? (selectedPoderes[poderModal.rowKey] ?? null) : null
 
   return (
     <>
-    <PoderSelectorModal
-      open={poderModal !== null}
-      classeSlug={poderModal?.classeSlug ?? ''}
-      poderes={poderes}
-      selected={modalCurrentPoder}
-      onSelect={handleSelectPoder}
-      onClose={() => setPoderModal(null)}
-    />
-    <div className="flex flex-col" style={{ height: 'calc(100vh - 52px)' }}>
-
-      {/* ══════════════ LINHA 1 ══════════════ */}
-      <div className="flex border-b border-border/60 overflow-hidden" style={{ height: '38%' }}>
-
-        {/* Classes */}
-        <div className="w-[35%] shrink-0 flex flex-col border-r border-border/60 bg-background">
-          <div className="px-4 pt-3 pb-2 border-b border-border/40 flex items-center justify-between">
-            <span className="text-[10px] font-semibold text-muted-foreground/50 uppercase tracking-widest">
-              Classes
-            </span>
-            <span className="text-[10px] text-muted-foreground/30 uppercase tracking-widest">Fonte</span>
-          </div>
-          <nav className="flex-1 py-1 overflow-y-auto">
-            {classes.map((c) => {
-              const fonte = trilhas.find((t) => t.classe.id === c.id)?.fonte
-              return (
-                <button
-                  key={c.id}
-                  onClick={() => handleClasseChange(c.id)}
-                  className={cn(
-                    'w-full text-left px-4 py-2 flex items-center justify-between gap-4 transition-colors',
-                    c.id === classeAtiva
-                      ? 'bg-white/[0.07] text-foreground'
-                      : 'text-muted-foreground hover:bg-white/[0.03] hover:text-foreground',
-                  )}
-                >
-                  <span className={cn('text-sm', c.id === classeAtiva && 'font-medium')}>{c.nome}</span>
-                  {fonte && (
-                    <span className="text-[11px] text-muted-foreground/50 shrink-0">
-                      {fonte.abreviacao ?? fonte.nome}
-                    </span>
-                  )}
-                </button>
-              )
-            })}
-          </nav>
-        </div>
-
-        {/* Tabela de progressão compacta */}
-        <div className="flex-1 min-w-0 overflow-y-auto">
-          {classeObj && (
-            <>
-              <div className="px-4 pt-3 pb-2 border-b border-border/40 flex items-baseline gap-3">
-                <h1 className="text-base font-bold text-foreground uppercase tracking-wide">
-                  {classeObj.nome}
-                </h1>
-                <span className="text-xs text-muted-foreground">
-                  {trilhasDaClasse.length} trilha{trilhasDaClasse.length !== 1 ? 's' : ''}
-                </span>
-              </div>
-
-              <table className="w-full text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-border/60 sticky top-0 bg-background z-10">
-                    <th className="text-left px-4 py-1.5 text-[10px] font-semibold text-muted-foreground/50 uppercase tracking-widest w-20">
-                      {nexCol}
-                    </th>
-                    <th className="text-left px-4 py-1.5 text-[10px] font-semibold text-muted-foreground/50 uppercase tracking-widest">
-                      Habilidades
-                    </th>
-                    {STATS[getProgKey(classeObj)] && <>
-                      <th className="text-left px-3 py-1.5 text-[10px] font-semibold text-muted-foreground/50 uppercase tracking-widest whitespace-nowrap">PV</th>
-                      <th className="text-left px-3 py-1.5 text-[10px] font-semibold text-muted-foreground/50 uppercase tracking-widest whitespace-nowrap">PE</th>
-                      <th className="text-left px-3 py-1.5 text-[10px] font-semibold text-muted-foreground/50 uppercase tracking-widest whitespace-nowrap">SAN</th>
-                    </>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {progRows.map((row, i) => {
-                    const nexNum = parseInt(row.nex)
-                    const trilhaAbil = row.trilha ? trilhaMap[nexNum] : null
-                    const n = i + 1
-                    const stats = STATS[getProgKey(classeObj)]
-                    return (
-                      <tr
-                        key={i}
-                        className={cn(
-                          'border-b border-border/20',
-                          row.trilha ? 'bg-primary/[0.08]' : i % 2 !== 0 ? 'bg-white/[0.02]' : '',
-                        )}
-                      >
-                        <td className="px-4 py-1 font-semibold text-primary/80 tabular-nums whitespace-nowrap w-20">
-                          {row.nex}
-                        </td>
-                        <td className="px-4 py-1 text-foreground/75 whitespace-nowrap">
-                          {row.trilha && trilhaAbil
-                            ? <span className="font-semibold text-primary">{trilhaAbil.nome}</span>
-                            : <span className={row.trilha ? 'text-primary/60 italic' : ''}>{row.habilidades}</span>
-                          }
-                        </td>
-                        {stats && <>
-                          <td className="px-3 py-1 tabular-nums text-foreground/60 whitespace-nowrap">
-                            {calcStat(stats.pv.baseFixed, stats.pv.perNex, stats.pv.baseAttr, n)}
-                          </td>
-                          <td className="px-3 py-1 tabular-nums text-foreground/60 whitespace-nowrap">
-                            {calcStat(stats.pe.baseFixed, stats.pe.perNex, stats.pe.baseAttr, n)}
-                          </td>
-                          <td className="px-3 py-1 tabular-nums text-foreground/60 whitespace-nowrap">
-                            {calcStat(stats.san.baseFixed, stats.san.perNex, null, n)}
-                          </td>
-                        </>}
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* ══════════════ SELECTOR DE TRILHA ══════════════ */}
-      {trilhasDaClasse.length > 0 && (
-        <div className="shrink-0 flex items-center gap-1.5 px-4 py-2 border-b border-border/60 bg-background overflow-x-auto">
-          {trilhasDaClasse.map((t) => {
-            const active = t.id === (trilhaSelecionada?.id ?? null)
-            return (
-              <button
-                key={t.id}
-                onClick={() => setTrilhaAtiva(t.id)}
-                className={cn(
-                  'shrink-0 px-3 py-1 rounded text-xs font-medium border transition-colors whitespace-nowrap flex items-center gap-1.5',
-                  active
-                    ? 'bg-primary/15 border-primary/40 text-primary'
-                    : 'bg-transparent border-border/50 text-muted-foreground hover:text-foreground hover:border-border',
-                )}
-              >
-                {t.nome}
-                <span className={cn(
-                  'text-[10px] font-normal',
-                  active ? 'text-primary/60' : 'text-muted-foreground/50',
-                )}>
-                  {t.fonte.abreviacao ?? t.fonte.nome}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      )}
-
-      {/* ══════════════ LINHA 2: split ══════════════ */}
-      <div className="flex flex-1 min-h-0">
-
-        {/* Esquerda: habilidades da trilha */}
-        <div className="w-[35%] border-r border-border/60 overflow-y-auto">
-          {trilhaSelecionada ? (
-            <div className="px-5 py-4 space-y-5">
-              {/* Descrição geral */}
-              {trilhaSelecionada.descricao && (
-                <p
-                  className="text-sm text-muted-foreground leading-relaxed"
-                  dangerouslySetInnerHTML={{ __html: renderDesc(trilhaSelecionada.descricao) }}
-                />
-              )}
-              {/* Habilidades da trilha */}
-              {trilhaSelecionada.habilidades.map((hab) => (
-                <div key={hab.id} className="space-y-1">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-[10px] font-semibold text-primary/70 uppercase tracking-widest shrink-0">
-                      {nexStr(classeObj!, hab.progressao)}
-                    </span>
-                    <h3 className="text-sm font-bold text-foreground">{hab.nome}</h3>
-                  </div>
-                  <p
-                    className="text-sm text-muted-foreground leading-relaxed"
-                    dangerouslySetInnerHTML={{ __html: renderDesc(hab.descricao) }}
-                  />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="flex items-center justify-center h-full">
-              <p className="text-xs text-muted-foreground">Selecione uma trilha</p>
-            </div>
-          )}
-        </div>
-
-        {/* Direita: progressão completa com descrições */}
-        <div className="flex-1 min-w-0 overflow-y-auto">
-          {classeObj && (
-            <div className="px-5 py-4 space-y-4">
-              {progRows.map((row, i) => {
-                const nexNum     = parseInt(row.nex)
-                const trilhaAbil = row.trilha ? trilhaMap[nexNum] : null
-                const nome       = row.trilha && trilhaAbil ? trilhaAbil.nome : row.habilidades
-                const desc       = row.trilha && trilhaAbil ? trilhaAbil.descricao : row.descricao
-
-                const isPowerRow = !row.trilha && row.habilidades.startsWith('Poder de ')
-                const rowKey     = `${classeAtiva}-${i}`
-                const chosenPoder = isPowerRow ? (selectedPoderes[rowKey] ?? null) : null
-
-                return (
-                  <div key={i} className="space-y-1">
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-[10px] font-semibold text-primary/70 uppercase tracking-widest shrink-0">
-                        {nexCol} {row.nex}
-                      </span>
-                      <h3 className={cn(
-                        'text-sm font-bold',
-                        row.trilha ? 'text-primary' : 'text-foreground',
-                      )}>
-                        {nome}
-                      </h3>
-                    </div>
-
-                    {/* Poder escolhido ou botão para escolher */}
-                    {isPowerRow && (
-                      chosenPoder ? (
-                        <div className="rounded-lg border border-border/40 bg-white/[0.03] px-3 py-2 flex items-start justify-between gap-3">
-                          <div className="space-y-0.5 min-w-0">
-                            <span className="text-sm font-semibold text-foreground">{chosenPoder.nome}</span>
-                            {chosenPoder.descricao && (
-                              <p className="text-[12px] text-muted-foreground/70 leading-snug line-clamp-3">
-                                {chosenPoder.descricao}
-                              </p>
-                            )}
-                          </div>
-                          <button
-                            onClick={() => setPoderModal({ rowKey, classeSlug: classeObj.slug })}
-                            className="shrink-0 text-[11px] text-muted-foreground hover:text-foreground border border-border/50 rounded px-2 py-0.5 transition-colors whitespace-nowrap"
-                          >
-                            Trocar
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          onClick={() => setPoderModal({ rowKey, classeSlug: classeObj.slug })}
-                          className="text-[11px] text-primary/70 hover:text-primary border border-primary/20 hover:border-primary/40 rounded px-2.5 py-1 transition-colors"
-                        >
-                          + Escolher poder
-                        </button>
-                      )
-                    )}
-
-                    {/* Descrição da habilidade (somente se não for power row, ou se for trilha) */}
-                    {!isPowerRow && desc && (
-                      <p
-                        className="text-sm text-muted-foreground leading-relaxed"
-                        dangerouslySetInnerHTML={{ __html: renderDesc(desc) }}
-                      />
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+      <PoderSelectorModal
+        open={poderModal !== null}
+        classeSlug={poderModal?.classeSlug ?? ''}
+        poderes={poderes}
+        selected={modalAtual}
+        onSelect={(poder) => poderModal && setSelectedPoderes((prev) => ({ ...prev, [poderModal.rowKey]: poder }))}
+        onClose={() => setPoderModal(null)}
+      />
+      <CatalogoBase
+        titulo="Trilhas"
+        filtrados={filtrados}
+        totalGeral={trilhas.length}
+        chaveDe={(t) => t.slug}
+        itemInicial={inicial.item ?? null}
+        rotuloLista="Lista de trilhas"
+        rotuloFicha="Ficha da trilha"
+        onLimpar={() => { setBusca(''); setClassesSel([]); setFontes([]) }}
+        temFiltro={temFiltro}
+        params={{
+          q: busca.trim() || undefined,
+          classe: classesSel.join(',') || undefined,
+          fonte: fontes.join(',') || undefined,
+          ordem: ordem !== 'classe' ? ordem : undefined,
+        }}
+        colunas={colunas}
+        busca={{ valor: busca, onChange: setBusca, placeholder: 'Buscar trilha ou habilidade…', rotulo: 'Buscar trilha' }}
+        grupos={[
+          {
+            rotulo: 'Classe',
+            opcoes: classes.map((c) => ({ valor: c.slug, rotulo: c.nome, contagem: trilhas.filter((t) => t.classe.id === c.id).length })),
+            selecionados: classesSel,
+            onAlternar: (v) => setClassesSel((l) => alternar(l, v)),
+          },
+          {
+            rotulo: 'Fonte',
+            opcoes: fontesTodas.map((f) => ({ valor: f, contagem: trilhas.filter((t) => nomeFonte(t) === f).length })),
+            selecionados: fontes,
+            onAlternar: (v) => setFontes((l) => alternar(l, v)),
+          },
+        ]}
+        renderFicha={(t) => <FichaTrilha key={t.slug} trilha={t} selectedPoderes={selectedPoderes} onEscolher={setPoderModal} />}
+      />
     </>
   )
 }

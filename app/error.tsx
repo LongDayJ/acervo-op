@@ -12,7 +12,7 @@ export default function GlobalError({ error, reset }: Props) {
     console.error('[GlobalError]', error)
   }, [error])
 
-  const isApiDown = error.message.includes('API indisponivel') || error.message.includes('fetch failed')
+  const isApiDown = error.message.includes('API indisponivel') || error.message.includes('API indisponível') || error.message.includes('fetch failed')
 
   return (
     <div className="flex flex-col items-center justify-center h-[60vh] gap-4 px-4 text-center">
@@ -25,11 +25,11 @@ export default function GlobalError({ error, reset }: Props) {
       </div>
       <div className="space-y-1">
         <p className="text-sm font-medium text-foreground">
-          {isApiDown ? 'API indisponivel' : 'Algo deu errado'}
+          {isApiDown ? 'API indisponível' : 'Algo deu errado'}
         </p>
         <p className="text-xs text-muted-foreground max-w-xs">
           {isApiDown
-            ? 'O servidor nao esta respondendo. Verifique se a API esta rodando em localhost:3001.'
+            ? 'O servidor não está respondendo. Verifique se a API está rodando em localhost:3001.'
             : error.message}
         </p>
       </div>

@@ -133,7 +133,7 @@ function ModalContent({ onClose }: { onClose: () => void }) {
             <button
               type="submit"
               disabled={pending}
-              className="w-full h-9 rounded-md bg-primary text-sm font-medium text-white
+              className="w-full h-9 rounded-md bg-primary text-sm font-medium text-primary-foreground
                 hover:bg-primary/90 active:bg-primary/80 disabled:opacity-50
                 transition-colors cursor-pointer disabled:cursor-not-allowed"
             >

@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
 import { MestrePanel } from '@/components/mestre/mestre-panel'
 
+export const metadata = { title: 'Admin' }
+
 const API = process.env.API_URL ?? 'http://localhost:3001'
 
 async function fetchAll() {
@@ -25,7 +27,7 @@ async function fetchAll() {
     return []
   }
 
-  const [fontes, rituais, poderes, origens, elementos, usuarios, roles, classes, trilhas, armas] = await Promise.all([
+  const [fontes, rituais, poderes, origens, elementos, usuarios, roles, classes, trilhas, armas, itens, condicoes, protecoes, modificacoes] = await Promise.all([
     fetch(`${API}/fontes`,    { cache: 'no-store', headers: authHeaders }).then(safe).catch(() => []),
     fetch(`${API}/rituais`,   { cache: 'no-store', headers: authHeaders }).then(safe).catch(() => []),
     fetch(`${API}/poderes`,   { cache: 'no-store', headers: authHeaders }).then(safe).catch(() => []),
@@ -36,8 +38,12 @@ async function fetchAll() {
     fetch(`${API}/classes`,   { cache: 'no-store', headers: authHeaders }).then(safe).catch(() => []).then((list: any[]) => list.sort((a, b) => ['combatente','especialista','ocultista','sobrevivente'].indexOf(a.slug) - ['combatente','especialista','ocultista','sobrevivente'].indexOf(b.slug))),
     fetch(`${API}/trilhas`,   { cache: 'no-store', headers: authHeaders }).then(safe).catch(() => []),
     fetch(`${API}/armas`,     { cache: 'no-store', headers: authHeaders }).then(safe).catch(() => []),
+    fetch(`${API}/itens`,     { cache: 'no-store', headers: authHeaders }).then(safe).catch(() => []),
+    fetch(`${API}/condicoes`, { cache: 'no-store', headers: authHeaders }).then(safe).catch(() => []),
+    fetch(`${API}/protecoes`, { cache: 'no-store', headers: authHeaders }).then(safe).catch(() => []),
+    fetch(`${API}/modificacoes`, { cache: 'no-store', headers: authHeaders }).then(safe).catch(() => []),
   ])
-  return { fontes, rituais, poderes, origens, elementos, usuarios, roles, classes, trilhas, armas }
+  return { fontes, rituais, poderes, origens, elementos, usuarios, roles, classes, trilhas, armas, itens, condicoes, protecoes, modificacoes }
 }
 
 export default async function MestrePage() {

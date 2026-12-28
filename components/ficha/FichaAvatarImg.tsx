@@ -50,6 +50,8 @@ export default function FichaAvatarImg({ fichaId, temAvatar, nome, size = 96, ve
       style={{ width: size, height: size }}
       className={`shrink-0 rounded-lg object-cover transition-all ${efeito}`}
       onError={() => setFalhou(true)}
+      // Imagem do SSR pode falhar antes da hidratação, quando o onError ainda não existe.
+      ref={(img) => { if (img?.complete && img.naturalWidth === 0) setFalhou(true) }}
     />
   )
 }

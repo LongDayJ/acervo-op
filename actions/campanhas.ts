@@ -1,7 +1,7 @@
 'use server'
 
 import { apiRequest, type ActionResult } from '@/lib/api'
-import type { CampanhaResumo } from '@/lib/types'
+import type { CampanhaResumo, RegrasCampanha, ResumoFicha } from '@/lib/types'
 
 export async function criarCampanha(
   nome: string,
@@ -16,7 +16,7 @@ export async function entrarCampanha(codigo: string): Promise<ActionResult<{ id:
 
 export async function atualizarCampanha(
   id: number,
-  data: { nome?: string; descricao?: string },
+  data: { nome?: string; descricao?: string; regras?: RegrasCampanha | null },
 ): Promise<ActionResult<CampanhaResumo>> {
   return apiRequest(`/campanhas/${id}`, 'PATCH', data)
 }
@@ -43,4 +43,9 @@ export async function transferirMestria(id: number, userId: number): Promise<Act
 
 export async function removerMembro(id: number, userId: number): Promise<ActionResult> {
   return apiRequest(`/campanhas/${id}/membros/${userId}`, 'DELETE')
+}
+
+/** Estado do grupo (PV, PE, SAN, defesa). Só o mestre da campanha recebe. */
+export async function resumoDoGrupo(id: number): Promise<ActionResult<ResumoFicha[]>> {
+  return apiRequest(`/fichas/campanha/${id}/resumo`)
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
@@ -18,7 +19,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   {
     href: '/',
-    label: 'Inicio',
+    label: 'Início',
     exact: true,
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -64,6 +65,28 @@ const NAV_ITEMS: NavItem[] = [
         <circle cx="9" cy="7" r="4" />
         <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
         <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </svg>
+    ),
+  },
+  {
+    href: '/equipamentos',
+    label: 'Equipamentos',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M14.5 17.5 3 6V3h3l11.5 11.5" />
+        <path d="M13 19l6-6" />
+        <path d="M16 16l4 4" />
+        <path d="M19 21l2-2" />
+      </svg>
+    ),
+  },
+  {
+    href: '/ameacas',
+    label: 'Ameaças',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 2l9 4v6c0 5-3.8 8.7-9 10-5.2-1.3-9-5-9-10V6z" />
+        <path d="M9 10l6 6M15 10l-6 6" />
       </svg>
     ),
   },
@@ -119,12 +142,31 @@ export function SubNav({ user }: SubNavProps) {
     (item) => (!item.adminOnly || user?.isAdmin) && (!item.authOnly || user),
   )
 
+  const rolagem = useRef<HTMLDivElement>(null)
+  const [maisAEsquerda, setMaisAEsquerda] = useState(false)
+  const [maisADireita, setMaisADireita] = useState(false)
+
+  const atualizarBordas = () => {
+    const el = rolagem.current
+    if (!el) return
+    setMaisAEsquerda(el.scrollLeft > 4)
+    setMaisADireita(el.scrollLeft + el.clientWidth < el.scrollWidth - 4)
+  }
+
+  // No celular a barra rola de lado: leva o item da página atual para a vista e mostra se há mais itens nas pontas.
+  useEffect(() => {
+    const el = rolagem.current
+    const ativo = el?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (el && ativo) el.scrollLeft = Math.max(0, ativo.offsetLeft - 16)
+    atualizarBordas()
+    window.addEventListener('resize', atualizarBordas)
+    return () => window.removeEventListener('resize', atualizarBordas)
+  }, [pathname, visibleItems.length])
+
   return (
-    <nav
-      className="h-10 flex items-center px-4 bg-card border-b border-border gap-0.5 overflow-visible"
-      aria-label="Navegacao de secoes"
-    >
-      <div className="flex items-stretch h-full flex-1 min-w-0 gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <>
+      <nav className="relative flex h-10 items-center gap-0.5 overflow-visible border-b border-border bg-card px-2 sm:px-4" aria-label="Navegação de seções">
+        <div ref={rolagem} onScroll={atualizarBordas} className="flex h-full min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {visibleItems.map(({ href, label, icon, exact }) => {
           const active = isActive(href, exact)
           return (
@@ -146,8 +188,17 @@ export function SubNav({ user }: SubNavProps) {
             </Link>
           )
         })}
+        </div>
+        {maisAEsquerda && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-2 w-8 bg-gradient-to-r from-card to-transparent sm:hidden" />}
+        {maisADireita && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-2 w-10 bg-gradient-to-l from-card to-transparent sm:hidden" />}
+        <div className="hidden sm:block">
+          <GlobalSearch />
+        </div>
+      </nav>
+      {/* No celular a busca ganha uma linha própria, em largura total. */}
+      <div className="border-b border-border bg-card px-3 py-2 sm:hidden">
+        <GlobalSearch fullWidth />
       </div>
-      <GlobalSearch />
-    </nav>
+    </>
   )
 }

@@ -153,6 +153,50 @@ const PROGRESSAO: Record<ClasseSlug, Progressao> = {
   ocultista: { pvInicial: 12, peInicial: 4, sanInicial: 20, pvPorNivel: 2, pePorNivel: 4, sanPorNivel: 5 },
 }
 
+/**
+ * Classes sem treinamento, sempre NEX 0%: Mundano (Livro Básico, regra opcional "Personagens de NEX 0%")
+ * e Sobrevivente (Sobrevivendo ao Horror, p. 31). PV soma VIG e PE soma PRE. Os valores são os iniciais;
+ * o Sobrevivente soma GANHO_POR_ESTAGIO a cada estágio além do 1º.
+ */
+const SEM_TREINO: Record<string, { pv: number; pe: number; san: number }> = {
+  mundano: { pv: 8, pe: 1, san: 8 },
+  sobrevivente: { pv: 8, pe: 2, san: 8 },
+}
+
+const GANHO_POR_ESTAGIO = { pv: 2, pe: 1, san: 2, pd: 2 }
+
+/**
+ * PV da habilidade Durão (trilha de Sobrevivente, Sobrevivendo ao Horror): +4 no 2º estágio
+ * e +2 ao chegar ao 3º. A trilha é texto livre na ficha, por isso a comparação ignora acento e caixa.
+ */
+function pvDaTrilhaDurao(trilha: string | null, estagio: number): number {
+  const nome = trilha?.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase()
+  if (nome !== 'durao' || estagio < 2) return 0
+  return estagio >= 3 ? 6 : 4
+}
+
+/** O Sobrevivente sem treinamento, único que evolui por estágios. */
+export function ehSobrevivente(ficha: Pick<FichaPersonagem, 'classe'>): boolean {
+  return semTreinoDe(ficha) === SEM_TREINO.sobrevivente
+}
+
+/**
+ * Jogando sem Sanidade (SaH, p. 104): os PD tomam o lugar de PE e SAN. Valor inicial e ganho por
+ * novo NEX, ambos somando PRE. O livro não lista o Mundano.
+ */
+const DETERMINACAO: Record<ClasseSlug, { inicial: number; porNivel: number }> = {
+  combatente: { inicial: 6, porNivel: 3 },
+  especialista: { inicial: 8, porNivel: 4 },
+  ocultista: { inicial: 10, porNivel: 5 },
+}
+/** PD inicial do Sobrevivente (+PRE). */
+const DETERMINACAO_SOBREVIVENTE = 4
+
+/** Valores da classe sem treinamento; null para as outras. Vale a classe: quem ganha NEX troca de classe. */
+function semTreinoDe(ficha: Pick<FichaPersonagem, 'classe'>) {
+  return SEM_TREINO[ficha.classe?.trim().toLowerCase() ?? ''] ?? null
+}
+
 function slugDaClasse(classe: string | null): ClasseSlug | null {
   if (!classe) return null
   const normal = classe
@@ -179,11 +223,28 @@ export interface SugestaoRecursos {
 /**
  * Calcula PV, PE e SAN máximos pela classe, NEX, Vigor e Presença.
  * Não considera origem, trilha, poderes nem itens: é um ponto de partida.
- * Retorna null para classe sem tabela aqui (ex.: sobrevivente) ou sem NEX.
+ * Jogando sem Sanidade, `peMax` é o total de PD; `sanMax` segue calculado para quando a regra for desligada.
+ * Retorna null para classe sem tabela aqui ou sem NEX. No Sobrevivente, o estágio faz o papel do nível.
  */
 export function sugerirRecursos(
-  ficha: Pick<FichaPersonagem, 'classe' | 'nex' | 'vig' | 'pre' | 'regraNexExperiencia' | 'nivelExperiencia'>,
+  ficha: Pick<FichaPersonagem, 'classe' | 'nex' | 'vig' | 'pre' | 'regraNexExperiencia' | 'nivelExperiencia' | 'regraSemSanidade' | 'estagio' | 'trilha'>,
 ): SugestaoRecursos | null {
+  const base = semTreinoDe(ficha)
+  if (base) {
+    const sobrevivente = base === SEM_TREINO.sobrevivente
+    if (ficha.regraSemSanidade && !sobrevivente) return null
+    const estagio = sobrevivente ? limitar(ficha.estagio, 1, 5) : 1
+    const extra = estagio - 1
+    const pe = ficha.regraSemSanidade ? DETERMINACAO_SOBREVIVENTE : base.pe
+    return {
+      nivel: estagio,
+      pvMax:
+        base.pv + ficha.vig + extra * GANHO_POR_ESTAGIO.pv + (sobrevivente ? pvDaTrilhaDurao(ficha.trilha, estagio) : 0),
+      peMax: pe + ficha.pre + extra * (ficha.regraSemSanidade ? GANHO_POR_ESTAGIO.pd : GANHO_POR_ESTAGIO.pe),
+      sanMax: base.san + extra * GANHO_POR_ESTAGIO.san,
+    }
+  }
+
   const slug = slugDaClasse(ficha.classe)
   const nivel = nivelDaFicha(ficha)
   if (!slug || nivel === null) return null
@@ -194,7 +255,9 @@ export function sugerirRecursos(
   return {
     nivel,
     pvMax: p.pvInicial + ficha.vig + extra * (p.pvPorNivel + ficha.vig),
-    peMax: p.peInicial + ficha.pre + extra * (p.pePorNivel + ficha.pre),
+    peMax: ficha.regraSemSanidade
+      ? DETERMINACAO[slug].inicial + ficha.pre + extra * (DETERMINACAO[slug].porNivel + ficha.pre)
+      : p.peInicial + ficha.pre + extra * (p.pePorNivel + ficha.pre),
     sanMax: p.sanInicial + extra * p.sanPorNivel,
   }
 }
@@ -262,8 +325,10 @@ export function nivelDaFicha(
 
 /** Limite de PE por rodada = nível (de exposição ou de experiência). */
 export function limitePePorRodada(
-  ficha: Pick<FichaPersonagem, 'nex' | 'regraNexExperiencia' | 'nivelExperiencia'>,
+  ficha: Pick<FichaPersonagem, 'classe' | 'nex' | 'regraNexExperiencia' | 'nivelExperiencia'>,
 ): number {
+  // Sem treinamento o limite é 1 (o livro diz isso do Sobrevivente; o Mundano precisa de 1 para usar Empenho).
+  if (!ficha.regraNexExperiencia && semTreinoDe(ficha)) return 1
   return nivelDaFicha(ficha) ?? 0
 }
 
@@ -287,7 +352,7 @@ export function valorEsquiva(
 }
 
 /** Campos que, ao mudar, pedem o recálculo de PV, PE e SAN máximos. */
-const CAMPOS_DO_RECALCULO: ReadonlyArray<keyof FichaPersonagem> = ['classe', 'nex', 'vig', 'pre', 'nivelExperiencia', 'regraNexExperiencia']
+const CAMPOS_DO_RECALCULO: ReadonlyArray<keyof FichaPersonagem> = ['classe', 'nex', 'vig', 'pre', 'nivelExperiencia', 'regraNexExperiencia', 'regraSemSanidade', 'estagio', 'trilha']
 
 /** Atual de PV/PE: null significa "cheio". Quem estava cheio continua cheio no novo máximo. */
 function ajustarAtual(atual: number | null, maxAntigo: number, maxNovo: number): number | null {

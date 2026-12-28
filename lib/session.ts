@@ -1,5 +1,7 @@
 import { cookies } from 'next/headers'
 
+export const COOKIE_NOME = 'nome'
+
 export interface Session {
   id: number
   name: string
@@ -42,9 +44,13 @@ export async function getSession(): Promise<Session | null> {
     return null
   }
 
+  // Nome editado no perfil: o JWT só traz o novo no próximo login. O cookie vale só para o dono.
+  const [dono, ...resto] = cookieStore.get(COOKIE_NOME)?.value.split('.') ?? []
+  const nomeEditado = dono === String(payload.sub) ? resto.join('.') : ''
+
   return {
     id:                 payload.sub as number,
-    name:               (payload.name as string) ?? '',
+    name:               nomeEditado || ((payload.name as string) ?? ''),
     email:              payload.email as string,
     isAdmin:            (payload.isAdmin as boolean) ?? false,
     mustChangePassword: (payload.mustChangePassword as boolean) ?? false,

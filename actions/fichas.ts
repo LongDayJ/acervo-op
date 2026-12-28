@@ -1,7 +1,7 @@
 'use server'
 
 import { cookies } from 'next/headers'
-import type { FichaListItem, FichaPersonagem } from '@/lib/types'
+import type { FichaListItem, FichaPersonagem, FichaVisao } from '@/lib/types'
 import { apiRequest, type ActionResult } from '@/lib/api'
 
 const API = process.env.API_URL ?? 'http://localhost:3001'
@@ -38,6 +38,11 @@ export async function getFicha(id: number): Promise<FichaPersonagem> {
   const res = await authFetch(`/fichas/${id}`, 'GET')
   if (!res.ok) throw new Error('Ficha não encontrada')
   return res.json()
+}
+
+/** Ficha como o usuario logado pode ve-la (completa, ou reduzida para colega de campanha). */
+export async function carregarFichaVisao(id: number): Promise<ActionResult<FichaVisao>> {
+  return apiRequest(`/fichas/${id}`)
 }
 
 export async function createFicha(nome?: string): Promise<FichaPersonagem> {

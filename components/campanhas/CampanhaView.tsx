@@ -17,18 +17,30 @@ import FichaAvatarImg from '@/components/ficha/FichaAvatarImg'
 import { useConfirmacao } from '@/components/ConfirmDialog'
 import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, secaoTitulo } from '@/components/ui-classes'
 import type { ActionResult } from '@/lib/api'
-import type { CampanhaDetalhe, FichaCampanhaItem, FichaListItem } from '@/lib/types'
+import type { CampanhaDetalhe, CondicaoCatalogo, Combate, FichaCampanhaItem, FichaListItem, RegrasCampanha } from '@/lib/types'
+import { CapaBanner, CapaEditor } from './CapaCampanha'
+import CombatesSecao from './CombatesSecao'
+import EscudoMestre from './EscudoMestre'
 
 interface Props {
   campanha: CampanhaDetalhe
   fichas: FichaCampanhaItem[]
   /** Fichas do usuario logado (todas), para trazer uma para a campanha. */
   minhasFichas: FichaListItem[]
+  combates: Combate[]
+  condicoes: CondicaoCatalogo[]
+  /** Só para o atalho "cadastrar condições" no escudo. */
+  ehAdmin: boolean
   userId: number
 }
 
-export default function CampanhaView({ campanha, fichas, minhasFichas, userId }: Props) {
+type Aba = 'agentes' | 'jogadores' | 'combates' | 'escudo' | 'config'
+
+export default function CampanhaView({ campanha, fichas, minhasFichas, combates, condicoes, ehAdmin, userId }: Props) {
   const router = useRouter()
+  const [aba, setAba] = useState<Aba>('agentes')
+  const [temCapa, setTemCapa] = useState(campanha.temCapa)
+  const [versaoCapa, setVersaoCapa] = useState(0)
   const [pending, startTransition] = useTransition()
   const [erro, setErro] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -36,6 +48,40 @@ export default function CampanhaView({ campanha, fichas, minhasFichas, userId }:
   const ehMestre = campanha.papel === 'mestre'
   const codigo = campanha.codigoConvite ?? null
   const { pedir, dialogo } = useConfirmacao()
+
+  const abas: { id: Aba; rotulo: string }[] = [
+    { id: 'agentes', rotulo: `Agentes (${fichas.length})` },
+    { id: 'jogadores', rotulo: `Jogadores (${campanha.membros.length + 1})` },
+    { id: 'combates', rotulo: `Combates (${combates.length})` },
+    ...(ehMestre ? [{ id: 'escudo' as const, rotulo: 'Escudo do Mestre' }] : []),
+    { id: 'config', rotulo: ehMestre ? 'Configurações' : 'Sair' },
+  ]
+
+  // A aba aberta vai para o endereço (#combates), para o link e o botão "voltar" funcionarem.
+  useEffect(() => {
+    const id = window.location.hash.slice(1)
+    if (abas.some((a) => a.id === id)) setAba(id as Aba)
+    // Só na montagem: depois disso a aba é controlada pelos cliques.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  function irParaAba(id: Aba) {
+    setAba(id)
+    window.history.replaceState(null, '', `#${id}`)
+  }
+
+  /** Setas, Home e End movem entre abas (padrão WAI-ARIA tabs). */
+  function teclaAba(e: React.KeyboardEvent, i: number) {
+    let alvo = -1
+    if (e.key === 'ArrowRight') alvo = (i + 1) % abas.length
+    else if (e.key === 'ArrowLeft') alvo = (i - 1 + abas.length) % abas.length
+    else if (e.key === 'Home') alvo = 0
+    else if (e.key === 'End') alvo = abas.length - 1
+    if (alvo < 0) return
+    e.preventDefault()
+    irParaAba(abas[alvo].id)
+    document.getElementById(`aba-camp-${abas[alvo].id}`)?.focus()
+  }
 
   // Feedback de sucesso some sozinho (nao exige acao do usuario).
   useEffect(() => {
@@ -59,6 +105,7 @@ export default function CampanhaView({ campanha, fichas, minhasFichas, userId }:
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-8">
       <div>
+        <CapaBanner campanhaId={campanha.id} temCapa={temCapa} versao={versaoCapa} />
         <Link href="/campanhas" className="inline-flex min-h-8 items-center text-sm text-muted-foreground hover:text-foreground">
           ← Campanhas
         </Link>
@@ -70,10 +117,6 @@ export default function CampanhaView({ campanha, fichas, minhasFichas, userId }:
           <p className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">{campanha.descricao}</p>
         )}
       </div>
-
-      {ehMestre && (
-        <ConviteRapido campanha={campanha} codigo={codigo} pending={pending} rodar={rodar} onAviso={setAviso} onErro={setErro} />
-      )}
 
       {erro && (
         <p role="alert" className="rounded border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -90,29 +133,83 @@ export default function CampanhaView({ campanha, fichas, minhasFichas, userId }:
         </p>
       )}
 
-      <FichasSecao
-        campanha={campanha}
-        fichas={fichas}
-        minhasFichas={minhasFichas}
-        ehMestre={ehMestre}
-        pending={pending}
-        rodar={rodar}
-      />
+      <div role="tablist" aria-label="Seções da campanha" className="flex flex-wrap gap-x-1 border-b border-border">
+        {abas.map((a, i) => (
+          <button
+            key={a.id}
+            id={`aba-camp-${a.id}`}
+            type="button"
+            role="tab"
+            aria-selected={aba === a.id}
+            aria-controls="painel-camp"
+            tabIndex={aba === a.id ? 0 : -1}
+            onClick={() => irParaAba(a.id)}
+            onKeyDown={(e) => teclaAba(e, i)}
+            className={`min-h-10 px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              aba === a.id ? 'border-b-2 border-primary font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {a.rotulo}
+          </button>
+        ))}
+      </div>
 
-      <MembrosSecao
-        campanha={campanha}
-        userId={userId}
-        ehMestre={ehMestre}
-        pending={pending}
-        rodar={rodar}
-        pedir={pedir}
-      />
+      <div id="painel-camp" role="tabpanel" aria-labelledby={`aba-camp-${aba}`} className="space-y-6">
+        {aba === 'agentes' && (
+          <FichasSecao
+            campanha={campanha}
+            fichas={fichas}
+            minhasFichas={minhasFichas}
+            ehMestre={ehMestre}
+            pending={pending}
+            rodar={rodar}
+          />
+        )}
 
-      {ehMestre ? (
-        <ConfigMestre campanha={campanha} codigo={codigo} pending={pending} rodar={rodar} pedir={pedir} />
-      ) : (
-        <SairSecao campanhaId={campanha.id} pending={pending} rodar={rodar} pedir={pedir} />
-      )}
+        {aba === 'jogadores' && (
+          <>
+            {ehMestre && (
+              <ConviteRapido campanha={campanha} codigo={codigo} pending={pending} rodar={rodar} onAviso={setAviso} onErro={setErro} />
+            )}
+            <MembrosSecao
+              campanha={campanha}
+              userId={userId}
+              ehMestre={ehMestre}
+              pending={pending}
+              rodar={rodar}
+              pedir={pedir}
+            />
+          </>
+        )}
+
+        {aba === 'combates' && <CombatesSecao campanhaId={campanha.id} ehMestre={ehMestre} iniciais={combates} condicoes={condicoes} minhasFichaIds={fichas.filter((f) => f.donoId === userId).map((f) => f.id)} />}
+
+        {aba === 'escudo' && ehMestre && (
+          <EscudoMestre campanhaId={campanha.id} fichas={fichas} condicoes={condicoes} regras={campanha.regras} onAbrirConfig={() => irParaAba('config')} ehAdmin={ehAdmin} onAbrirCombates={() => irParaAba('combates')} />
+        )}
+
+        {aba === 'config' &&
+          (ehMestre ? (
+            <>
+              <section className="space-y-3">
+                <h2 className={secaoTitulo}>Capa</h2>
+                <div className={cardCls}>
+                  <CapaEditor
+                    campanhaId={campanha.id}
+                    temCapa={temCapa}
+                    onMudou={(v) => {
+                      setTemCapa(v)
+                      setVersaoCapa((n) => n + 1)
+                    }}
+                  />
+                </div>
+              </section>
+              <ConfigMestre campanha={campanha} codigo={codigo} pending={pending} rodar={rodar} pedir={pedir} />
+            </>
+          ) : (
+            <SairSecao campanhaId={campanha.id} pending={pending} rodar={rodar} pedir={pedir} />
+          ))}
+      </div>
       {dialogo}
     </main>
   )
@@ -237,7 +334,7 @@ function FichasSecao({
                   {ehMestre && (
                     <p className="truncate text-xs text-muted-foreground">
                       {f.classe ?? 'Classe indefinida'}
-                      {f.nex ? ` · NEX ${f.nex}%` : ''}
+                      {f.nex != null ? ` · NEX ${f.nex}%` : ''}
                       {f.mestrePodeEditar ? ' · edição liberada' : ''}
                     </p>
                   )}
@@ -459,10 +556,56 @@ function ConfigMestre({
   const [nome, setNome] = useState(campanha.nome)
   const [descricao, setDescricao] = useState(campanha.descricao ?? '')
   const [confirmacao, setConfirmacao] = useState('')
+  const [padronizar, setPadronizar] = useState(campanha.regras !== null)
+  const [regras, setRegras] = useState<RegrasCampanha>(
+    campanha.regras ?? { semSanidade: false, patente: false, nexExperiencia: false, municao: false },
+  )
 
   return (
     <section className="space-y-3">
       <h2 className={secaoTitulo}>Configurações</h2>
+
+      <Recolhivel titulo="Regras das fichas">
+        <p className="text-xs text-muted-foreground">
+          Padronize as regras opcionais para que todos os agentes da campanha usem as mesmas (por exemplo, todos com PD).
+          Fichas que entrarem depois já seguem o padrão, e o dono da ficha deixa de poder mudar essas regras.
+        </p>
+        <label className="flex min-h-10 items-center gap-2 text-sm text-foreground">
+          <input type="checkbox" checked={padronizar} onChange={(e) => setPadronizar(e.target.checked)} />
+          Padronizar as regras desta campanha
+        </label>
+        <fieldset disabled={!padronizar} className="space-y-1 border-0 p-0 disabled:opacity-50">
+          {(
+            [
+              ['semSanidade', 'Jogando sem Sanidade (PD no lugar de PE e SAN)'],
+              ['patente', 'Evolução por patente'],
+              ['nexExperiencia', 'NEX & Experiência'],
+              ['municao', 'Contagem de munição'],
+            ] as const
+          ).map(([chave, rotulo]) => (
+            <label key={chave} className="flex min-h-9 items-center gap-2 text-sm text-foreground">
+              <input
+                type="checkbox"
+                checked={regras[chave]}
+                onChange={(e) => setRegras((r) => ({ ...r, [chave]: e.target.checked }))}
+              />
+              {rotulo}
+            </label>
+          ))}
+        </fieldset>
+        <p className="text-xs text-amber-400">
+          Ao salvar, as regras valem para todas as fichas da campanha. PV, PE e SAN máximos não são recalculados na hora:
+          cada ficha se ajusta quando classe, NEX, Vigor ou Presença mudam, ou à mão.
+        </p>
+        <button
+          type="button"
+          disabled={pending}
+          className={btnPrimary}
+          onClick={() => rodar(() => atualizarCampanha(campanha.id, { regras: padronizar ? regras : null }))}
+        >
+          Salvar regras
+        </button>
+      </Recolhivel>
 
       <Recolhivel titulo="Dados da campanha">
         <form

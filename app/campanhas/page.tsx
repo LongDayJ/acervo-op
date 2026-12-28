@@ -5,6 +5,8 @@ import { getCampanhas } from '@/lib/data'
 import CampanhasClient from '@/components/campanhas/CampanhasClient'
 import { badgeCls, btnPrimary, cardCls } from '@/components/ui-classes'
 
+export const metadata = { title: 'Campanhas' }
+
 export const dynamic = 'force-dynamic'
 
 export default async function CampanhasPage() {

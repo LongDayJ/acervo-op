@@ -2,10 +2,10 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { Search, X, BookOpen, Zap, Users } from 'lucide-react'
+import { Search, X, BookOpen, Zap, Users, Route, Sword, Skull } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-type ItemType = 'ritual' | 'poder' | 'origem'
+type ItemType = 'ritual' | 'poder' | 'origem' | 'trilha' | 'equipamento' | 'ameaca'
 
 interface SearchItem {
   type: ItemType
@@ -15,21 +15,31 @@ interface SearchItem {
   elementos?: string[]
   tipo?: string
   pericias?: string[]
+  /** Destino exato (abre já na ficha do resultado); sem ele, usa a lista da seção com ?q=. */
+  href?: string
 }
 
 interface SearchData {
-  rituais: { nome: string; slug: string; elementos: string[]; fonte: string }[]
-  poderes: { nome: string; slug: string; tipo: string; fonte: string }[]
-  origens: { nome: string; slug: string; pericias: string[]; fonte: string }[]
+  rituais: { nome: string; slug: string; elementos: string[]; fonte: string; href: string }[]
+  poderes: { nome: string; slug: string; tipo: string; fonte: string; href: string }[]
+  origens: { nome: string; slug: string; pericias: string[]; fonte: string; href: string }[]
+  trilhas: { nome: string; slug: string; tipo: string; fonte: string; href: string }[]
+  equipamentos: { nome: string; slug: string; tipo: string; fonte: string; href: string }[]
+  ameacas: { nome: string; slug: string; tipo: string; fonte: string; href: string }[]
 }
 
 const TYPE_CONFIG: Record<ItemType, { label: string; href: string; Icon: React.ElementType; color: string }> = {
   ritual: { label: 'Rituais', href: '/rituais', Icon: BookOpen, color: 'text-blue-400'   },
   poder:  { label: 'Poderes', href: '/poderes', Icon: Zap,      color: 'text-amber-400'  },
-  origem: { label: 'Origens', href: '/origens', Icon: Users,    color: 'text-purple-400' },
+  origem: { label: 'Origens', href: '/origens', Icon: Users,    color: 'text-primary' },
+  trilha: { label: 'Trilhas', href: '/trilhas', Icon: Route,    color: 'text-primary' },
+  equipamento: { label: 'Equipamentos', href: '/equipamentos', Icon: Sword, color: 'text-red-400' },
+  ameaca: { label: 'Ameaças', href: '/ameacas', Icon: Skull,   color: 'text-rose-400'   },
 }
 
-const ORDER: ItemType[] = ['ritual', 'poder', 'origem']
+const ORDER: ItemType[] = ['ritual', 'poder', 'origem', 'trilha', 'equipamento', 'ameaca']
+/** Máximo de resultados por grupo: com seis grupos, a lista não pode ser dominada por um só. */
+const LIMITE_POR_GRUPO = 5
 
 function ItemMeta({ item }: { item: SearchItem }) {
   let extra: string | null = null
@@ -39,6 +49,8 @@ function ItemMeta({ item }: { item: SearchItem }) {
     extra = item.tipo
   } else if (item.type === 'origem' && item.pericias?.length) {
     extra = item.pericias.join(', ')
+  } else if ((item.type === 'trilha' || item.type === 'equipamento' || item.type === 'ameaca') && item.tipo) {
+    extra = item.tipo
   }
   return (
     <div className="flex items-center gap-1.5 mt-[1px]">
@@ -53,7 +65,7 @@ function ItemMeta({ item }: { item: SearchItem }) {
   )
 }
 
-export function GlobalSearch() {
+export function GlobalSearch({ fullWidth = false }: { fullWidth?: boolean }) {
   const [query, setQuery]         = useState('')
   const [open, setOpen]           = useState(false)
   const [allItems, setAllItems]   = useState<SearchItem[]>([])
@@ -77,6 +89,9 @@ export function GlobalSearch() {
         ...data.rituais.map((r) => ({ type: 'ritual' as const, ...r })),
         ...data.poderes.map((p) => ({ type: 'poder'  as const, ...p })),
         ...data.origens.map((o) => ({ type: 'origem' as const, ...o })),
+        ...data.trilhas.map((t) => ({ type: 'trilha' as const, ...t })),
+        ...data.equipamentos.map((e) => ({ type: 'equipamento' as const, ...e })),
+        ...data.ameacas.map((a) => ({ type: 'ameaca' as const, ...a })),
       ])
       setLoaded(true)
     } catch (err) {
@@ -87,19 +102,22 @@ export function GlobalSearch() {
   }, [loaded, loading])
 
   const trimmed  = query.trim()
-  const filtered = trimmed.length > 1
-    ? allItems.filter((i) => i.nome.toLowerCase().includes(trimmed.toLowerCase())).slice(0, 20)
-    : []
-
   const grouped = ORDER.reduce<Record<ItemType, SearchItem[]>>(
-    (acc, type) => ({ ...acc, [type]: filtered.filter((i) => i.type === type) }),
-    { ritual: [], poder: [], origem: [] }
+    (acc, type) => ({
+      ...acc,
+      [type]: trimmed.length > 1
+        ? allItems.filter((i) => i.type === type && i.nome.toLowerCase().includes(trimmed.toLowerCase())).slice(0, LIMITE_POR_GRUPO)
+        : [],
+    }),
+    { ritual: [], poder: [], origem: [], trilha: [], equipamento: [], ameaca: [] },
   )
+  // Ordem visual = ordem dos grupos: é nela que as setas do teclado andam.
+  const filtered = ORDER.flatMap((type) => grouped[type])
 
   const handleSelect = (item: SearchItem) => {
     setQuery('')
     setOpen(false)
-    router.push(`${TYPE_CONFIG[item.type].href}?q=${encodeURIComponent(item.nome)}`)
+    router.push(item.href ?? `${TYPE_CONFIG[item.type].href}?q=${encodeURIComponent(item.nome)}`)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -132,15 +150,16 @@ export function GlobalSearch() {
   const showDropdown = open && trimmed.length > 1
 
   return (
-    <div ref={containerRef} style={{ position: 'relative' }}>
+    <div ref={containerRef} style={{ position: 'relative' }} className={fullWidth ? 'w-full' : undefined}>
       <div
         className={cn(
-          'flex items-center gap-1.5 h-[26px] px-2 rounded border transition-all duration-200',
+          'flex items-center gap-1.5 px-2 rounded border transition-all duration-200',
+          fullWidth ? 'h-10 w-full' : 'h-[26px]',
           focused
             ? 'border-primary/50 bg-background/80 ring-1 ring-primary/20'
             : 'border-border/40 bg-background/20 hover:border-border/70',
         )}
-        style={{ width: focused ? 220 : 160 }}
+        style={fullWidth ? undefined : { width: focused ? 220 : 160 }}
       >
         <Search
           className={cn(
@@ -157,7 +176,8 @@ export function GlobalSearch() {
           onBlur={() => setFocused(false)}
           onKeyDown={handleKeyDown}
           placeholder="Buscar acervo..."
-          className="flex-1 min-w-0 bg-transparent text-[11px] text-foreground placeholder:text-muted-foreground/35 outline-none"
+          aria-label="Buscar no acervo"
+          className={cn('flex-1 min-w-0 bg-transparent text-foreground placeholder:text-muted-foreground/35 outline-none', fullWidth ? 'text-base' : 'text-[11px]')}
         />
         {query && (
           <button
@@ -171,7 +191,7 @@ export function GlobalSearch() {
 
       {showDropdown && (
         <div
-          className="absolute right-0 top-[calc(100%+6px)] w-[420px] rounded-lg border border-border bg-popover shadow-xl overflow-hidden"
+          className={cn('absolute top-[calc(100%+6px)] rounded-lg border border-border bg-popover shadow-xl overflow-hidden', fullWidth ? 'left-0 right-0' : 'right-0 w-[420px]')}
           style={{ zIndex: 100 }}
         >
           {loading && !loaded ? (

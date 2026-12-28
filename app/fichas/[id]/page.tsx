@@ -5,6 +5,8 @@ import type { ArmaCatalogo } from '@/lib/types'
 import FichaEditor from '@/components/ficha/FichaEditor'
 import FichaReduzidaView from '@/components/ficha/FichaReduzidaView'
 
+export const metadata = { title: 'Ficha' }
+
 export const dynamic = 'force-dynamic'
 
 interface Props {
@@ -34,6 +36,14 @@ export default async function FichaPage({ params }: Props) {
     alcance: a.alcance ?? '',
     tipo: a.tipoDano ?? '',
     espacos: a.espacos,
+    // Luta no corpo a corpo, Pontaria à distância. Arma ágil soma Agilidade; corpo a corpo, arremesso
+    // e arco composto/estilingue somam Força; demais armas de disparo e de fogo não somam atributo.
+    pericia: a.tipoCombate === 'corpo_a_corpo' ? 'Luta' : 'Pontaria',
+    atributoDano: a.agil
+      ? ('agi' as const)
+      : a.tipoCombate === 'corpo_a_corpo' || a.subtipo === 'arremesso' || ['arco-composto', 'estilingue'].includes(a.slug)
+        ? ('for' as const)
+        : undefined,
   }))
 
   return (

@@ -38,7 +38,7 @@ export function Header({ user }: HeaderProps) {
       {/* Brand */}
       <Link
         href="/"
-        aria-label="Compendio de Ordem Paranormal - inicio"
+        aria-label="Compêndio de Ordem Paranormal - início"
         className="flex items-center gap-2.5 no-underline shrink-0"
       >
         <div className="w-7 h-7 rounded-[6px] bg-primary/15 border border-primary/30 flex items-center justify-center shrink-0 [&_svg]:w-3.5 [&_svg]:h-3.5 [&_svg]:text-primary">
@@ -52,7 +52,7 @@ export function Header({ user }: HeaderProps) {
             Ordem Paranormal
           </span>
           <span className="text-[10px] font-medium text-muted-foreground tracking-[0.04em] uppercase">
-            Compendio
+            Compêndio
           </span>
         </div>
       </Link>
@@ -64,7 +64,7 @@ export function Header({ user }: HeaderProps) {
           <div ref={wrapperRef} className="relative">
             <button
               onClick={() => setOpen((v) => !v)}
-              aria-label="Menu do usuario"
+              aria-label="Menu do usuário"
               className="w-[30px] h-[30px] rounded-full bg-primary/25 border border-border/30 text-primary text-[11px] font-bold tracking-[0.02em] cursor-pointer flex items-center justify-center transition-colors hover:bg-primary/15 hover:border-primary/60"
             >
               {getInitials(user.name)}
@@ -87,6 +87,18 @@ export function Header({ user }: HeaderProps) {
 
                 {/* Items */}
                 <div className="p-1">
+                  <Link
+                    href="/perfil"
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-2 w-full px-2.5 py-[7px] rounded-md text-xs text-muted-foreground no-underline transition-colors hover:bg-primary/10 hover:text-foreground [&_svg]:w-[13px] [&_svg]:h-[13px] [&_svg]:opacity-60 [&_svg]:shrink-0"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                    Perfil
+                  </Link>
+
                   <Link
                     href="/fichas"
                     onClick={() => setOpen(false)}

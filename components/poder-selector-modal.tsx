@@ -112,7 +112,7 @@ export function PoderSelectorModal({
     >
       <div
         className="w-full max-w-xl flex flex-col rounded-xl border border-border overflow-hidden"
-        style={{ background: 'oklch(0.158 0.026 293)', maxHeight: '75vh' }}
+        style={{ background: 'var(--card)', maxHeight: '75vh' }}
       >
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-border/60 shrink-0">

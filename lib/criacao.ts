@@ -7,7 +7,7 @@
 import { PERICIAS, sugerirRecursos, ATRIBUTO_NOME, type Atributo } from '@/lib/ficha-rules'
 import type { FichaPersonagem, Origem } from '@/lib/types'
 
-export type ClasseSlug = 'combatente' | 'especialista' | 'ocultista'
+export type ClasseSlug = 'combatente' | 'especialista' | 'ocultista' | 'mundano' | 'sobrevivente'
 
 export interface ClasseCriacao {
   slug: ClasseSlug
@@ -20,6 +20,15 @@ export interface ClasseCriacao {
   /** Perícias livres: este número mais o Intelecto. */
   livresBase: number
   proficiencias: string
+  /** NEX 0%: recebe 3 pontos de atributo (e não 4), sem trilha, poderes nem rituais. */
+  semTreino?: boolean
+  /** Habilidades que a classe já dá na criação e vão para a ficha. */
+  habilidades?: { nome: string; descricao: string }[]
+}
+
+const EMPENHO = {
+  nome: 'Empenho',
+  descricao: 'Quando faz um teste de perícia, você pode gastar 1 PE para receber +2 nesse teste.',
 }
 
 export const CLASSES: ReadonlyArray<ClasseCriacao> = [
@@ -52,6 +61,28 @@ export const CLASSES: ReadonlyArray<ClasseCriacao> = [
     escolhas: [],
     livresBase: 3,
     proficiencias: 'Armas simples',
+  },
+  {
+    slug: 'mundano',
+    nome: 'Mundano',
+    resumo: 'Pessoa comum, NEX 0%, sem contato com o paranormal. Regra opcional do Livro Básico.',
+    fixas: [],
+    escolhas: [],
+    livresBase: 1,
+    proficiencias: 'Armas simples',
+    semTreino: true,
+    habilidades: [EMPENHO],
+  },
+  {
+    slug: 'sobrevivente',
+    nome: 'Sobrevivente',
+    resumo: 'Pessoa comum frente ao horror, NEX 0%, evolui por estágios. Sobrevivendo ao Horror.',
+    fixas: [],
+    escolhas: [],
+    livresBase: 1,
+    proficiencias: 'Armas simples',
+    semTreino: true,
+    habilidades: [EMPENHO],
   },
 ]
 
@@ -512,9 +543,10 @@ export function montarFicha(e: EntradaCriacao): Partial<FichaPersonagem> {
     pericias[nome] = { treinada: true, grau, bonus: 0 }
   })
 
-  const recursos = sugerirRecursos({ classe: e.classe.nome, nex: e.nex, vig: e.atributos.vig, pre: e.atributos.pre, regraNexExperiencia: false, nivelExperiencia: 1 })
+  const recursos = sugerirRecursos({ classe: e.classe.nome, nex: e.nex, vig: e.atributos.vig, pre: e.atributos.pre, regraNexExperiencia: false, nivelExperiencia: 1, regraSemSanidade: false, estagio: 1, trilha: null })
 
   const habilidades = [
+    ...(e.classe.habilidades ?? []),
     ...(e.origem.nomeDoPoder ? [{ nome: e.origem.nomeDoPoder, descricao: e.origem.poderDeOrigem }] : []),
     ...(e.trilha ? habilidadesLiberadas(e.trilha, e.nex).map((h) => ({ nome: h.nome, descricao: h.descricao })) : []),
     ...e.poderes.map((p) => ({ nome: p.nome, descricao: p.descricao })),

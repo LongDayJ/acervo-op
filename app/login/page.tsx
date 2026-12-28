@@ -4,13 +4,14 @@ import { useActionState, useEffect, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { loginAction } from './actions'
+import { caminhoInterno } from '@/lib/caminho-interno'
 import { cn } from '@/lib/utils'
 
 function LoginForm() {
   const router = useRouter()
   const [state, action, pending] = useActionState(loginAction, null)
   const searchParams = useSearchParams()
-  const redirectTo = searchParams.get('redirect') ?? '/'
+  const redirectTo = caminhoInterno(searchParams.get('redirect'))
 
   // Após login com sucesso, redireciona pra rota original
   useEffect(() => {
@@ -86,7 +87,7 @@ function LoginForm() {
             <button
               type="submit"
               disabled={pending}
-              className="w-full h-9 rounded-md bg-primary text-sm font-medium text-white
+              className="w-full h-9 rounded-md bg-primary text-sm font-medium text-primary-foreground
                 hover:bg-primary/90 active:bg-primary/80 disabled:opacity-50
                 transition-colors cursor-pointer disabled:cursor-not-allowed"
             >

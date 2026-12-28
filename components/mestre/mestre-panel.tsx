@@ -11,6 +11,10 @@ import {
   createTrilha, updateTrilha, deleteTrilha,
   createOrigem, updateOrigem, deleteOrigem,
   createArma, updateArma, deleteArma,
+  createItem, updateItem, deleteItem,
+  createCondicao, updateCondicao, deleteCondicao,
+  createProtecao, updateProtecao, deleteProtecao,
+  createModificacao, updateModificacao, deleteModificacao,
   createUsuario, updateUsuario, deleteUsuario,
 } from '@/app/mestre/actions'
 
@@ -73,6 +77,29 @@ interface ArmaLocal {
   fonte: Fonte
 }
 
+interface ItemLocal {
+  id: number; slug: string; nome: string; descricao: string | null
+  tipo: string; categoria: string; espacos: number; paranormal: boolean; elemento: string | null
+  fonte: Fonte | null
+}
+
+interface CondicaoLocal {
+  id: number; slug: string; nome: string; descricao: string; tipo: string | null
+  fonte: Fonte | null
+}
+
+interface ProtecaoLocal {
+  id: number; slug: string; nome: string; descricao: string | null
+  defesa: number; categoria: string; espacos: number; proficiencia: string; paranormal: boolean
+  fonte: Fonte | null
+}
+
+interface ModificacaoLocal {
+  id: number; slug: string; nome: string; descricao: string; efeito: string | null
+  aplicaA: string[]; incrementoCategoria: number; paranormal: boolean; maldicao: boolean; elemento: string | null
+  fonte: Fonte | null
+}
+
 interface Props {
   fontes: Fonte[]
   rituais: Ritual[]
@@ -84,6 +111,10 @@ interface Props {
   classes: ClasseLocal[]
   trilhas: TrilhaLocal[]
   armas: ArmaLocal[]
+  itens: ItemLocal[]
+  condicoes: CondicaoLocal[]
+  protecoes: ProtecaoLocal[]
+  modificacoes: ModificacaoLocal[]
   currentUserId: number
   canManageUsers: boolean
 }
@@ -341,7 +372,7 @@ function EntityTable<T extends { id: number }>({
 
 // --- TABS --------------------------------------------------------------------
 
-type Tab = 'elementos' | 'fontes' | 'rituais' | 'poderes' | 'trilhas' | 'origens' | 'armas' | 'usuarios'
+type Tab = 'elementos' | 'fontes' | 'rituais' | 'poderes' | 'trilhas' | 'origens' | 'armas' | 'itens' | 'protecoes' | 'modificacoes' | 'condicoes' | 'usuarios'
 const TABS: { id: Tab; label: string }[] = [
   { id: 'elementos', label: 'Elementos' },
   { id: 'fontes',    label: 'Fontes'    },
@@ -350,6 +381,10 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'trilhas',   label: 'Trilhas'   },
   { id: 'origens',   label: 'Origens'   },
   { id: 'armas',     label: 'Armas'     },
+  { id: 'itens',     label: 'Itens'     },
+  { id: 'protecoes', label: 'Proteções' },
+  { id: 'modificacoes', label: 'Modificações' },
+  { id: 'condicoes', label: 'Condições' },
   { id: 'usuarios',  label: 'Usuarios'  },
 ]
 
@@ -476,7 +511,7 @@ function ElementosTab({ elementos: initial }: { elementos: Elemento[] }) {
           {err && <p className="text-xs text-rose-400">{err}</p>}
           <div className="flex justify-end gap-2 pt-1">
             <button onClick={() => setModal(null)} className="h-8 px-3 rounded text-xs text-muted-foreground hover:text-foreground transition-colors">Cancelar</button>
-            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-white text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
+            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
               {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} Salvar
             </button>
           </div>
@@ -548,7 +583,7 @@ function FontesTab({ fontes: initial }: { fontes: Fonte[] }) {
           {err && <p className="text-xs text-rose-400">{err}</p>}
           <div className="flex justify-end gap-2 pt-1">
             <button onClick={() => setModal(null)} className="h-8 px-3 rounded text-xs text-muted-foreground hover:text-foreground transition-colors">Cancelar</button>
-            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-white text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
+            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
               {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} Salvar
             </button>
           </div>
@@ -765,7 +800,7 @@ function RituaisTab({ rituais: initial, fontes }: { rituais: Ritual[]; fontes: F
           {err && <p className="text-xs text-rose-400">{err}</p>}
           <div className="flex justify-end gap-2 pt-1">
             <button onClick={() => setModal(null)} className="h-8 px-3 rounded text-xs text-muted-foreground hover:text-foreground transition-colors">Cancelar</button>
-            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-white text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
+            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
               {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} Salvar
             </button>
           </div>
@@ -928,7 +963,7 @@ function PoderesTab({ poderes: initial, fontes, elementos }: { poderes: Poder[];
           {err && <p className="text-xs text-rose-400">{err}</p>}
           <div className="flex justify-end gap-2 pt-1">
             <button onClick={() => setModal(null)} className="h-8 px-3 rounded text-xs text-muted-foreground hover:text-foreground transition-colors">Cancelar</button>
-            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-white text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
+            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
               {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} Salvar
             </button>
           </div>
@@ -1108,7 +1143,7 @@ function TrilhasTab({ trilhas: initial, classes, fontes }: { trilhas: TrilhaLoca
           {err && <p className="text-xs text-rose-400">{err}</p>}
           <div className="flex justify-end gap-2 pt-1">
             <button onClick={() => setModal(null)} className="h-8 px-3 rounded text-xs text-muted-foreground hover:text-foreground transition-colors">Cancelar</button>
-            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-white text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
+            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
               {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} Salvar
             </button>
           </div>
@@ -1247,7 +1282,7 @@ function OrigensTab({ origens: initial, fontes }: { origens: Origem[]; fontes: F
           {err && <p className="text-xs text-rose-400">{err}</p>}
           <div className="flex justify-end gap-2 pt-1">
             <button onClick={() => setModal(null)} className="h-8 px-3 rounded text-xs text-muted-foreground hover:text-foreground transition-colors">Cancelar</button>
-            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-white text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
+            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
               {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} Salvar
             </button>
           </div>
@@ -1380,7 +1415,7 @@ function UsuariosTab({ usuarios: initial, roles, currentUserId, canManageUsers }
           {err && <p className="text-xs text-rose-400">{err}</p>}
           <div className="flex justify-end gap-2 pt-1">
             <button onClick={() => setModal(null)} className="h-8 px-3 rounded text-xs text-muted-foreground hover:text-foreground transition-colors">Cancelar</button>
-            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-white text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
+            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
               {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} Salvar
             </button>
           </div>
@@ -1613,7 +1648,7 @@ function ArmasTab({ armas: initial, fontes }: { armas: ArmaLocal[]; fontes: Font
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground pt-1">Inventário</p>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Espaços">
-              <Input type="number" min={0} max={10} value={form.espacos} onChange={fNum('espacos')} />
+              <Input type="number" min={0} max={10} step={0.5} value={form.espacos} onChange={fNum('espacos')} />
             </Field>
             <Field label="Capacidade (contagem)">
               <Input type="number" min={1} value={form.capacidade} onChange={f('capacidade')} placeholder="—" />
@@ -1623,7 +1658,552 @@ function ArmasTab({ armas: initial, fontes }: { armas: ArmaLocal[]; fontes: Font
           {err && <p className="text-xs text-rose-400">{err}</p>}
           <div className="flex justify-end gap-2 pt-1">
             <button onClick={() => setModal(null)} className="h-8 px-3 rounded text-xs text-muted-foreground hover:text-foreground transition-colors">Cancelar</button>
-            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-white text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
+            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
+              {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} Salvar
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+// --- ITENS TAB ---------------------------------------------------------------
+
+const CATEGORIAS_ITEM_OPT = ['0', 'I', 'II', 'III', 'IV'] as const
+const ELEMENTOS_OPT = ['Sangue', 'Morte', 'Conhecimento', 'Energia', 'Medo'] as const
+
+const BLANK_ITEM = {
+  nome: '', slug: '', descricao: '', tipo: 'geral', categoria: '0',
+  espacos: 1, paranormal: false, elemento: '', fonteId: '',
+}
+
+type ItemForm = typeof BLANK_ITEM
+
+function ItensTab({ itens: initial, fontes }: { itens: ItemLocal[]; fontes: Fonte[] }) {
+  const [itens, setItens] = useState(initial)
+  const [modal, setModal] = useState<'create' | ItemLocal | null>(null)
+  const [isPending, start] = useTransition()
+  const [err, setErr] = useState<string | null>(null)
+  const [form, setForm] = useState<ItemForm>(BLANK_ITEM)
+  const [busca, setBusca] = useState('')
+
+  const f = (k: keyof ItemForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    setForm((prev) => ({ ...prev, [k]: e.target.value }))
+
+  const visiveis = useMemo(() => {
+    const t = busca.trim().toLowerCase()
+    return t ? itens.filter((i) => `${i.nome} ${i.tipo}`.toLowerCase().includes(t)) : itens
+  }, [itens, busca])
+
+  function toPayload(form: ItemForm) {
+    return {
+      nome:       form.nome.trim(),
+      slug:       form.slug.trim() || undefined,
+      descricao:  form.descricao.trim() || null,
+      tipo:       form.tipo.trim() || 'geral',
+      categoria:  form.categoria,
+      espacos:    Number(form.espacos),
+      paranormal: form.paranormal,
+      elemento:   form.elemento || null,
+      fonteId:    form.fonteId ? Number(form.fonteId) : null,
+    }
+  }
+
+  function openCreate() { setForm(BLANK_ITEM); setModal('create'); setErr(null) }
+  function openEdit(i: ItemLocal) {
+    setForm({
+      nome: i.nome, slug: i.slug, descricao: i.descricao ?? '', tipo: i.tipo, categoria: i.categoria,
+      espacos: i.espacos, paranormal: i.paranormal, elemento: i.elemento ?? '', fonteId: i.fonte ? String(i.fonte.id) : '',
+    })
+    setModal(i); setErr(null)
+  }
+
+  function handleSubmit() {
+    setErr(null)
+    if (!form.nome.trim()) { setErr('Nome obrigatório'); return }
+    const payload = toPayload(form)
+    start(async () => {
+      if (typeof modal === 'string') {
+        const result = await createItem(payload)
+        if (result.error) { setErr(result.error); return }
+        setItens((prev) => [...prev, result.data as ItemLocal])
+      } else if (modal) {
+        const result = await updateItem(modal.id, payload)
+        if (result.error) { setErr(result.error); return }
+        const updated = result.data as ItemLocal
+        setItens((prev) => prev.map((i) => i.id === updated.id ? updated : i))
+      }
+      setModal(null)
+    })
+  }
+
+  function handleDelete(id: number) {
+    if (!confirm('Deletar este item?')) return
+    start(async () => {
+      const result = await deleteItem(id)
+      if (result.error) { alert(result.error); return }
+      setItens((prev) => prev.filter((i) => i.id !== id))
+    })
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">{itens.length} item(ns) cadastrado(s)</p>
+        <input
+          type="search"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          placeholder="Buscar item"
+          aria-label="Buscar item"
+          className="h-8 w-56 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+        />
+        <button onClick={openCreate} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary/15 border border-primary/30 text-primary text-xs font-medium hover:bg-primary/25 transition-colors">
+          <Plus className="h-3.5 w-3.5" /> Adicionar
+        </button>
+      </div>
+
+      <EntityTable
+        columns={[
+          { key: 'nome', label: 'Nome', render: (i) => <span className="font-medium">{i.nome}{i.paranormal && <span className="ml-1.5 text-[10px] text-violet-400">paranormal</span>}</span> },
+          { key: 'tipo', label: 'Tipo', render: (i) => <span className="text-xs text-muted-foreground">{i.tipo}</span> },
+          { key: 'cat',  label: 'Cat.', render: (i) => <span className="text-xs">{i.categoria}</span> },
+          { key: 'esp',  label: 'Esp.', render: (i) => <span className="text-xs">{i.espacos}</span> },
+          { key: 'fonte', label: 'Fonte', render: (i) => <span className="text-xs text-muted-foreground">{i.fonte?.nome ?? '—'}</span> },
+        ]}
+        rows={visiveis} onEdit={openEdit} onDelete={handleDelete} isPending={isPending}
+      />
+
+      {modal !== null && (
+        <Modal title={typeof modal === 'string' ? 'Novo Item' : 'Editar Item'} onClose={() => setModal(null)}>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Nome"><Input value={form.nome} onChange={f('nome')} placeholder="Ex: Kit de Perícia" /></Field>
+            <Field label="Slug (opcional)"><Input value={form.slug} onChange={f('slug')} placeholder="gerado automaticamente" /></Field>
+          </div>
+          <Field label="Descrição">
+            <MarkdownTextarea value={form.descricao} onChange={f('descricao')} rows={4} placeholder="Descrição do item..." />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Tipo (grupo do livro)"><Input value={form.tipo} onChange={f('tipo')} placeholder="Ex: acessórios, itens operacionais" /></Field>
+            <Field label="Categoria">
+              <Select value={form.categoria} onChange={f('categoria')}>
+                {CATEGORIAS_ITEM_OPT.map((c) => <option key={c} value={c}>{c}</option>)}
+              </Select>
+            </Field>
+            <Field label="Espaços"><Input type="number" min={0} max={20} step={0.5} value={form.espacos} onChange={f('espacos')} /></Field>
+            <Field label="Elemento (item amaldiçoado)">
+              <Select value={form.elemento} onChange={f('elemento')}>
+                <option value="">—</option>
+                {ELEMENTOS_OPT.map((e) => <option key={e} value={e}>{e}</option>)}
+              </Select>
+            </Field>
+            <Field label="Fonte">
+              <Select value={form.fonteId} onChange={f('fonteId')}>
+                <option value="">—</option>
+                {fontes.map((fo) => <option key={fo.id} value={fo.id}>{fo.nome}</option>)}
+              </Select>
+            </Field>
+          </div>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" checked={form.paranormal} onChange={(e) => setForm((prev) => ({ ...prev, paranormal: e.target.checked }))} className="rounded border-border" />
+            <span className="text-sm text-foreground">Paranormal</span>
+          </label>
+
+          {err && <p className="text-xs text-rose-400">{err}</p>}
+          <div className="flex justify-end gap-2 pt-1">
+            <button onClick={() => setModal(null)} className="h-8 px-3 rounded text-xs text-muted-foreground hover:text-foreground transition-colors">Cancelar</button>
+            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
+              {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} Salvar
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+// --- PROTECOES TAB -----------------------------------------------------------
+
+const BLANK_PROTECAO = { nome: '', slug: '', descricao: '', defesa: 0, categoria: '0', espacos: 1, proficiencia: 'leve', paranormal: false, fonteId: '' }
+type ProtecaoForm = typeof BLANK_PROTECAO
+
+function ProtecoesTab({ protecoes: initial, fontes }: { protecoes: ProtecaoLocal[]; fontes: Fonte[] }) {
+  const [protecoes, setProtecoes] = useState(initial)
+  const [modal, setModal] = useState<'create' | ProtecaoLocal | null>(null)
+  const [isPending, start] = useTransition()
+  const [err, setErr] = useState<string | null>(null)
+  const [form, setForm] = useState<ProtecaoForm>(BLANK_PROTECAO)
+
+  const f = (k: keyof ProtecaoForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    setForm((prev) => ({ ...prev, [k]: e.target.value }))
+
+  function toPayload(form: ProtecaoForm) {
+    return {
+      nome: form.nome.trim(), slug: form.slug.trim() || undefined, descricao: form.descricao.trim() || null,
+      defesa: Number(form.defesa), categoria: form.categoria, espacos: Number(form.espacos),
+      proficiencia: form.proficiencia, paranormal: form.paranormal, fonteId: form.fonteId ? Number(form.fonteId) : null,
+    }
+  }
+
+  function openCreate() { setForm(BLANK_PROTECAO); setModal('create'); setErr(null) }
+  function openEdit(p: ProtecaoLocal) {
+    setForm({ nome: p.nome, slug: p.slug, descricao: p.descricao ?? '', defesa: p.defesa, categoria: p.categoria, espacos: p.espacos, proficiencia: p.proficiencia, paranormal: p.paranormal, fonteId: p.fonte ? String(p.fonte.id) : '' })
+    setModal(p); setErr(null)
+  }
+
+  function handleSubmit() {
+    setErr(null)
+    if (!form.nome.trim()) { setErr('Nome obrigatório'); return }
+    const payload = toPayload(form)
+    start(async () => {
+      if (typeof modal === 'string') {
+        const result = await createProtecao(payload)
+        if (result.error) { setErr(result.error); return }
+        setProtecoes((prev) => [...prev, result.data as ProtecaoLocal])
+      } else if (modal) {
+        const result = await updateProtecao(modal.id, payload)
+        if (result.error) { setErr(result.error); return }
+        const updated = result.data as ProtecaoLocal
+        setProtecoes((prev) => prev.map((p) => p.id === updated.id ? updated : p))
+      }
+      setModal(null)
+    })
+  }
+
+  function handleDelete(id: number) {
+    if (!confirm('Deletar esta proteção?')) return
+    start(async () => {
+      const result = await deleteProtecao(id)
+      if (result.error) { alert(result.error); return }
+      setProtecoes((prev) => prev.filter((p) => p.id !== id))
+    })
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">{protecoes.length} proteção(ões) cadastrada(s)</p>
+        <button onClick={openCreate} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary/15 border border-primary/30 text-primary text-xs font-medium hover:bg-primary/25 transition-colors">
+          <Plus className="h-3.5 w-3.5" /> Adicionar
+        </button>
+      </div>
+
+      <EntityTable
+        columns={[
+          { key: 'nome', label: 'Nome', render: (p) => <span className="font-medium">{p.nome}{p.paranormal && <span className="ml-1.5 text-[10px] text-violet-400">paranormal</span>}</span> },
+          { key: 'def', label: 'Defesa', render: (p) => <span className="text-xs">+{p.defesa}</span> },
+          { key: 'cat', label: 'Cat.', render: (p) => <span className="text-xs">{p.categoria}</span> },
+          { key: 'esp', label: 'Esp.', render: (p) => <span className="text-xs">{p.espacos}</span> },
+          { key: 'prof', label: 'Prof.', render: (p) => <span className="text-xs text-muted-foreground capitalize">{p.proficiencia}</span> },
+          { key: 'fonte', label: 'Fonte', render: (p) => <span className="text-xs text-muted-foreground">{p.fonte?.nome ?? '—'}</span> },
+        ]}
+        rows={protecoes} onEdit={openEdit} onDelete={handleDelete} isPending={isPending}
+      />
+
+      {modal !== null && (
+        <Modal title={typeof modal === 'string' ? 'Nova Proteção' : 'Editar Proteção'} onClose={() => setModal(null)}>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Nome"><Input value={form.nome} onChange={f('nome')} placeholder="Ex: Proteção leve" /></Field>
+            <Field label="Slug (opcional)"><Input value={form.slug} onChange={f('slug')} placeholder="gerado automaticamente" /></Field>
+          </div>
+          <Field label="Descrição">
+            <MarkdownTextarea value={form.descricao} onChange={f('descricao')} rows={4} placeholder="Descrição da proteção..." />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Defesa (bônus)"><Input type="number" min={0} max={50} value={form.defesa} onChange={f('defesa')} /></Field>
+            <Field label="Categoria">
+              <Select value={form.categoria} onChange={f('categoria')}>
+                {CATEGORIAS_ITEM_OPT.map((c) => <option key={c} value={c}>{c}</option>)}
+              </Select>
+            </Field>
+            <Field label="Espaços"><Input type="number" min={0} max={20} step={0.5} value={form.espacos} onChange={f('espacos')} /></Field>
+            <Field label="Proficiência">
+              <Select value={form.proficiencia} onChange={f('proficiencia')}>
+                <option value="leve">leve</option>
+                <option value="pesada">pesada (inclui escudos)</option>
+              </Select>
+            </Field>
+            <Field label="Fonte">
+              <Select value={form.fonteId} onChange={f('fonteId')}>
+                <option value="">—</option>
+                {fontes.map((fo) => <option key={fo.id} value={fo.id}>{fo.nome}</option>)}
+              </Select>
+            </Field>
+          </div>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" checked={form.paranormal} onChange={(e) => setForm((prev) => ({ ...prev, paranormal: e.target.checked }))} className="rounded border-border" />
+            <span className="text-sm text-foreground">Paranormal</span>
+          </label>
+
+          {err && <p className="text-xs text-rose-400">{err}</p>}
+          <div className="flex justify-end gap-2 pt-1">
+            <button onClick={() => setModal(null)} className="h-8 px-3 rounded text-xs text-muted-foreground hover:text-foreground transition-colors">Cancelar</button>
+            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
+              {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} Salvar
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+// --- MODIFICACOES TAB --------------------------------------------------------
+
+const APLICA_A_OPT: { id: string; rotulo: string }[] = [
+  { id: 'arma_corpo_a_corpo', rotulo: 'Arma corpo a corpo' },
+  { id: 'arma_disparo', rotulo: 'Arma de disparo' },
+  { id: 'arma_fogo', rotulo: 'Arma de fogo' },
+  { id: 'municao', rotulo: 'Munição' },
+  { id: 'protecao_leve', rotulo: 'Proteção leve' },
+  { id: 'protecao_pesada', rotulo: 'Proteção pesada' },
+  { id: 'acessorio', rotulo: 'Acessório' },
+  { id: 'camera_aura', rotulo: 'Câmera de aura' },
+]
+
+const BLANK_MODIFICACAO = { nome: '', slug: '', descricao: '', efeito: '', aplicaA: [] as string[], incrementoCategoria: 1, paranormal: false, maldicao: false, elemento: '', fonteId: '' }
+type ModificacaoForm = typeof BLANK_MODIFICACAO
+
+function ModificacoesTab({ modificacoes: initial, fontes }: { modificacoes: ModificacaoLocal[]; fontes: Fonte[] }) {
+  const [modificacoes, setModificacoes] = useState(initial)
+  const [modal, setModal] = useState<'create' | ModificacaoLocal | null>(null)
+  const [isPending, start] = useTransition()
+  const [err, setErr] = useState<string | null>(null)
+  const [form, setForm] = useState<ModificacaoForm>(BLANK_MODIFICACAO)
+
+  const f = (k: keyof ModificacaoForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    setForm((prev) => ({ ...prev, [k]: e.target.value }))
+
+  function toggleAplica(id: string) {
+    setForm((prev) => ({ ...prev, aplicaA: prev.aplicaA.includes(id) ? prev.aplicaA.filter((x) => x !== id) : [...prev.aplicaA, id] }))
+  }
+
+  function toPayload(form: ModificacaoForm) {
+    return {
+      nome: form.nome.trim(), slug: form.slug.trim() || undefined, descricao: form.descricao.trim(),
+      efeito: form.efeito.trim() || null, aplicaA: form.aplicaA, incrementoCategoria: Number(form.incrementoCategoria),
+      paranormal: form.paranormal, maldicao: form.maldicao, elemento: form.maldicao ? (form.elemento || null) : null,
+      fonteId: form.fonteId ? Number(form.fonteId) : null,
+    }
+  }
+
+  function openCreate() { setForm(BLANK_MODIFICACAO); setModal('create'); setErr(null) }
+  function openEdit(m: ModificacaoLocal) {
+    setForm({ nome: m.nome, slug: m.slug, descricao: m.descricao, efeito: m.efeito ?? '', aplicaA: m.aplicaA, incrementoCategoria: m.incrementoCategoria, paranormal: m.paranormal, maldicao: m.maldicao, elemento: m.elemento ?? '', fonteId: m.fonte ? String(m.fonte.id) : '' })
+    setModal(m); setErr(null)
+  }
+
+  function handleSubmit() {
+    setErr(null)
+    if (!form.nome.trim()) { setErr('Nome obrigatório'); return }
+    if (form.aplicaA.length === 0) { setErr('Escolha onde a modificação se aplica'); return }
+    const payload = toPayload(form)
+    start(async () => {
+      if (typeof modal === 'string') {
+        const result = await createModificacao(payload)
+        if (result.error) { setErr(result.error); return }
+        setModificacoes((prev) => [...prev, result.data as ModificacaoLocal])
+      } else if (modal) {
+        const result = await updateModificacao(modal.id, payload)
+        if (result.error) { setErr(result.error); return }
+        const updated = result.data as ModificacaoLocal
+        setModificacoes((prev) => prev.map((m) => m.id === updated.id ? updated : m))
+      }
+      setModal(null)
+    })
+  }
+
+  function handleDelete(id: number) {
+    if (!confirm('Deletar esta modificação?')) return
+    start(async () => {
+      const result = await deleteModificacao(id)
+      if (result.error) { alert(result.error); return }
+      setModificacoes((prev) => prev.filter((m) => m.id !== id))
+    })
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">{modificacoes.length} modificação(ões) cadastrada(s)</p>
+        <button onClick={openCreate} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary/15 border border-primary/30 text-primary text-xs font-medium hover:bg-primary/25 transition-colors">
+          <Plus className="h-3.5 w-3.5" /> Adicionar
+        </button>
+      </div>
+
+      <EntityTable
+        columns={[
+          { key: 'nome', label: 'Nome', render: (m) => <span className="font-medium">{m.nome}{m.maldicao && <span className="ml-1.5 text-[10px] text-rose-400">maldição{m.elemento ? ` · ${m.elemento}` : ''}</span>}</span> },
+          { key: 'efeito', label: 'Efeito', render: (m) => <span className="line-clamp-1 text-xs text-muted-foreground">{m.efeito ?? '—'}</span> },
+          { key: 'aplica', label: 'Aplica-se a', render: (m) => <span className="text-xs text-muted-foreground">{m.aplicaA.map((a) => APLICA_A_OPT.find((o) => o.id === a)?.rotulo ?? a).join(', ')}</span> },
+          { key: 'fonte', label: 'Fonte', render: (m) => <span className="text-xs text-muted-foreground">{m.fonte?.nome ?? '—'}</span> },
+        ]}
+        rows={modificacoes} onEdit={openEdit} onDelete={handleDelete} isPending={isPending}
+      />
+
+      {modal !== null && (
+        <Modal title={typeof modal === 'string' ? 'Nova Modificação' : 'Editar Modificação'} onClose={() => setModal(null)}>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Nome"><Input value={form.nome} onChange={f('nome')} placeholder="Ex: Certeira" /></Field>
+            <Field label="Slug (opcional)"><Input value={form.slug} onChange={f('slug')} placeholder="gerado automaticamente" /></Field>
+          </div>
+          <Field label="Efeito (resumo de uma linha)"><Input value={form.efeito} onChange={f('efeito')} placeholder="Ex: +2 em testes de ataque." /></Field>
+          <Field label="Descrição">
+            <MarkdownTextarea value={form.descricao} onChange={f('descricao')} rows={5} placeholder="Texto da modificação, como no livro..." />
+          </Field>
+          <Field label="Aplica-se a">
+            <div className="grid grid-cols-2 gap-1.5">
+              {APLICA_A_OPT.map((o) => (
+                <label key={o.id} className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={form.aplicaA.includes(o.id)} onChange={() => toggleAplica(o.id)} className="rounded border-border" />
+                  <span className="text-sm text-foreground">{o.rotulo}</span>
+                </label>
+              ))}
+            </div>
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Aumenta a categoria em"><Input type="number" min={0} max={4} value={form.incrementoCategoria} onChange={f('incrementoCategoria')} /></Field>
+            <Field label="Fonte">
+              <Select value={form.fonteId} onChange={f('fonteId')}>
+                <option value="">—</option>
+                {fontes.map((fo) => <option key={fo.id} value={fo.id}>{fo.nome}</option>)}
+              </Select>
+            </Field>
+          </div>
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={form.paranormal} onChange={(e) => setForm((prev) => ({ ...prev, paranormal: e.target.checked }))} className="rounded border-border" />
+              <span className="text-sm text-foreground">Paranormal</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={form.maldicao} onChange={(e) => setForm((prev) => ({ ...prev, maldicao: e.target.checked }))} className="rounded border-border" />
+              <span className="text-sm text-foreground">É uma maldição</span>
+            </label>
+          </div>
+          {form.maldicao && (
+            <Field label="Elemento da maldição (vazio = varia)">
+              <Select value={form.elemento} onChange={f('elemento')}>
+                <option value="">—</option>
+                {ELEMENTOS_OPT.map((e) => <option key={e} value={e}>{e}</option>)}
+              </Select>
+            </Field>
+          )}
+
+          {err && <p className="text-xs text-rose-400">{err}</p>}
+          <div className="flex justify-end gap-2 pt-1">
+            <button onClick={() => setModal(null)} className="h-8 px-3 rounded text-xs text-muted-foreground hover:text-foreground transition-colors">Cancelar</button>
+            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
+              {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} Salvar
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+// --- CONDICOES TAB -----------------------------------------------------------
+
+const BLANK_CONDICAO = { nome: '', slug: '', descricao: '', tipo: '', fonteId: '' }
+type CondicaoForm = typeof BLANK_CONDICAO
+
+function CondicoesTab({ condicoes: initial, fontes }: { condicoes: CondicaoLocal[]; fontes: Fonte[] }) {
+  const [condicoes, setCondicoes] = useState(initial)
+  const [modal, setModal] = useState<'create' | CondicaoLocal | null>(null)
+  const [isPending, start] = useTransition()
+  const [err, setErr] = useState<string | null>(null)
+  const [form, setForm] = useState<CondicaoForm>(BLANK_CONDICAO)
+
+  const f = (k: keyof CondicaoForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    setForm((prev) => ({ ...prev, [k]: e.target.value }))
+
+  function toPayload(form: CondicaoForm) {
+    return {
+      nome:      form.nome.trim(),
+      slug:      form.slug.trim() || undefined,
+      descricao: form.descricao.trim(),
+      tipo:      form.tipo.trim() || null,
+      fonteId:   form.fonteId ? Number(form.fonteId) : null,
+    }
+  }
+
+  function openCreate() { setForm(BLANK_CONDICAO); setModal('create'); setErr(null) }
+  function openEdit(c: CondicaoLocal) {
+    setForm({ nome: c.nome, slug: c.slug, descricao: c.descricao, tipo: c.tipo ?? '', fonteId: c.fonte ? String(c.fonte.id) : '' })
+    setModal(c); setErr(null)
+  }
+
+  function handleSubmit() {
+    setErr(null)
+    if (!form.nome.trim()) { setErr('Nome obrigatório'); return }
+    const payload = toPayload(form)
+    start(async () => {
+      if (typeof modal === 'string') {
+        const result = await createCondicao(payload)
+        if (result.error) { setErr(result.error); return }
+        setCondicoes((prev) => [...prev, result.data as CondicaoLocal].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')))
+      } else if (modal) {
+        const result = await updateCondicao(modal.id, payload)
+        if (result.error) { setErr(result.error); return }
+        const updated = result.data as CondicaoLocal
+        setCondicoes((prev) => prev.map((c) => c.id === updated.id ? updated : c))
+      }
+      setModal(null)
+    })
+  }
+
+  function handleDelete(id: number) {
+    if (!confirm('Deletar esta condição?')) return
+    start(async () => {
+      const result = await deleteCondicao(id)
+      if (result.error) { alert(result.error); return }
+      setCondicoes((prev) => prev.filter((c) => c.id !== id))
+    })
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">{condicoes.length} condição(ões) cadastrada(s)</p>
+        <button onClick={openCreate} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary/15 border border-primary/30 text-primary text-xs font-medium hover:bg-primary/25 transition-colors">
+          <Plus className="h-3.5 w-3.5" /> Adicionar
+        </button>
+      </div>
+
+      <EntityTable
+        columns={[
+          { key: 'nome', label: 'Nome', render: (c) => <span className="font-medium">{c.nome}</span> },
+          { key: 'tipo', label: 'Grupo', render: (c) => <span className="text-xs text-muted-foreground">{c.tipo ?? '—'}</span> },
+          { key: 'desc', label: 'Texto', render: (c) => <span className="line-clamp-1 text-xs text-muted-foreground">{c.descricao || '—'}</span> },
+          { key: 'fonte', label: 'Fonte', render: (c) => <span className="text-xs text-muted-foreground">{c.fonte?.nome ?? '—'}</span> },
+        ]}
+        rows={condicoes} onEdit={openEdit} onDelete={handleDelete} isPending={isPending}
+      />
+
+      {modal !== null && (
+        <Modal title={typeof modal === 'string' ? 'Nova Condição' : 'Editar Condição'} onClose={() => setModal(null)}>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Nome"><Input value={form.nome} onChange={f('nome')} placeholder="Ex: Abalado" /></Field>
+            <Field label="Slug (opcional)"><Input value={form.slug} onChange={f('slug')} placeholder="gerado automaticamente" /></Field>
+          </div>
+          <Field label="Texto da regra">
+            <MarkdownTextarea value={form.descricao} onChange={f('descricao')} rows={6} placeholder="O que a condição faz, como no livro..." />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Grupo (opcional)"><Input value={form.tipo} onChange={f('tipo')} placeholder="Ex: medo, mental" /></Field>
+            <Field label="Fonte">
+              <Select value={form.fonteId} onChange={f('fonteId')}>
+                <option value="">—</option>
+                {fontes.map((fo) => <option key={fo.id} value={fo.id}>{fo.nome}</option>)}
+              </Select>
+            </Field>
+          </div>
+
+          {err && <p className="text-xs text-rose-400">{err}</p>}
+          <div className="flex justify-end gap-2 pt-1">
+            <button onClick={() => setModal(null)} className="h-8 px-3 rounded text-xs text-muted-foreground hover:text-foreground transition-colors">Cancelar</button>
+            <button onClick={handleSubmit} disabled={isPending} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
               {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} Salvar
             </button>
           </div>
@@ -1635,7 +2215,7 @@ function ArmasTab({ armas: initial, fontes }: { armas: ArmaLocal[]; fontes: Font
 
 // --- MAIN --------------------------------------------------------------------
 
-export function MestrePanel({ fontes, rituais, poderes, origens, elementos, usuarios, roles, classes, trilhas, armas, currentUserId, canManageUsers }: Props) {
+export function MestrePanel({ fontes, rituais, poderes, origens, elementos, usuarios, roles, classes, trilhas, armas, itens, condicoes, protecoes, modificacoes, currentUserId, canManageUsers }: Props) {
   const [tab, setTab] = useState<Tab>('rituais')
 
   const visibleTabs = TABS.filter((t) => t.id !== 'usuarios' || canManageUsers)
@@ -1664,6 +2244,10 @@ export function MestrePanel({ fontes, rituais, poderes, origens, elementos, usua
         {tab === 'trilhas'   && <TrilhasTab trilhas={trilhas} classes={classes} fontes={fontes} />}
         {tab === 'origens'   && <OrigensTab origens={origens} fontes={fontes} />}
         {tab === 'armas'     && <ArmasTab armas={armas} fontes={fontes} />}
+        {tab === 'itens'     && <ItensTab itens={itens} fontes={fontes} />}
+        {tab === 'protecoes' && <ProtecoesTab protecoes={protecoes} fontes={fontes} />}
+        {tab === 'modificacoes' && <ModificacoesTab modificacoes={modificacoes} fontes={fontes} />}
+        {tab === 'condicoes' && <CondicoesTab condicoes={condicoes} fontes={fontes} />}
         {tab === 'usuarios'  && canManageUsers && <UsuariosTab usuarios={usuarios} roles={roles} currentUserId={currentUserId} canManageUsers={canManageUsers} />}
       </div>
     </div>

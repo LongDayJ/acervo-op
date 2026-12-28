@@ -177,7 +177,7 @@ export default function PericiaSection() {
 
   return (
     <section className="py-1" aria-label="Perícias">
-      <h2 className="mb-3 bg-primary px-2 py-1 text-center text-base font-bold uppercase tracking-wider text-primary-foreground">Perícias</h2>
+      <h2 className="mb-3 border-b-2 border-primary px-2 py-1 text-center text-base font-bold uppercase tracking-wider text-foreground">Perícias</h2>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <input
           type="search"

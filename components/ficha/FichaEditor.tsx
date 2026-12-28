@@ -9,6 +9,7 @@ import type { ArmaCatalogo, CampanhaResumo, FichaPersonagem } from '@/lib/types'
 import { AvatarProvider } from './AvatarContext'
 import { FichaProvider, useFicha } from './FichaContext'
 import { RollProvider } from './RollContext'
+import IniciativaSync from './IniciativaSync'
 import { ModoJogoProvider, useModoJogo } from './JogoContext'
 import { EdicaoProvider, useEdicao } from './EdicaoContext'
 import DiceTray, { DicePanel } from './DiceTray'
@@ -143,7 +144,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
     ]
     return (
       <div>
-        <div role="tablist" aria-label="Inventário e descrição" className="flex bg-primary text-primary-foreground">
+        <div role="tablist" aria-label="Inventário e descrição" className="flex border-b-2 border-border text-foreground">
           {abas.map((a, i) => {
             const ativa = abaLateral === a.key
             return (
@@ -164,7 +165,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
                   document.getElementById(`${idBase}-aba-${prox.key}`)?.focus()
                 }}
                 className={`min-h-9 flex-1 px-2 py-1 text-base font-bold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  ativa ? 'bg-black/20 shadow-[inset_0_-3px_0_0_currentColor]' : 'opacity-75 hover:bg-black/10 hover:opacity-100'
+                  ativa ? 'shadow-[0_2px_0_0_var(--primary)]' : 'text-muted-foreground hover:bg-accent hover:text-foreground'
                 }`}
               >
                 {a.label}
@@ -275,7 +276,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
         <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-6 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] xl:grid-cols-3 2xl:grid-cols-4">
           {/* Coluna 1: identificação, atributos, recursos e defesa */}
           <div className="min-w-0 space-y-4">
-            <h2 className="bg-primary px-2 py-1 text-center text-base font-bold uppercase tracking-wider text-primary-foreground">Agente</h2>
+            <h2 className="border-b-2 border-primary px-2 py-1 text-center text-base font-bold uppercase tracking-wider text-foreground">Agente</h2>
             <fieldset disabled={!podeEditar || jogo} className={travavel}>
               <HeaderSection donoNome={donoNome} />
             </fieldset>
@@ -292,7 +293,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
 
           {/* Coluna 3: avisos, dados e abas. Em telas médias desce para baixo, em largura total. */}
           <div className="min-w-0 space-y-4 lg:col-span-2 xl:col-span-1">
-            <h2 className="bg-primary px-2 py-1 text-center text-base font-bold uppercase tracking-wider text-primary-foreground">Ações</h2>
+            <h2 className="border-b-2 border-primary px-2 py-1 text-center text-base font-bold uppercase tracking-wider text-foreground">Ações</h2>
           <div className="min-w-0 space-y-2 empty:hidden">
             {saveStatus === 'error' && erroSalvar && (
               <p role="alert" className="rounded border border-red-900/60 bg-red-950/40 px-2 py-1.5 text-xs text-red-300">
@@ -375,9 +376,10 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
         </div>
       </div>
 
-      <ConfiguracaoFicha aberto={configAberta} onFechar={() => setConfigAberta(false)} podeEditar={podeEditar} />
+      <ConfiguracaoFicha aberto={configAberta} onFechar={() => setConfigAberta(false)} podeEditar={podeEditar} regrasDaCampanha={campanha?.regras ?? null} />
       <DiceTray />
       <RollToast />
+      <IniciativaSync />
       <PainelHistorico aberto={historicoAberto} onFechar={() => setHistoricoAberto(false)} />
       {dialogo}
     </main>

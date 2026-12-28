@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useCallback, useContext, useRef, useState } from 'react'
-import { rolarFormula, rolarMonte, rolarPericia, type GrupoDeDados, type ModoMonte, type Resultado } from '@/lib/dice'
+import { rolarFormula, rolarMonte, rolarPericia, type GrupoDeDados, type ModoMonte, type Resultado, type ResultadoPericia } from '@/lib/dice'
 
 const MAX_HISTORICO = 20
 
@@ -12,6 +12,8 @@ interface RollContextValue {
   rolarFormula: (texto: string) => boolean
   /** Rola dados montados por botões. Retorna false se o monte estiver vazio. */
   rolarMonte: (monte: GrupoDeDados[], bonus: number, modo: ModoMonte) => boolean
+  /** Coloca no histórico uma rolagem feita fora da ficha (ex.: iniciativa rolada no combate). */
+  registrarPericia: (r: ResultadoPericia, hora?: string) => void
   limpar: () => void
 }
 
@@ -32,7 +34,7 @@ export function RollProvider({ children }: { children: React.ReactNode }) {
   const proximoId = useRef(1)
 
   const adicionar = useCallback((r: Omit<Resultado, 'id' | 'hora'> & Partial<Pick<Resultado, 'id' | 'hora'>>) => {
-    const entrada = { ...r, id: proximoId.current++, hora: agora() } as Resultado
+    const entrada = { ...r, id: proximoId.current++, hora: r.hora ?? agora() } as Resultado
     setHistorico((anterior) => [entrada, ...anterior].slice(0, MAX_HISTORICO))
   }, [])
 
@@ -63,10 +65,15 @@ export function RollProvider({ children }: { children: React.ReactNode }) {
     [adicionar],
   )
 
+  const registrarPericia = useCallback(
+    (r: ResultadoPericia, hora?: string) => adicionar({ ...r, ...(hora ? { hora } : {}) }),
+    [adicionar],
+  )
+
   const limpar = useCallback(() => setHistorico([]), [])
 
   return (
-    <RollContext.Provider value={{ historico, rolarPericia: rolarPericiaCb, rolarFormula: rolarFormulaCb, rolarMonte: rolarMonteCb, limpar }}>
+    <RollContext.Provider value={{ historico, rolarPericia: rolarPericiaCb, rolarFormula: rolarFormulaCb, rolarMonte: rolarMonteCb, registrarPericia, limpar }}>
       {children}
     </RollContext.Provider>
   )

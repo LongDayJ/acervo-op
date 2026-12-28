@@ -1,50 +1,42 @@
 'use client'
 
+import { Etiqueta } from '@/components/catalogo/catalogo-base'
+import { PericiasBadges } from '@/components/pericias-badges'
 import type { Origem } from '@/lib/types'
 
-interface OrigemDetailProps {
-  origem: Origem
-}
-
-export function OrigemDetail({ origem }: OrigemDetailProps) {
+export function OrigemDetail({ origem }: { origem: Origem }) {
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="px-5 pt-4 pb-6 space-y-4">
+    <article className="space-y-5">
+      <header className="rounded-lg border border-primary/30 bg-primary/10 p-4">
+        <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-foreground/80">Origem</p>
+        <h2 className="mt-1 text-3xl font-extrabold uppercase tracking-wide text-foreground">{origem.nome}</h2>
+        <p className="mt-1 text-[11px] uppercase tracking-wider text-muted-foreground">{origem.fonte.nome}</p>
+      </header>
 
-        <div className="space-y-1">
-          <h2 className="text-[15px] font-semibold tracking-tight text-foreground leading-tight">
-            {origem.nome}
-          </h2>
-          <span className="text-xs text-muted-foreground">{origem.fonte.nome}</span>
-        </div>
+      <div className="grid gap-x-8 gap-y-5 2xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+        <section>
+          <Etiqueta>Perícias treinadas</Etiqueta>
+          {origem.periciasTreinadas?.length ? (
+            <div className="text-[13px] text-foreground/85">
+              <PericiasBadges frases={origem.periciasTreinadas} />
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">Nenhuma</p>
+          )}
+        </section>
 
-        <div className="h-px bg-border/50" />
-
-        <p className="text-[13px] leading-relaxed text-foreground/90">
-          {origem.descricao}
-        </p>
-
-        <div>
-          <span className="text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-wider">
-            Pericias Treinadas
-          </span>
-          <p className="text-xs text-foreground/80 mt-0.5">{origem.periciasTreinadas?.join(', ') ?? '—'}</p>
-        </div>
-
-        <div className="border border-border/60 rounded p-3 space-y-1.5 bg-violet-950/10">
-          <div className="flex items-center gap-1.5">
-            <span className="text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-wider">
-              Poder de Origem
-            </span>
-          </div>
-          <p className="text-xs font-semibold text-violet-400">{origem.nomeDoPoder}</p>
-          <p className="text-[13px] leading-relaxed text-foreground/85">{origem.poderDeOrigem}</p>
-        </div>
-
-        <div className="pt-1 border-t border-border/40">
-          <span className="text-[11px] text-muted-foreground/50">Fonte: {origem.fonte.nome}</span>
+        <div className="space-y-5">
+          <section>
+            <Etiqueta>Descrição</Etiqueta>
+            <p className="whitespace-pre-line text-[14px] leading-relaxed text-foreground/85">{origem.descricao}</p>
+          </section>
+          <section className="rounded-lg border border-primary/30 bg-primary/5 p-4">
+            <Etiqueta>Poder de origem</Etiqueta>
+            <p className="text-sm font-bold text-primary">{origem.nomeDoPoder}</p>
+            <p className="mt-1 whitespace-pre-line text-[14px] leading-relaxed text-foreground/85">{origem.poderDeOrigem}</p>
+          </section>
         </div>
       </div>
-    </div>
+    </article>
   )
 }

@@ -59,7 +59,7 @@ const painel = 'rounded-lg border border-primary/60 bg-card p-4 text-foreground 
 const rotulo = 'text-[11px] font-bold uppercase tracking-wider text-muted-foreground'
 const campoTexto =
   'w-full border-0 border-b border-muted-foreground/60 bg-transparent px-0 py-1.5 text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none'
-const botaoPrimario = 'rounded bg-primary text-primary-foreground px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40'
+const botaoPrimario = 'rounded bg-primary text-primary-foreground px-5 py-2 text-sm font-semibold hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40'
 const botaoSecundario = 'rounded border border-muted-foreground/60 px-5 py-2 text-sm text-foreground hover:bg-accent disabled:opacity-40'
 
 interface Props {
@@ -88,7 +88,7 @@ function Chip({
     estado === 'travada'
       ? 'border-emerald-700 bg-emerald-950/40 text-emerald-300'
       : estado === 'escolhida'
-        ? 'border-primary bg-primary text-primary-foreground text-white'
+        ? 'border-primary bg-primary text-primary-foreground'
         : 'border-border text-foreground hover:bg-accent'
   return (
     <button
@@ -139,6 +139,9 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
 
   const marcos = useMemo(() => marcosDoNex(nex), [nex])
   const ehOcultista = classeSlug === 'ocultista'
+  const semTreino = classe?.semTreino === true
+  // Sem treinamento são 3 pontos de atributo em vez de 4.
+  const aumentos = semTreino ? -1 : marcos.aumentosAtributo
   const passos = useMemo<Chave[]>(
     () => [
       'classe',
@@ -203,7 +206,11 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
 
   function escolherClasse(slug: string) {
     setClasseSlug(slug)
-    limparEscolhas({ trilha: true })
+    const nova = classePorSlug(slug)
+    if (nova?.semTreino) setNex(0)
+    else if (nex === 0) setNex(5)
+    // Os pontos de atributo mudam entre classes com e sem treinamento.
+    limparEscolhas({ trilha: true, atributos: (nova?.semTreino === true) !== semTreino })
   }
 
   function escolherOrigem(slug: string) {
@@ -218,7 +225,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
 
   function ajustar(k: (typeof ORDEM_ATRIBUTOS)[number], delta: 1 | -1) {
     setAtributos((a) => {
-      if (delta === 1 ? !podeAumentar(a, k, marcos.aumentosAtributo) : !podeDiminuir(a, k)) return a
+      if (delta === 1 ? !podeAumentar(a, k, aumentos) : !podeDiminuir(a, k)) return a
       return { ...a, [k]: a[k] + delta }
     })
   }
@@ -342,15 +349,17 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
 
             <label className="block">
               <span className={rotulo}>NEX inicial</span>
-              <select value={nex} onChange={(e) => escolherNex(Number(e.target.value))} className="mt-1 block w-32 rounded border border-border bg-background px-2 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none">
-                {NEX_OPCOES.map((n) => (
+              <select value={nex} disabled={semTreino} onChange={(e) => escolherNex(Number(e.target.value))} className="mt-1 block w-32 rounded border border-border bg-background px-2 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none">
+                {(semTreino ? [0] : NEX_OPCOES).map((n) => (
                   <option key={n} value={n}>
                     {n}%
                   </option>
                 ))}
               </select>
               <span className="mt-1 block text-xs text-muted-foreground">
-                {nex === 5
+                {semTreino
+                  ? 'Sem treinamento da Ordem: NEX 0%.'
+                  : nex === 5
                   ? 'O personagem iniciante começa com NEX 5%: ainda sem trilha nem poderes de classe.'
                   : `Neste NEX: ${[marcos.trilha && 'trilha', marcos.poderes > 0 && `${marcos.poderes} poder(es) de classe`, marcos.aumentosAtributo > 0 && `+${marcos.aumentosAtributo} em atributos`, marcos.aumentosGrau > 0 && `${marcos.aumentosGrau} aumento(s) de grau de treinamento`].filter(Boolean).join(', ')}.`}
               </span>
@@ -431,7 +440,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
         {chave === 'atributos' && (
           <section className="space-y-4" aria-label="Atributos">
             <p className="text-sm text-muted-foreground">
-              Todos começam em 1 e você tem <strong>4 pontos</strong> para distribuir. O máximo inicial é 3. Você pode reduzir{' '}
+              Todos começam em 1 e você tem <strong>{semTreino ? 3 : 4} pontos</strong> para distribuir. O máximo inicial é 3. Você pode reduzir{' '}
               <strong>um</strong> atributo para 0 e ganhar 1 ponto a mais. Intelecto dá perícias treinadas extras.
               {marcos.aumentosAtributo > 0 && (
                 <>
@@ -441,7 +450,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
               )}
             </p>
             <p className="text-sm" role="status">
-              Pontos restantes: <strong className={pontosRestantes(atributos, marcos.aumentosAtributo) < 0 ? 'text-red-400' : 'text-primary'}>{pontosRestantes(atributos, marcos.aumentosAtributo)}</strong>
+              Pontos restantes: <strong className={pontosRestantes(atributos, aumentos) < 0 ? 'text-red-400' : 'text-primary'}>{pontosRestantes(atributos, aumentos)}</strong>
             </p>
             {/* Celular: lista com botões grandes (alvo de toque de 44 px). A partir de sm, o símbolo. */}
             <ul className="space-y-2 sm:hidden">
@@ -453,7 +462,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                     −
                   </button>
                   <span className="w-8 text-center text-2xl font-bold" aria-label={`${NOME_COMPLETO[k]}: ${atributos[k]}`}>{atributos[k]}</span>
-                  <button type="button" onClick={() => ajustar(k, 1)} disabled={!podeAumentar(atributos, k, marcos.aumentosAtributo)} aria-label={`Aumentar ${NOME_COMPLETO[k]}`} className="h-11 w-11 rounded border border-border text-xl hover:bg-accent disabled:opacity-30">
+                  <button type="button" onClick={() => ajustar(k, 1)} disabled={!podeAumentar(atributos, k, aumentos)} aria-label={`Aumentar ${NOME_COMPLETO[k]}`} className="h-11 w-11 rounded border border-border text-xl hover:bg-accent disabled:opacity-30">
                     +
                   </button>
                 </li>
@@ -470,7 +479,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                       −
                     </button>
                     <span className="min-w-[1.6ch] text-center text-[clamp(1.1rem,4.5vw,1.8rem)] font-bold leading-none dark:text-white" aria-label={`${NOME_COMPLETO[k]}: ${atributos[k]}`}>{atributos[k]}</span>
-                    <button type="button" onClick={() => ajustar(k, 1)} disabled={!podeAumentar(atributos, k, marcos.aumentosAtributo)} aria-label={`Aumentar ${NOME_COMPLETO[k]}`} className="flex h-6 w-6 items-center justify-center rounded border border-border bg-card text-sm leading-none hover:bg-accent disabled:opacity-30">
+                    <button type="button" onClick={() => ajustar(k, 1)} disabled={!podeAumentar(atributos, k, aumentos)} aria-label={`Aumentar ${NOME_COMPLETO[k]}`} className="flex h-6 w-6 items-center justify-center rounded border border-border bg-card text-sm leading-none hover:bg-accent disabled:opacity-30">
                       +
                     </button>
                   </span>
@@ -646,7 +655,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                         aria-pressed={marcado}
                         disabled={bloqueado}
                         onClick={() => setPoderesSel((l) => (l.includes(p.slug) ? l.filter((x) => x !== p.slug) : [...l, p.slug]))}
-                        className={`shrink-0 rounded border px-3 py-1 text-xs disabled:opacity-35 ${marcado ? 'border-primary bg-primary text-primary-foreground text-white' : 'border-border hover:bg-accent'}`}
+                        className={`shrink-0 rounded border px-3 py-1 text-xs disabled:opacity-35 ${marcado ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-accent'}`}
                       >
                         {marcado ? 'Escolhido' : 'Escolher'}
                       </button>
@@ -684,12 +693,12 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
             <div className="flex flex-wrap items-center gap-2">
               <input value={buscaRitual} onChange={(e) => setBuscaRitual(e.target.value)} placeholder="Buscar ritual" aria-label="Buscar ritual" className={`${campoTexto} max-w-xs`} />
               {Array.from({ length: maiorCirculo(nex) }, (_, i) => i + 1).map((c) => (
-                <button key={c} type="button" aria-pressed={circuloRitual === c} onClick={() => setCirculoRitual((atual) => (atual === c ? null : c))} className={`rounded border px-2 py-1 text-xs ${circuloRitual === c ? 'border-primary bg-primary text-primary-foreground text-white' : 'border-border hover:bg-accent'}`}>
+                <button key={c} type="button" aria-pressed={circuloRitual === c} onClick={() => setCirculoRitual((atual) => (atual === c ? null : c))} className={`rounded border px-2 py-1 text-xs ${circuloRitual === c ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-accent'}`}>
                   {c}º círculo ({resumoRituais.porCirculo[c as 1 | 2 | 3 | 4]})
                 </button>
               ))}
               {elementosDosRituais.map((el) => (
-                <button key={el} type="button" aria-pressed={elementoRitual === el} onClick={() => setElementoRitual((atual) => (atual === el ? null : el))} className={`rounded border px-2 py-1 text-xs ${elementoRitual === el ? 'border-primary bg-primary text-primary-foreground text-white' : 'border-border hover:bg-accent'}`}>
+                <button key={el} type="button" aria-pressed={elementoRitual === el} onClick={() => setElementoRitual((atual) => (atual === el ? null : el))} className={`rounded border px-2 py-1 text-xs ${elementoRitual === el ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-accent'}`}>
                   {el}
                 </button>
               ))}
@@ -721,7 +730,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                         disabled={bloqueado}
                         title={bloqueado ? 'Sem vaga para este círculo' : undefined}
                         onClick={() => setRituaisSel((l) => (l.includes(r.slug) ? l.filter((x) => x !== r.slug) : [...l, r.slug]))}
-                        className={`shrink-0 rounded border px-3 py-1 text-xs disabled:opacity-35 ${marcado ? 'border-primary bg-primary text-primary-foreground text-white' : 'border-border hover:bg-accent'}`}
+                        className={`shrink-0 rounded border px-3 py-1 text-xs disabled:opacity-35 ${marcado ? 'border-primary bg-primary text-primary-foreground' : 'border-border hover:bg-accent'}`}
                       >
                         {marcado ? 'Escolhido' : 'Escolher'}
                       </button>

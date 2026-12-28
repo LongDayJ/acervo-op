@@ -17,6 +17,7 @@ import {
   limitar,
   limitePePorRodada,
   sugerirRecursos,
+  ehSobrevivente,
   valorBloqueio,
   valorEsquiva,
   type Atributo,
@@ -218,6 +219,14 @@ function opcoesNex(atual: number | null): number[] {
 
 const TURNOS_PARA_MORRER = 3
 
+/** O que o estágio dá além de PV, PE e SAN: o jogador anota na ficha. */
+const GANHOS_DO_ESTAGIO: Record<number, string> = {
+  2: 'Estágio 2: escolha a trilha e anote o primeiro poder.',
+  3: 'Estágio 3: aumente um atributo em +1 (máximo 3).',
+  4: 'Estágio 4: anote o segundo poder da trilha.',
+  5: 'Estágio 5: você recebe Cicatrizado.',
+}
+
 function Caveira() {
   return (
     <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
@@ -340,6 +349,8 @@ export function RecursosCard() {
   const sugestao = sugerirRecursos(ficha)
   const usaPd = usaDeterminacao(ficha)
   const patente = ficha.regraPatente
+  // Sobrevivente evolui por estágios, não por NEX (com patente ou NEX & Experiência, o seletor de NEX fica).
+  const porEstagio = !patente && !ficha.regraNexExperiencia && ehSobrevivente(ficha)
   const patenteAtual = patenteDaFicha(ficha.prestigio)
 
   // Curou (PV > 0): a contagem de turnos morrendo da cena termina.
@@ -355,7 +366,7 @@ export function RecursosCard() {
     sugestao !== null &&
     ficha.pvMax === sugestao.pvMax &&
     ficha.peMax === sugestao.peMax &&
-    ficha.sanMax === sugestao.sanMax
+    (usaPd || ficha.sanMax === sugestao.sanMax)
 
   // Cada quadrado do mapa tem 1,5 m: "9m" vira "6q".
   const metros = /(\d+(?:[.,]\d+)?)\s*m/i.exec(ficha.deslocamento)
@@ -370,10 +381,10 @@ export function RecursosCard() {
     update({
       pvMax: sugestao.pvMax,
       peMax: sugestao.peMax,
-      sanMax: sugestao.sanMax,
+      // Com PD a Sanidade não é usada: não mexe nela.
+      ...(usaPd ? {} : { sanMax: sugestao.sanMax, sanPerdida: Math.min(ficha.sanPerdida, sugestao.sanMax) }),
       pvAtual: ficha.pvAtual === null ? null : Math.min(ficha.pvAtual, sugestao.pvMax),
       peAtual: ficha.peAtual === null ? null : Math.min(ficha.peAtual, sugestao.peMax),
-      sanPerdida: Math.min(ficha.sanPerdida, sugestao.sanMax),
     })
   }
 
@@ -382,7 +393,7 @@ export function RecursosCard() {
       {/* Caixas em colunas iguais que ocupam toda a largura: [Experiência] NEX | Patente, limite por turno e deslocamento. */}
       <div
         className="grid items-start gap-2"
-        style={{ gridTemplateColumns: `repeat(${(patente ? 1 : ficha.regraNexExperiencia ? 2 : 1) + 2}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${(patente ? 1 : ficha.regraNexExperiencia || porEstagio ? 2 : 1) + 2}, minmax(0, 1fr))` }}
       >
         {!patente && (
           <>
@@ -407,6 +418,23 @@ export function RecursosCard() {
               </select>
             </Caixa>
             </>
+          )}
+          {porEstagio && (
+            <Caixa rotulo="Estágio">
+              <select
+                value={ficha.estagio}
+                onChange={(e) => update({ estagio: Number(e.target.value) })}
+                disabled={jogo}
+                aria-label="Estágio"
+                className="h-full w-full cursor-pointer appearance-none bg-transparent text-center focus:outline-none disabled:cursor-default"
+              >
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n} className="bg-card text-foreground">
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </Caixa>
           )}
           <Caixa rotulo={ficha.regraNexExperiencia ? 'NEX (exposição)' : 'NEX'}>
             {ficha.regraNexExperiencia ? (
@@ -508,26 +536,33 @@ export function RecursosCard() {
 
       <CondicoesCard fichaId={ficha.id} />
 
-      {!jogo && !usaPd && (
+      {!jogo && !patente && (
       <div className="border border-dashed border-border p-2 text-xs text-muted-foreground">
         {sugestao && jaCalculado ? (
           <span>
-            PV, PE e SAN calculados pela classe, NEX, Vigor e Presença (PV {sugestao.pvMax}, PE {sugestao.peMax}, SAN {sugestao.sanMax}). Se você
+            {usaPd ? 'PV e PD' : 'PV, PE e SAN'} calculados pela classe, NEX, Vigor e Presença (PV {sugestao.pvMax}, {usaPd ? `PD ${sugestao.peMax}` : `PE ${sugestao.peMax}, SAN ${sugestao.sanMax}`}). Se você
             alterar um máximo à mão, ele deixa de ser recalculado.
           </span>
         ) : sugestao ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>
-              Pela classe, NEX {ficha.nex}% e atributos: PV {sugestao.pvMax}, PE {sugestao.peMax}, SAN {sugestao.sanMax}.
+              Pela classe, NEX {ficha.nex}% e atributos: PV {sugestao.pvMax}, {usaPd ? `PD ${sugestao.peMax}` : `PE ${sugestao.peMax}, SAN ${sugestao.sanMax}`}.
             </span>
             <button type="button" onClick={aplicarSugestao} className="bg-muted px-2 py-1 text-foreground hover:bg-accent">
               Recalcular
             </button>
           </div>
+        ) : usaPd && ficha.classe === 'Mundano' ? (
+          <span>O livro não define PD para o Mundano: preencha à mão.</span>
         ) : (
-          <span>Preencha Classe (Combatente, Especialista ou Ocultista) e NEX para ver os valores sugeridos.</span>
+          <span>Preencha Classe (Combatente, Especialista, Ocultista, Mundano ou Sobrevivente) e NEX para ver os valores sugeridos.</span>
         )}
-        <p className="mt-1 text-[11px] text-muted-foreground">Não inclui bônus de origem, trilha, poderes e itens.</p>
+        {porEstagio && ficha.estagio > 1 && (
+          <p className="mt-1">{GANHOS_DO_ESTAGIO[ficha.estagio]}</p>
+        )}
+        <p className="mt-1 text-[11px] text-muted-foreground">{porEstagio
+          ? 'Inclui os PV da trilha Durão. Não inclui bônus de origem, outras trilhas, poderes e itens.'
+          : 'Não inclui bônus de origem, trilha, poderes e itens.'}</p>
       </div>
       )}
     </section>

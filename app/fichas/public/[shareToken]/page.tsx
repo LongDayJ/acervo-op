@@ -26,7 +26,7 @@ export default async function PublicFichaPage({ params }: Props) {
           <p className="text-muted-foreground">
             {ficha.classe ?? '—'}
             {ficha.trilha ? ` · ${ficha.trilha}` : ''}
-            {ficha.nex ? ` · NEX ${ficha.nex}%` : ''}
+            {ficha.nex != null ? ` · NEX ${ficha.nex}%` : ''}
           </p>
         </div>
         <button

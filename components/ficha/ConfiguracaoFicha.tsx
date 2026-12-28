@@ -1,12 +1,19 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import type { FichaPersonagem } from '@/lib/types'
+import type { FichaPersonagem, RegrasCampanha } from '@/lib/types'
 import { nivelDeExposicao } from '@/lib/ficha-rules'
 import { useFicha } from './FichaContext'
 import { useModoJogo } from './JogoContext'
 
 type CampoRegra = 'regraNexExperiencia' | 'regraMunicao' | 'regraSemSanidade' | 'regraPatente'
+
+const CHAVE_DA_CAMPANHA: Record<CampoRegra, keyof RegrasCampanha> = {
+  regraNexExperiencia: 'nexExperiencia',
+  regraMunicao: 'municao',
+  regraSemSanidade: 'semSanidade',
+  regraPatente: 'patente',
+}
 
 interface Regra {
   campo: CampoRegra
@@ -52,10 +59,13 @@ export default function ConfiguracaoFicha({
   aberto,
   onFechar,
   podeEditar,
+  regrasDaCampanha,
 }: {
   aberto: boolean
   onFechar: () => void
   podeEditar: boolean
+  /** Campanha que padroniza as regras: a ficha as segue e não pode mudá-las. */
+  regrasDaCampanha: RegrasCampanha | null
 }) {
   const { ficha, update } = useFicha()
   const { jogo, alternar: alternarJogo } = useModoJogo()
@@ -110,6 +120,12 @@ export default function ConfiguracaoFicha({
         </p>
       )}
 
+      {regrasDaCampanha && (
+        <p className="mb-3 rounded border border-primary/40 bg-primary/10 px-2 py-1.5 text-xs text-primary">
+          As regras opcionais desta ficha são definidas pela campanha. Só o mestre as altera.
+        </p>
+      )}
+
       {podeEditar && (
         <div className="mb-4 rounded border border-border p-3">
           <label htmlFor="config-modo-jogo" className="flex cursor-pointer items-start gap-3">
@@ -141,8 +157,8 @@ export default function ConfiguracaoFicha({
                 <input
                   id={id}
                   type="checkbox"
-                  checked={Boolean(ficha[r.campo])}
-                  disabled={!podeEditar}
+                  checked={regrasDaCampanha ? regrasDaCampanha[CHAVE_DA_CAMPANHA[r.campo]] : Boolean(ficha[r.campo])}
+                  disabled={!podeEditar || regrasDaCampanha !== null}
                   onChange={(e) => alternar(r.campo, e.target.checked)}
                   className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--primary)]"
                 />

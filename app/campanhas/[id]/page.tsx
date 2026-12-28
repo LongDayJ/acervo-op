@@ -1,7 +1,9 @@
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/session'
-import { getCampanhaById, getFichas, getFichasDaCampanha } from '@/lib/data'
+import { getCampanhaById, getCombates, getCondicoes, getFichas, getFichasDaCampanha } from '@/lib/data'
 import CampanhaView from '@/components/campanhas/CampanhaView'
+
+export const metadata = { title: 'Campanha' }
 
 export const dynamic = 'force-dynamic'
 
@@ -21,12 +23,14 @@ export default async function CampanhaPage({ params }: Props) {
   const campanha = await getCampanhaById(campanhaId).catch(() => null)
   if (!campanha) notFound()
 
-  const [fichas, minhasFichas] = await Promise.all([
+  const [fichas, minhasFichas, combates, condicoes] = await Promise.all([
     getFichasDaCampanha(campanhaId).catch(() => []),
     getFichas().catch(() => []),
+    getCombates(campanhaId).catch(() => []),
+    getCondicoes().catch(() => []),
   ])
 
   return (
-    <CampanhaView campanha={campanha} fichas={fichas} minhasFichas={minhasFichas} userId={session.id} />
+    <CampanhaView campanha={campanha} fichas={fichas} minhasFichas={minhasFichas} combates={combates} condicoes={condicoes} ehAdmin={session.isAdmin} userId={session.id} />
   )
 }

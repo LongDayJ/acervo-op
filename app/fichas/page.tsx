@@ -6,6 +6,8 @@ import type { FichaListItem } from '@/lib/types'
 import { createFicha } from '@/actions/fichas'
 import { btnGhost, btnPrimary, cardCls, inputCls, secaoTitulo } from '@/components/ui-classes'
 
+export const metadata = { title: 'Fichas' }
+
 export const dynamic = 'force-dynamic'
 
 export default async function FichasPage() {
@@ -80,7 +82,7 @@ export default async function FichasPage() {
                         <p className="truncate font-medium text-foreground">{f.nome ?? '—'}</p>
                         <p className="truncate text-sm text-muted-foreground">
                           {f.classe ?? 'Classe indefinida'}
-                          {f.nex ? ` · NEX ${f.nex}%` : ''}
+                          {f.nex != null ? ` · NEX ${f.nex}%` : ''}
                         </p>
                       </div>
                       <span className="shrink-0 text-xs text-muted-foreground">

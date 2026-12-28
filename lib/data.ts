@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers'
-import type { Ritual, Origem, Poder, Elemento, Classe, Trilha, Arma, FichaListItem, FichaVisao, CampanhaResumo, CampanhaDetalhe, FichaCampanhaItem } from '@/lib/types'
+import type { Ritual, Origem, Poder, Elemento, Classe, Trilha, Arma, ItemCatalogoApi, ProtecaoCatalogo, ModificacaoCatalogo, CondicaoCatalogo, AmeacaResumo, Ameaca, Combate, FichaListItem, FichaVisao, CampanhaResumo, CampanhaDetalhe, FichaCampanhaItem } from '@/lib/types'
 
 const API = process.env.API_URL ?? 'http://localhost:3001'
 
@@ -97,6 +97,26 @@ export async function getArmas(): Promise<Arma[]> {
   return apiFetch<Arma[]>('/armas')
 }
 
+export async function getItens(): Promise<ItemCatalogoApi[]> {
+  return apiFetch<ItemCatalogoApi[]>('/itens')
+}
+
+export async function getProtecoes(): Promise<ProtecaoCatalogo[]> {
+  return apiFetch<ProtecaoCatalogo[]>('/protecoes')
+}
+
+export async function getModificacoes(): Promise<ModificacaoCatalogo[]> {
+  return apiFetch<ModificacaoCatalogo[]>('/modificacoes')
+}
+
+export async function getCondicoes(): Promise<CondicaoCatalogo[]> {
+  return apiFetch<CondicaoCatalogo[]>('/condicoes')
+}
+
+export async function getCombates(campanhaId: number): Promise<Combate[]> {
+  return apiFetchAuth<Combate[]>(`/campanhas/${campanhaId}/combates`)
+}
+
 const TIPO_ORDER = ['Combatente', 'Especialista', 'Ocultista', 'Paranormal', 'Geral']
 
 export function getTipos(poderes: Poder[]): string[] {
@@ -104,4 +124,12 @@ export function getTipos(poderes: Poder[]): string[] {
   return Array.from(set).sort(
     (a, b) => TIPO_ORDER.indexOf(a) - TIPO_ORDER.indexOf(b),
   )
+}
+
+export async function getAmeacas(): Promise<AmeacaResumo[]> {
+  return apiFetchAuth<AmeacaResumo[]>('/ameacas')
+}
+
+export async function getAmeaca(slug: string): Promise<Ameaca> {
+  return apiFetchAuth<Ameaca>(`/ameacas/${encodeURIComponent(slug)}`)
 }

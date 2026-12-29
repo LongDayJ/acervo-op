@@ -58,7 +58,7 @@ export default function CondicoesCard({ fichaId }: { fichaId: number }) {
 
   return (
     <section className="space-y-2" aria-label="Condições e efeitos">
-      <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">Condições e efeitos</h3>
+      <h3 className="text-xs font-bold uppercase tracking-wider text-foreground dark:text-slate-100">Condições e efeitos</h3>
       {lista.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {lista.map((c) => (

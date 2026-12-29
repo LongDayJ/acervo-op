@@ -1,5 +1,6 @@
 'use client'
 
+import { Shield, Footprints, Hand, type LucideIcon } from 'lucide-react'
 import { useModoJogo } from '../JogoContext'
 import { useEdicao } from '../EdicaoContext'
 import SimboloAtributos from '../SimboloAtributos'
@@ -18,6 +19,7 @@ import {
   limitePePorRodada,
   sugerirRecursos,
   ehSobrevivente,
+  semTreinamento,
   valorBloqueio,
   valorEsquiva,
   type Atributo,
@@ -130,7 +132,7 @@ function Caixa({ rotulo, children }: { rotulo?: string; children: React.ReactNod
   return (
     <div className="flex min-w-0 flex-col items-center gap-1">
       <div className="flex h-9 w-full min-w-0 items-center justify-center border border-muted-foreground/60 px-1.5 text-sm font-semibold">{children}</div>
-      {rotulo && <span className="text-center text-[11px] font-semibold uppercase leading-tight tracking-wider text-muted-foreground">{rotulo}</span>}
+      {rotulo && <span className="text-center text-[11px] font-semibold uppercase leading-tight tracking-wider text-foreground dark:text-slate-100">{rotulo}</span>}
     </div>
   )
 }
@@ -157,7 +159,7 @@ function Barra({ rotulo, cor, atual, max, onAtual, onMax, travarMax, marcasMorre
   return (
     <div>
       <div className="mb-1 text-center">
-        <span className="text-xs font-bold uppercase tracking-wider text-foreground">{rotulo}</span>
+        <span className="text-xs font-bold uppercase tracking-wider text-foreground dark:text-slate-100">{rotulo}</span>
       </div>
       <div className="relative flex h-9 overflow-hidden border border-border bg-muted">
         {/* Preenchimento sólido, como na ficha de referência */}
@@ -302,25 +304,27 @@ function PainelPatente() {
   return (
     <section className="space-y-2 border border-border bg-muted/40 p-2" aria-label="Patente">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">{atual.nome}</h3>
-        <label className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
-          Prestígio
-          <input
-            type="number"
-            min={0}
-            max={99999}
-            value={ficha.prestigio}
-            onChange={(e) => update({ prestigio: limitar(Math.trunc(Number(e.target.value)) || 0, 0, 99999) })}
-            readOnly={jogo}
-            aria-label="Pontos de prestígio"
-            className="w-16 border-0 border-b border-muted-foreground/60 bg-transparent text-center text-sm text-foreground focus:border-primary focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
-          />
-        </label>
+        <h3 className="text-xs font-bold uppercase tracking-wider text-foreground dark:text-slate-100">{atual.nome}</h3>
+        {ficha.patenteAutomatica !== false && (
+          <label className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
+            Prestígio
+            <input
+              type="number"
+              min={0}
+              max={99999}
+              value={ficha.prestigio}
+              onChange={(e) => update({ prestigio: limitar(Math.trunc(Number(e.target.value)) || 0, 0, 99999) })}
+              readOnly={jogo}
+              aria-label="Pontos de prestígio"
+              className="w-16 border-0 border-b border-muted-foreground/60 bg-transparent text-center text-sm text-foreground focus:border-primary focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+            />
+          </label>
+        )}
       </div>
       <p className="text-[11px] text-muted-foreground">
         Limite de PD por turno <strong className="text-foreground">{atual.limitePd}</strong> · Recuperação{' '}
         <strong className="text-foreground">{atual.recuperacao}</strong> PV ao dormir ou PD ao relaxar
-        {proxima ? ` · Próxima patente (${proxima.nome}): ${proxima.prestigio} pontos` : ' · Patente máxima'}
+        {ficha.patenteAutomatica !== false && (proxima ? ` · Próxima patente (${proxima.nome}): ${proxima.prestigio} pontos` : ' · Patente máxima')}
       </p>
     </section>
   )
@@ -342,39 +346,19 @@ function Seta({ d }: { d: keyof typeof SETAS }) {
   )
 }
 
-export function RecursosCard() {
+/** Valores de PV, PE e SAN pela classe e NEX, com o botão de recalcular. Vive nas Configurações. */
+export function SugestaoDeRecursos() {
   const { ficha, update } = useFicha()
   const { jogo } = useModoJogo()
-  const estado = estadoDaFicha(ficha)
   const sugestao = sugerirRecursos(ficha)
   const usaPd = usaDeterminacao(ficha)
-  const patente = ficha.regraPatente
-  // Sobrevivente evolui por estágios, não por NEX (com patente ou NEX & Experiência, o seletor de NEX fica).
-  const porEstagio = !patente && !ficha.regraNexExperiencia && ehSobrevivente(ficha)
-  const patenteAtual = patenteDaFicha(ficha.prestigio)
-
-  // Curou (PV > 0): a contagem de turnos morrendo da cena termina.
-  useEffect(() => {
-    if (estado === 'morrendo') return
-    try {
-      localStorage.removeItem(`ficha-morrendo-${ficha.id}`)
-    } catch {
-      /* ignore */
-    }
-  }, [estado, ficha.id])
+  // Sobrevivente evolui por estágios, não por NEX.
+  const porEstagio = !ficha.regraPatente && ehSobrevivente(ficha)
   const jaCalculado =
     sugestao !== null &&
     ficha.pvMax === sugestao.pvMax &&
     ficha.peMax === sugestao.peMax &&
     (usaPd || ficha.sanMax === sugestao.sanMax)
-
-  // Cada quadrado do mapa tem 1,5 m: "9m" vira "6q".
-  const metros = /(\d+(?:[.,]\d+)?)\s*m/i.exec(ficha.deslocamento)
-  const quadrados = metros ? Math.round(Number(metros[1].replace(',', '.')) / 1.5) : null
-
-  const pvAtual = ficha.pvAtual ?? ficha.pvMax
-  const peAtual = ficha.peAtual ?? ficha.peMax
-  const sanAtual = ficha.sanMax - ficha.sanPerdida
 
   function aplicarSugestao() {
     if (!sugestao) return
@@ -388,12 +372,75 @@ export function RecursosCard() {
     })
   }
 
+  if (jogo || ficha.regraPatente) return null
+
+  return (
+    <div className="border border-dashed border-border p-2 text-xs text-muted-foreground">
+      {sugestao && jaCalculado ? (
+        <span>
+          {usaPd ? 'PV e PD' : 'PV, PE e SAN'} calculados pela classe, NEX, Vigor e Presença (PV {sugestao.pvMax}, {usaPd ? `PD ${sugestao.peMax}` : `PE ${sugestao.peMax}, SAN ${sugestao.sanMax}`}). Se você
+          alterar um máximo à mão, ele deixa de ser recalculado.
+        </span>
+      ) : sugestao ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Pela classe, NEX {ficha.nex}% e atributos: PV {sugestao.pvMax}, {usaPd ? `PD ${sugestao.peMax}` : `PE ${sugestao.peMax}, SAN ${sugestao.sanMax}`}.
+          </span>
+          <button type="button" onClick={aplicarSugestao} className="bg-muted px-2 py-1 text-foreground hover:bg-accent">
+            Recalcular
+          </button>
+        </div>
+      ) : usaPd && ficha.classe === 'Mundano' ? (
+        <span>O livro não define PD para o Mundano: preencha à mão.</span>
+      ) : (
+        <span>Preencha Classe (Combatente, Especialista, Ocultista, Mundano ou Sobrevivente) e NEX para ver os valores sugeridos.</span>
+      )}
+      {porEstagio && ficha.estagio > 1 && (
+        <p className="mt-1">{GANHOS_DO_ESTAGIO[ficha.estagio]}</p>
+      )}
+      <p className="mt-1 text-[11px] text-muted-foreground">{porEstagio
+        ? 'Inclui os PV da trilha Durão. Não inclui bônus de origem, outras trilhas, poderes e itens.'
+        : 'Não inclui bônus de origem, trilha, poderes e itens.'}</p>
+    </div>
+  )
+}
+
+export function RecursosCard() {
+  const { ficha, update } = useFicha()
+  const { jogo } = useModoJogo()
+  const estado = estadoDaFicha(ficha)
+  const usaPd = usaDeterminacao(ficha)
+  const patente = ficha.regraPatente
+  // Sobrevivente evolui por estágios, não por NEX (com patente ou NEX & Experiência, o seletor de NEX fica).
+  const porEstagio = !patente && ehSobrevivente(ficha)
+  const nivelMinimo = semTreinamento(ficha) ? 0 : 1
+  const patenteAtual = patenteDaFicha(ficha.prestigio)
+
+  // Curou (PV > 0): a contagem de turnos morrendo da cena termina.
+  useEffect(() => {
+    if (estado === 'morrendo') return
+    try {
+      localStorage.removeItem(`ficha-morrendo-${ficha.id}`)
+    } catch {
+      /* ignore */
+    }
+  }, [estado, ficha.id])
+
+  // Cada quadrado do mapa tem 1,5 m: "9m" vira "6q".
+  const metros = /(\d+(?:[.,]\d+)?)\s*m/i.exec(ficha.deslocamento)
+  const quadrados = metros ? Math.round(Number(metros[1].replace(',', '.')) / 1.5) : null
+
+  const pvAtual = ficha.pvAtual ?? ficha.pvMax
+  const peAtual = ficha.peAtual ?? ficha.peMax
+  const sanAtual = ficha.sanMax - ficha.sanPerdida
+
+
   return (
     <section className={`${painel} space-y-4`} aria-label="Recursos">
       {/* Caixas em colunas iguais que ocupam toda a largura: [Experiência] NEX | Patente, limite por turno e deslocamento. */}
       <div
         className="grid items-start gap-2"
-        style={{ gridTemplateColumns: `repeat(${(patente ? 1 : ficha.regraNexExperiencia || porEstagio ? 2 : 1) + 2}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${(patente ? 1 : 1 + Number(ficha.regraNexExperiencia) + Number(porEstagio)) + 2}, minmax(0, 1fr))` }}
       >
         {!patente && (
           <>
@@ -403,14 +450,14 @@ export function RecursosCard() {
             <Caixa rotulo="Experiência">
               {/* Lista de níveis 1 a 20, como na ficha de referência */}
               <select
-                value={ficha.nivelExperiencia}
-                onChange={(e) => update({ nivelExperiencia: limitar(Number(e.target.value) || 1, 1, 20) })}
+                value={limitar(ficha.nivelExperiencia, nivelMinimo, 20)}
+                onChange={(e) => update({ nivelExperiencia: limitar(Number(e.target.value), nivelMinimo, 20) })}
                 disabled={jogo}
                 aria-label="Nível de experiência"
                 title="Nível de experiência: no lugar do NEX para PV, PE, SAN, limite de PE e pré-requisitos. 1 nível = 5% de NEX."
                 className="h-full w-full cursor-pointer appearance-none bg-transparent text-center focus:outline-none disabled:cursor-default"
               >
-                {Array.from({ length: 20 }, (_, n) => n + 1).map((n) => (
+                {Array.from({ length: 21 - nivelMinimo }, (_, i) => i + nivelMinimo).map((n) => (
                   <option key={n} value={n} className="bg-card text-foreground">
                     {n}
                   </option>
@@ -536,35 +583,6 @@ export function RecursosCard() {
 
       <CondicoesCard fichaId={ficha.id} />
 
-      {!jogo && !patente && (
-      <div className="border border-dashed border-border p-2 text-xs text-muted-foreground">
-        {sugestao && jaCalculado ? (
-          <span>
-            {usaPd ? 'PV e PD' : 'PV, PE e SAN'} calculados pela classe, NEX, Vigor e Presença (PV {sugestao.pvMax}, {usaPd ? `PD ${sugestao.peMax}` : `PE ${sugestao.peMax}, SAN ${sugestao.sanMax}`}). Se você
-            alterar um máximo à mão, ele deixa de ser recalculado.
-          </span>
-        ) : sugestao ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>
-              Pela classe, NEX {ficha.nex}% e atributos: PV {sugestao.pvMax}, {usaPd ? `PD ${sugestao.peMax}` : `PE ${sugestao.peMax}, SAN ${sugestao.sanMax}`}.
-            </span>
-            <button type="button" onClick={aplicarSugestao} className="bg-muted px-2 py-1 text-foreground hover:bg-accent">
-              Recalcular
-            </button>
-          </div>
-        ) : usaPd && ficha.classe === 'Mundano' ? (
-          <span>O livro não define PD para o Mundano: preencha à mão.</span>
-        ) : (
-          <span>Preencha Classe (Combatente, Especialista, Ocultista, Mundano ou Sobrevivente) e NEX para ver os valores sugeridos.</span>
-        )}
-        {porEstagio && ficha.estagio > 1 && (
-          <p className="mt-1">{GANHOS_DO_ESTAGIO[ficha.estagio]}</p>
-        )}
-        <p className="mt-1 text-[11px] text-muted-foreground">{porEstagio
-          ? 'Inclui os PV da trilha Durão. Não inclui bônus de origem, outras trilhas, poderes e itens.'
-          : 'Não inclui bônus de origem, trilha, poderes e itens.'}</p>
-      </div>
-      )}
     </section>
   )
 }
@@ -578,15 +596,52 @@ function CampoLinha({ rotulo, campo, maxLength, className = '' }: { rotulo: stri
   const { ficha, update } = useFicha()
   return (
     <label className={`flex min-w-0 flex-col gap-1 ${className}`}>
-      <span className="text-[11px] font-semibold uppercase leading-none tracking-wider text-muted-foreground">{rotulo}</span>
+      <span className="text-[11px] font-semibold uppercase leading-none tracking-wider text-foreground dark:text-slate-100">{rotulo}</span>
       <input
         type="text"
         value={ficha[campo] ?? ''}
         maxLength={maxLength}
         onChange={(e) => update({ [campo]: e.target.value || null } as Partial<FichaPersonagem>)}
-        className="h-8 min-w-0 border-0 border-b border-muted-foreground/60 bg-transparent px-0 text-sm text-foreground focus:border-primary focus:outline-none"
+        className="h-6 min-w-0 border-0 border-b border-muted-foreground/60 bg-transparent px-0 text-sm text-foreground focus:border-primary focus:outline-none"
       />
     </label>
+  )
+}
+
+/** Proficiências como etiquetas; "Editar" volta ao texto livre, que é o que a ficha guarda. */
+function Proficiencias() {
+  const { ficha } = useFicha()
+  const [editar, setEditar] = useState(false)
+  // " e " só separa quando começa outro grupo: "armas táticas e proteções leves".
+  const itens = (ficha.proficiencias ?? '')
+    .split(/\s*[,;]\s*|\s+e\s+(?=armas|proteç)/i)
+    .map((t) => t.trim().replace(/\.$/, ''))
+    .filter(Boolean)
+  const mostrarCampo = editar || itens.length === 0
+
+  return (
+    <div className="col-span-2 space-y-1">
+      {mostrarCampo ? (
+        <div onFocus={() => setEditar(true)}>
+          <CampoLinha rotulo="Proficiências" campo="proficiencias" maxLength={2000} />
+        </div>
+      ) : (
+        <p className="text-[11px] font-semibold uppercase leading-none tracking-wider text-foreground dark:text-slate-100">Proficiências</p>
+      )}
+      <div className="flex flex-wrap items-center gap-1">
+        {!mostrarCampo &&
+          itens.map((t) => (
+            <span key={t} className="rounded border border-border bg-muted/60 px-1.5 py-0.5 text-[11px] font-semibold text-foreground first-letter:uppercase dark:text-slate-100">
+              {t}
+            </span>
+          ))}
+        {(editar || itens.length > 0) && (
+          <button type="button" onClick={() => setEditar((v) => !v)} className="min-h-6 px-1 text-[11px] font-semibold text-primary hover:underline">
+            {editar ? 'Concluir' : 'Editar'}
+          </button>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -596,7 +651,6 @@ export function DefesaCard() {
   const total = calcularDefesa(ficha)
   const bloqueio = valorBloqueio(ficha)
   const esquiva = valorEsquiva(ficha)
-  const [legado, setLegado] = useState(false)
 
   /** Grava o bônus e o total juntos, para a coluna "defesa" da API acompanhar. */
   function setBonus(campo: 'defesaEquip' | 'defesaOutros', valor: number) {
@@ -605,8 +659,8 @@ export function DefesaCard() {
   }
 
   const bonusInput = (campo: 'defesaEquip' | 'defesaOutros', rotulo: string) => (
-    <label className="flex min-w-0 flex-col items-center gap-1" title={editando ? undefined : 'Ligue o lápis para alterar'}>
-      <span className="text-[11px] font-semibold uppercase leading-none tracking-wider text-muted-foreground">{rotulo}</span>
+    <label className="flex items-center gap-1" title={editando ? undefined : 'Ligue o lápis para alterar'}>
+      {rotulo}
       <input
         type="number"
         value={ficha[campo]}
@@ -614,87 +668,55 @@ export function DefesaCard() {
         readOnly={!editando}
         tabIndex={editando ? 0 : -1}
         aria-label={`Defesa: ${rotulo}`}
-        className={`h-8 w-full border-0 border-b border-muted-foreground/60 bg-transparent text-center text-base font-bold text-foreground focus:border-primary focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none ${
-          editando ? '' : 'pointer-events-none select-none border-transparent!'
+        className={`h-6 w-9 rounded border border-border bg-background text-center text-sm font-bold text-foreground focus:border-primary focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none ${
+          editando ? '' : 'pointer-events-none select-none bg-transparent'
         }`}
       />
     </label>
   )
 
-  const num = (campo: 'fortitude' | 'reflexos' | 'vontade' | 'iniciativa', rotulo: string) => (
-    <label key={campo} className="flex flex-col items-center gap-1 text-[11px] uppercase text-muted-foreground">
-      {rotulo}
-      <input
-        type="number"
-        value={ficha[campo]}
-        onChange={(e) => update({ [campo]: Math.trunc(Number(e.target.value)) || 0 } as Partial<FichaPersonagem>)}
-        readOnly={!editando}
-        tabIndex={editando ? 0 : -1}
-        title={editando ? undefined : 'Ligue o lápis para alterar'}
-        className={`w-16 border-0 border-b border-muted-foreground/60 bg-transparent text-center text-sm text-foreground focus:border-primary focus:outline-none ${editando ? '' : 'pointer-events-none select-none border-transparent!'}`}
-      />
-    </label>
+  /** Ícone grande: dá para achar a defesa sem ler o rótulo. */
+  const bloco = (rotulo: string, Icone: LucideIcon, valor: number | string, dica: string, destaque = false) => (
+    <div title={dica} className={`flex min-w-0 items-center justify-center gap-2.5 rounded-md border px-2 py-2 ${destaque ? 'border-primary/60 bg-primary/10' : 'border-border bg-muted/40'}`}>
+      <Icone className="h-8 w-8 shrink-0 text-primary" strokeWidth={2.25} aria-hidden="true" />
+      <div className="min-w-0 space-y-1">
+        <p className="text-[10px] font-extrabold uppercase leading-none tracking-wider text-foreground dark:text-slate-100">{rotulo}</p>
+        <p className="text-2xl font-extrabold leading-none tabular-nums text-foreground dark:text-slate-100">{valor}</p>
+      </div>
+    </div>
   )
 
   return (
-    <section className={`${painel} space-y-4`} aria-label="Defesa">
-      <div className="flex items-center gap-4">
-        <div className="relative shrink-0" role="img" aria-label={`Defesa ${total}`}>
-          <svg viewBox="0 0 64 76" className="h-[5.5rem] w-[4.6rem] text-foreground" aria-hidden="true">
-            <path d="M32 3 L59 12 V36 C59 54 47 67 32 73 C17 67 5 54 5 36 V12 Z" fill="none" stroke="currentColor" strokeWidth="3.5" />
-          </svg>
-          <span className="absolute inset-x-0 top-[46%] -translate-y-1/2 text-center text-3xl font-bold leading-none text-foreground">{total}</span>
+    <section className={`${painel} space-y-2`} aria-label="Defesa">
+      <div>
+        <div className="grid grid-cols-3 gap-2">
+          {bloco('Defesa', Shield, total, '10 + Agilidade + equipamento + outros', true)}
+          {bloco('Bloqueio', Hand, bloqueio ?? 0, 'RD igual ao bônus de Fortitude. Sem treino em Fortitude não há bloqueio (0).')}
+          {bloco('Esquiva', Footprints, esquiva ?? '—', 'Defesa + bônus de Reflexos (exige treino em Reflexos)')}
         </div>
-        <div className="min-w-0 flex-1 space-y-3">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <p className="text-xl font-bold uppercase leading-none tracking-wide text-foreground">Defesa</p>
-            <p className="text-xs text-muted-foreground">= 10 + AGI ({ficha.agi}) + Equip. + Outros</p>
-          </div>
-          {/* Quatro caixas iguais, na mesma linha: rótulo em cima e valor embaixo. */}
-          <div className="grid grid-cols-4 items-end gap-2">
-            {bonusInput('defesaEquip', 'Equip.')}
-            {bonusInput('defesaOutros', 'Outros')}
-            <div title="RD igual ao bônus de Fortitude. Sem treino em Fortitude não há bloqueio (0)." className="flex min-w-0 flex-col items-center gap-1 border-l border-border pl-2">
-              <p className="text-[11px] font-semibold uppercase leading-none tracking-wider text-muted-foreground">Bloqueio</p>
-              <p className="h-8 w-full text-center text-base font-bold leading-8">{bloqueio ?? 0}</p>
-            </div>
-            <div title="Defesa + bônus de Reflexos (exige treino em Reflexos)" className="flex min-w-0 flex-col items-center gap-1">
-              <p className="text-[11px] font-semibold uppercase leading-none tracking-wider text-muted-foreground">Esquiva</p>
-              <p className="h-8 w-full text-center text-base font-bold leading-8">{esquiva ?? '—'}</p>
-            </div>
-          </div>
+        <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-xs font-medium text-foreground dark:text-slate-100">
+          <span>10 + AGI ({ficha.agi}) +</span>
+          {bonusInput('defesaEquip', 'Equip.')}
+          <span>+</span>
+          {bonusInput('defesaOutros', 'Outros')}
         </div>
       </div>
 
-      {/* Informação de consulta rara: recolhida, abre sozinha quando algum campo tem texto. */}
-      <details className="group" open={Boolean(ficha.protecao || ficha.resistencias || ficha.proficiencias)}>
-        <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 text-xs font-bold uppercase tracking-wider text-foreground">
+      {/* Informação de consulta rara: fica recolhida. */}
+      <details className="group">
+        <summary className="flex min-h-7 cursor-pointer list-none items-center gap-2 text-xs font-bold uppercase tracking-wider text-foreground dark:text-slate-100">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-muted-foreground transition-transform group-open:rotate-90">
             <path d="M9 6l6 6-6 6" />
           </svg>
           Proteção, resistências e proficiências
         </summary>
         {/* Proteção e resistências são curtas e dividem a linha; proficiências, mais longa, ocupa a largura toda. */}
-        <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3">
+        <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-2">
           <CampoLinha rotulo="Proteção" campo="protecao" maxLength={255} />
           <CampoLinha rotulo="Resistências" campo="resistencias" maxLength={500} />
-          <CampoLinha rotulo="Proficiências" campo="proficiencias" maxLength={2000} className="col-span-2" />
+          <Proficiencias />
         </div>
       </details>
-
-      <div>
-        <button type="button" onClick={() => setLegado((v) => !v)} className="min-h-8 text-xs text-muted-foreground hover:text-foreground" aria-expanded={legado}>
-          {legado ? 'Ocultar' : 'Mostrar'} valores avulsos de defesas
-        </button>
-        {legado && (
-          <div className="mt-2 flex flex-wrap gap-3">
-            {num('fortitude', 'Fortitude')}
-            {num('reflexos', 'Reflexos')}
-            {num('vontade', 'Vontade')}
-            {num('iniciativa', 'Iniciativa')}
-          </div>
-        )}
-      </div>
     </section>
   )
 }

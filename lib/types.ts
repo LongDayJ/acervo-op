@@ -155,6 +155,8 @@ export interface RituaisData {
 }
 
 export interface ArmaFichaItem {
+  /** Arma do inventário usada neste ataque: traz as modificações dela. */
+  itemId?: string
   nome: string
   dano: string
   critico: string
@@ -171,6 +173,8 @@ export interface ArmaFichaItem {
   bonusAtaque?: number
   /** Atributo somado ao dano. Ausente = nenhum. */
   atributoDano?: 'agi' | 'for' | 'int' | 'pre' | 'vig'
+  /** Categoria do livro; conta no limite da patente. Ausente em armas antigas ou criadas à mão. */
+  categoria?: CategoriaItem
 }
 
 /** Arma do catálogo do site já no formato dos campos de ataque da ficha. */
@@ -185,11 +189,27 @@ export interface ArmaCatalogo {
   pericia?: string
   /** Atributo somado ao dano pelo livro. */
   atributoDano?: 'agi' | 'for'
+  categoria: CategoriaItem
+  /** Munição máxima cadastrada na arma. Ausente se não usa munição. */
+  capacidade?: number
 }
 
 export type CategoriaItem = '0' | 'I' | 'II' | 'III' | 'IV'
 
+/** Modificação ou maldição aplicada a um item; guarda o que é preciso para calcular a categoria. */
+export interface ModificacaoItem {
+  nome: string
+  efeito: string
+  maldicao: boolean
+  /** Aumento de categoria da modificação (maldições seguem a regra própria). */
+  incremento: number
+}
+
 export interface EquipItem {
+  /** Identifica a arma para o ataque que a usa. */
+  id?: string
+  /** A categoria efetiva é a do item mais o que as modificações somam. */
+  modificacoes?: ModificacaoItem[]
   nome: string
   descricao: string
   espacos: number
@@ -197,6 +217,12 @@ export interface EquipItem {
   categoria?: CategoriaItem
   /** Grupo do livro (acessórios, itens operacionais...). Vem do catálogo. */
   tipo?: string
+  /** Proteção: bônus na Defesa que vem do catálogo. */
+  defesa?: number
+  /** Pacote de munição: ataques que restam (contagem de munição). Ausente = cheio. */
+  tiros?: number
+  /** Pacote de munição: cenas que restam (sem a contagem). Ausente = cheio. */
+  cenas?: number
 }
 
 /** Quantos itens de cada categoria o agente pode carregar. */
@@ -252,11 +278,15 @@ export interface FichaPersonagem {
   /** Regras opcionais em uso nesta ficha. */
   regraNexExperiencia: boolean
   regraMunicao: boolean
+  /** No crítico, os dados originais valem o máximo. */
+  regraCriticoBrutal: boolean
   /** Sanidade vira Pontos de Determinação (ocupam peMax/peAtual). */
   regraSemSanidade: boolean
   /** Evolução por patentes (também usa Pontos de Determinação). */
   regraPatente: boolean
   prestigio: number
+  /** Desligada, o jogador escolhe a patente e os pontos de prestígio ficam travados. */
+  patenteAutomatica: boolean
   /** Nível de experiência (1 a 20): vale no lugar do NEX com a regra NEX & Experiência. */
   nivelExperiencia: number
   /** Estágio do Sobrevivente (1 a 5). */
@@ -303,6 +333,8 @@ export interface RegrasCampanha {
   patente: boolean
   nexExperiencia: boolean
   municao: boolean
+  /** Ausente em campanhas salvas antes da regra: vale desligada. */
+  criticoBrutal?: boolean
 }
 
 export interface CampanhaResumo {

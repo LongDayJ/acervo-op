@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { updateFicha } from '@/actions/fichas'
 import { recalculoAutomatico } from '@/lib/ficha-rules'
+import { semElementoNoNome } from '@/lib/rituais-ficha'
 import type { FichaPersonagem } from '@/lib/types'
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
@@ -31,13 +32,15 @@ interface Props {
 }
 
 export function FichaProvider({ initialFicha, children }: Props) {
-  const [ficha, setFicha] = useState<FichaPersonagem>(initialFicha)
+  // Fichas antigas da criação guiada são lidas já com o nome certo; o próximo salvamento de rituais grava.
+  const [inicial] = useState(() => ({ ...initialFicha, rituais: semElementoNoNome(initialFicha.rituais) }))
+  const [ficha, setFicha] = useState<FichaPersonagem>(inicial)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle')
   const [erroSalvar, setErroSalvar] = useState<string | null>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pendingRef = useRef<Partial<FichaPersonagem>>({})
   // Estado mais recente, para o recálculo enxergar edições feitas antes do próximo render.
-  const fichaRef = useRef<FichaPersonagem>(initialFicha)
+  const fichaRef = useRef<FichaPersonagem>(inicial)
 
   const flush = useCallback(async () => {
     const patch = pendingRef.current

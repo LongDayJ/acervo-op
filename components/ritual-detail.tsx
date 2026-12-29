@@ -1,5 +1,6 @@
 'use client'
 
+import { Crosshair, Hourglass, type LucideIcon, Ruler, Scan, Shield, Sparkles, Zap } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { cn, getElementStyle } from '@/lib/utils'
 import { Etiqueta } from '@/components/catalogo/catalogo-base'
@@ -32,7 +33,7 @@ function PentagramSymbol({ color, size }: { color: string; size: number }) {
 }
 
 /** Símbolo oficial em branco (imagem usada como máscara) sobre o fundo escuro. */
-function RitualSymbol({ slug, variante, size }: { slug: string; variante: string; size: number }) {
+export function RitualSymbol({ slug, variante, size }: { slug: string; variante: string; size: number }) {
   const url = `/api/rituais/${slug}/simbolo${variante ? `?variante=${encodeURIComponent(variante)}` : ''}`
   const mask = `url("${url}") center / contain no-repeat`
   return (
@@ -56,15 +57,39 @@ const MOD_COR: Record<string, string> = {
   Verdadeiro: 'border-purple-300 bg-purple-50 text-purple-800 dark:border-purple-400/30 dark:bg-purple-400/10 dark:text-purple-300',
 }
 
-const CAMPOS: { rotulo: string; chave: keyof Ritual }[] = [
-  { rotulo: 'Execução', chave: 'execucao' },
-  { rotulo: 'Alcance', chave: 'alcance' },
-  { rotulo: 'Alvo', chave: 'alvo' },
-  { rotulo: 'Área', chave: 'area' },
-  { rotulo: 'Efeito', chave: 'efeito' },
-  { rotulo: 'Duração', chave: 'duracao' },
-  { rotulo: 'Resistência', chave: 'resistencia' },
+export const CAMPOS: { rotulo: string; chave: keyof Ritual; Icone: LucideIcon }[] = [
+  { rotulo: 'Execução', chave: 'execucao', Icone: Zap },
+  { rotulo: 'Alcance', chave: 'alcance', Icone: Ruler },
+  { rotulo: 'Alvo', chave: 'alvo', Icone: Crosshair },
+  { rotulo: 'Área', chave: 'area', Icone: Scan },
+  { rotulo: 'Efeito', chave: 'efeito', Icone: Sparkles },
+  { rotulo: 'Duração', chave: 'duracao', Icone: Hourglass },
+  { rotulo: 'Resistência', chave: 'resistencia', Icone: Shield },
 ]
+
+/** Discente e Verdadeiro, nesta ordem. */
+export function ModificacoesRitual({ modificacoes }: { modificacoes: NonNullable<Ritual['modificacoes']> }) {
+  const ordem: Record<string, number> = { Discente: 0, discente: 0, Verdadeiro: 1, verdadeiro: 1 }
+  return (
+    <div className="space-y-2">
+      {[...modificacoes]
+        .sort((a, b) => (ordem[a.tipo] ?? 2) - (ordem[b.tipo] ?? 2))
+        .map((mod, i) => {
+          const rotulo = MOD_LABEL[mod.tipo] ?? mod.tipo
+          return (
+            <div key={i} className={cn('space-y-1 rounded-lg border p-3', MOD_COR[rotulo] ?? 'border-border bg-white/5 text-muted-foreground')}>
+              <p className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                {rotulo}
+                {mod.custo_pe > 0 && <span className="font-medium text-foreground dark:text-slate-100">{mod.custo_pe} PE</span>}
+                {mod.requisitos && mod.requisitos.length > 0 && <span className="font-medium text-foreground dark:text-slate-100">· {mod.requisitos.join(', ')}</span>}
+              </p>
+              <p className="text-[13px] leading-relaxed text-foreground dark:text-slate-100">{mod.descricao}</p>
+            </div>
+          )
+        })}
+    </div>
+  )
+}
 
 export function RitualDetail({ ritual }: { ritual: Ritual }) {
   const primario = ritual.elementos[0] ?? ''
@@ -77,10 +102,7 @@ export function RitualDetail({ ritual }: { ritual: Ritual }) {
   const destaque = variante && ritual.elementos.includes(variante) ? variante : primario
 
   const campos = CAMPOS.filter(({ chave }) => ritual[chave] && ritual[chave] !== '-')
-  const mods = [...(ritual.modificacoes ?? [])].sort((a, b) => {
-    const ordem: Record<string, number> = { Discente: 0, discente: 0, Verdadeiro: 1, verdadeiro: 1 }
-    return (ordem[a.tipo] ?? 2) - (ordem[b.tipo] ?? 2)
-  })
+  const mods = ritual.modificacoes ?? []
 
   return (
     <article className="space-y-5">
@@ -98,8 +120,8 @@ export function RitualDetail({ ritual }: { ritual: Ritual }) {
               )
             })}
           </div>
-          <h2 className="text-3xl font-extrabold uppercase tracking-wide text-foreground">{ritual.nome}</h2>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{ritual.fonte.abreviacao ?? ritual.fonte.nome}</p>
+          <h2 className="text-3xl font-extrabold uppercase tracking-wide text-foreground dark:text-slate-100">{ritual.nome}</h2>
+          <p className="text-[11px] uppercase tracking-wider text-muted-foreground dark:text-slate-100">{ritual.fonte.abreviacao ?? ritual.fonte.nome}</p>
         </div>
         <div className="flex w-full shrink-0 items-center justify-between gap-4 sm:w-auto sm:justify-start">
           <div className="rounded bg-black/70 px-4 py-2 text-center text-white">
@@ -114,13 +136,16 @@ export function RitualDetail({ ritual }: { ritual: Ritual }) {
         <section>
           <Etiqueta>Conjuração</Etiqueta>
           {campos.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Sem dados de conjuração.</p>
+            <p className="text-sm text-foreground dark:text-slate-100">Sem dados de conjuração.</p>
           ) : (
             <dl>
-              {campos.map(({ rotulo, chave }) => (
+              {campos.map(({ rotulo, chave, Icone }) => (
                 <div key={chave} className="flex gap-3 py-[3px] text-[13px]">
-                  <dt className="w-24 shrink-0 text-right text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{rotulo}</dt>
-                  <dd className="min-w-0 flex-1 font-medium text-foreground/90">{String(ritual[chave])}</dd>
+                  <dt className="flex h-5 w-28 shrink-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-foreground dark:text-slate-100">
+                    <Icone className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    {rotulo}
+                  </dt>
+                  <dd className="min-w-0 flex-1 font-medium leading-5 text-foreground dark:text-slate-100">{String(ritual[chave])}</dd>
                 </div>
               ))}
             </dl>
@@ -130,27 +155,13 @@ export function RitualDetail({ ritual }: { ritual: Ritual }) {
         <div className="space-y-5">
           <section>
             <Etiqueta>Descrição</Etiqueta>
-            <p className="whitespace-pre-line text-[14px] leading-relaxed text-foreground/85">{ritual.descricao}</p>
+            <p className="whitespace-pre-line text-[14px] leading-relaxed text-foreground dark:text-slate-100">{ritual.descricao}</p>
           </section>
 
           {mods.length > 0 && (
             <section>
               <Etiqueta>Modificações</Etiqueta>
-              <div className="space-y-2">
-                {mods.map((mod, i) => {
-                  const rotulo = MOD_LABEL[mod.tipo] ?? mod.tipo
-                  return (
-                    <div key={i} className={cn('space-y-1 rounded-lg border p-3', MOD_COR[rotulo] ?? 'border-border bg-white/5 text-muted-foreground')}>
-                      <p className="flex flex-wrap items-center gap-2 text-xs font-bold">
-                        {rotulo}
-                        {mod.custo_pe > 0 && <span className="font-medium opacity-80">{mod.custo_pe} PE</span>}
-                        {mod.requisitos && mod.requisitos.length > 0 && <span className="font-medium opacity-60">· {mod.requisitos.join(', ')}</span>}
-                      </p>
-                      <p className="text-[13px] leading-relaxed text-foreground/80">{mod.descricao}</p>
-                    </div>
-                  )
-                })}
-              </div>
+              <ModificacoesRitual modificacoes={mods} />
             </section>
           )}
         </div>

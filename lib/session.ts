@@ -36,7 +36,6 @@ export async function getSession(): Promise<Session | null> {
     return null
   }
 
-  console.info('[session] JWT decodificado:', { sub: payload.sub, email: payload.email, isAdmin: payload.isAdmin, exp: payload.exp })
 
   const exp = payload.exp as number | undefined
   if (exp && Date.now() / 1000 > exp) {

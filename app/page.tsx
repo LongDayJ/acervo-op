@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { BookOpen, Users, Zap, Route, Sword, Skull, ScrollText, Compass, ArrowRight } from 'lucide-react'
+import { BookOpen, Users, Zap, Route, Sword, Backpack, Wrench, Skull, ScrollText, Compass, ArrowRight } from 'lucide-react'
 import { getSession } from '@/lib/session'
 
 const sections = [
@@ -40,10 +40,28 @@ const sections = [
     border: 'border-primary/20 hover:border-primary/40',
   },
   {
-    href: '/equipamentos',
+    href: '/armas',
     icon: Sword,
+    label: 'Armas',
+    description: 'Dano, crítico, alcance, categoria e habilidades de cada arma.',
+    accent: 'text-red-600 dark:text-red-400',
+    bg: 'bg-red-50 hover:bg-red-100 dark:bg-red-950/35 dark:hover:bg-red-950/55',
+    border: 'border-red-200 hover:border-red-300 dark:border-red-900/35 dark:hover:border-red-700/45',
+  },
+  {
+    href: '/equipamentos',
+    icon: Backpack,
     label: 'Equipamentos',
-    description: 'Armas, itens, proteções, modificações e maldições, com categoria, espaços e descrição.',
+    description: 'Itens e proteções, com categoria, espaços e descrição.',
+    accent: 'text-amber-600 dark:text-amber-400',
+    bg: 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/35 dark:hover:bg-amber-950/55',
+    border: 'border-amber-200 hover:border-amber-300 dark:border-amber-900/35 dark:hover:border-amber-700/45',
+  },
+  {
+    href: '/modificacoes',
+    icon: Wrench,
+    label: 'Modificações e Maldições',
+    description: 'Melhorias de armas, proteções e acessórios, e as maldições por elemento.',
     accent: 'text-red-600 dark:text-red-400',
     bg: 'bg-red-50 hover:bg-red-100 dark:bg-red-950/35 dark:hover:bg-red-950/55',
     border: 'border-red-200 hover:border-red-300 dark:border-red-900/35 dark:hover:border-red-700/45',

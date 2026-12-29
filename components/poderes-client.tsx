@@ -79,6 +79,7 @@ export function PoderesClient({ poderes, tipos, elementos, inicial }: Props) {
   return (
     <CatalogoBase
       titulo="Poderes"
+      telaCheia
       filtrados={filtrados}
       totalGeral={poderes.length}
       chaveDe={(p) => p.slug}

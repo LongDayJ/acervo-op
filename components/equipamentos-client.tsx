@@ -2,16 +2,18 @@
 
 import { ChevronRight } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { BarraFiltros } from '@/components/catalogo/catalogo-base'
+import { BarraFiltros, CatalogoBase, Etiqueta, ordenacaoDe, type ColunaCatalogo } from '@/components/catalogo/catalogo-base'
 import type { GrupoBusca } from '@/components/catalogo/busca-inteligente'
 import { MenuFiltro } from '@/components/menu-filtro'
 import { cn, getElementStyle } from '@/lib/utils'
+import { ALCANCE, EMPUNHADURA, PROFICIENCIA, SUBTIPO, TIPO_DANO } from '@/lib/arma-rotulos'
 import type { AplicaA, Arma, ItemCatalogoApi, ModificacaoCatalogo, ProtecaoCatalogo } from '@/lib/types'
 
 // ——— Modelo único: armas, itens, proteções, modificações e maldições viram a mesma "entrada" ———
 
 type Tipo = 'arma' | 'item' | 'protecao' | 'modificacao' | 'maldicao'
-type Aba = 'geral' | 'armas' | 'itens' | 'protecoes' | 'modificacoes' | 'maldicoes'
+export type PaginaEquipamentos = 'armas' | 'equipamentos' | 'modificacoes'
+type Aba = 'armas' | 'todos' | 'todas' | 'modificacoes' | 'maldicoes'
 
 interface Entrada {
   chave: string
@@ -44,11 +46,6 @@ const TIPO_COR: Record<Tipo, string> = {
   maldicao: 'bg-rose-500/15 text-rose-600 dark:text-rose-300',
 }
 
-const PROFICIENCIA: Record<string, string> = { simples: 'Simples', tatica: 'Tática', pesada: 'Pesada', leve: 'Leve' }
-const TIPO_DANO: Record<string, string> = { corte: 'Corte', impacto: 'Impacto', perfuracao: 'Perfuração', balistico: 'Balístico', fogo: 'Fogo' }
-const ALCANCE: Record<string, string> = { curto: 'Curto', medio: 'Médio', longo: 'Longo', extremo: 'Extremo' }
-const EMPUNHADURA: Record<string, string> = { leve: 'Leve', uma_mao: 'Uma mão', duas_maos: 'Duas mãos', versatil: 'Versátil' }
-const SUBTIPO: Record<string, string> = { arremesso: 'Arremesso', disparo: 'Disparo', fogo: 'Arma de fogo' }
 
 const APLICA_ROTULO: Record<AplicaA, string> = {
   arma_corpo_a_corpo: 'Corpo a corpo',
@@ -135,14 +132,25 @@ function montar(armas: Arma[], itens: ItemCatalogoApi[], protecoes: ProtecaoCata
   return out
 }
 
-const ABAS: { id: Aba; rotulo: string; tipos: Tipo[] }[] = [
-  { id: 'geral', rotulo: 'Geral', tipos: ['arma', 'item', 'protecao'] },
-  { id: 'armas', rotulo: 'Armas', tipos: ['arma'] },
-  { id: 'itens', rotulo: 'Itens', tipos: ['item'] },
-  { id: 'protecoes', rotulo: 'Proteções', tipos: ['protecao'] },
-  { id: 'modificacoes', rotulo: 'Modificações', tipos: ['modificacao'] },
-  { id: 'maldicoes', rotulo: 'Maldições', tipos: ['maldicao'] },
-]
+interface DefAba { id: Aba; rotulo: string; tipos: Tipo[] }
+
+/** Cada página tem as suas abas; a primeira é a padrão e fica fora do endereço. */
+const PAGINAS: Record<PaginaEquipamentos, { titulo: string; abas: [DefAba, ...DefAba[]] }> = {
+  armas: { titulo: 'Armas', abas: [{ id: 'armas', rotulo: 'Armas', tipos: ['arma'] }] },
+  equipamentos: {
+    titulo: 'Equipamentos',
+    // Sem abas: lista com ficha ao lado; o filtro "Tipo" separa itens e proteções.
+    abas: [{ id: 'todos', rotulo: 'Todos', tipos: ['item', 'protecao'] }],
+  },
+  modificacoes: {
+    titulo: 'Modificações e Maldições',
+    abas: [
+      { id: 'todas', rotulo: 'Todas', tipos: ['modificacao', 'maldicao'] },
+      { id: 'modificacoes', rotulo: 'Modificações', tipos: ['modificacao'] },
+      { id: 'maldicoes', rotulo: 'Maldições', tipos: ['maldicao'] },
+    ],
+  },
+}
 
 const CATEGORIAS = ['0', 'I', 'II', 'III', 'IV'] as const
 const ELEMENTOS = ['Sangue', 'Morte', 'Conhecimento', 'Energia', 'Medo'] as const
@@ -162,7 +170,7 @@ const ORDENS = [
 type Ordem = (typeof ORDENS)[number]['id']
 
 export interface EstadoInicialEquipamentos {
-  aba: string
+  aba: string | null
   item: string | null
   busca: string
   categorias: string[]
@@ -272,15 +280,10 @@ const colBadge = (rotulo: string, valor: (e: Entrada) => string = (e) => dado(e,
 const COL_PROFICIENCIA = colBadge('Proficiência', (e) => e.grupo)
 const colDado = (rotulo: string, className = 'whitespace-nowrap', chave = rotulo): Coluna => ({ rotulo, className, celula: (e) => dado(e, chave) })
 
-const COLUNAS: Record<Aba, Coluna[]> = {
-  geral: [
-    COL_NOME,
-    { rotulo: 'Tipo', className: 'w-24', celula: (e) => <span className={cn('rounded px-1.5 py-0.5 text-[11px] font-medium', TIPO_COR[e.tipo])}>{TIPO_ROTULO[e.tipo]}</span> },
-    COL_CAT,
-    COL_ESP,
-    { rotulo: 'Resumo', className: 'whitespace-nowrap', celula: (e) => e.resumo || '—' },
-    COL_DESCRICAO,
-  ],
+const COL_TIPO: Coluna = { rotulo: 'Tipo', className: 'w-24', celula: (e) => <span className={cn('rounded px-1.5 py-0.5 text-[11px] font-medium', TIPO_COR[e.tipo])}>{TIPO_ROTULO[e.tipo]}</span> }
+
+/** Tabelas largas. Equipamentos ('todos') usa a lista com ficha ao lado. */
+const COLUNAS: Record<Exclude<Aba, 'todos'>, Coluna[]> = {
   armas: [
     COL_NOME,
     COL_CAT,
@@ -293,9 +296,8 @@ const COLUNAS: Record<Aba, Coluna[]> = {
     COL_ESP,
     colDado('Habilidades', 'min-w-[8rem]'),
   ],
-  itens: [COL_NOME, COL_CAT, { rotulo: 'Tipo de item', className: 'min-w-[9rem]', celula: (e) => e.grupo }, COL_ELEMENTO, COL_ESP, COL_DESCRICAO],
-  protecoes: [COL_NOME, COL_CAT, COL_PROFICIENCIA, colDado('Defesa'), COL_ESP, COL_DESCRICAO],
-  modificacoes: [COL_NOME, COL_CAT, colDado('Aplica-se a', 'min-w-[12rem]'), colDado('Efeito', 'min-w-[14rem]'), COL_DESCRICAO],
+  todas: [COL_NOME, COL_TIPO, COL_ELEMENTO, colDado('Aplica-se a', 'min-w-[12rem]'), colDado('Efeito', 'min-w-[14rem]'), COL_DESCRICAO],
+  modificacoes: [COL_NOME, colDado('Aplica-se a', 'min-w-[12rem]'), colDado('Efeito', 'min-w-[14rem]'), COL_DESCRICAO],
   maldicoes: [COL_NOME, COL_ELEMENTO, colDado('Aplica-se a', 'min-w-[12rem]'), colDado('Efeito', 'min-w-[14rem]'), COL_DESCRICAO],
 }
 
@@ -305,16 +307,16 @@ function Detalhe({ e }: { e: Entrada }) {
     ...e.propriedades.filter((p) => ['Subtipo', 'Capacidade'].includes(p.rotulo)),
     ...(e.fonte ? [{ rotulo: 'Fonte', valor: e.fonte }] : []),
   ]
-  const longa = e.descricao.length > 400
   return (
-    <div className={cn(longa ? 'space-y-2' : 'flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2')}>
+    // Uma coluna com medida de leitura: linha longa demais ou texto partido em colunas cansa.
+    <div className="max-w-[80ch] space-y-3">
       {e.descricao ? (
-        <p className={cn('whitespace-pre-line text-[14px] leading-relaxed text-foreground/85', longa ? 'lg:columns-2 lg:gap-10' : 'min-w-0 flex-1 basis-96')}>{e.descricao}</p>
+        <p className="whitespace-pre-line text-[14px] leading-7 text-foreground/85">{e.descricao}</p>
       ) : (
         <p className="text-sm text-muted-foreground">Sem descrição cadastrada.</p>
       )}
       {extras.length > 0 && (
-        <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
+        <dl className="flex flex-wrap gap-x-5 gap-y-1 border-t border-border/60 pt-2 text-xs">
           {extras.map((p) => (
             <div key={p.rotulo} className="flex gap-1.5">
               <dt className="font-bold uppercase tracking-wide text-muted-foreground">{p.rotulo}</dt>
@@ -327,17 +329,93 @@ function Detalhe({ e }: { e: Entrada }) {
   )
 }
 
+const chaveDaEntrada = (e: Entrada) => e.chave
+const tipoDeEquipamento = (e: Entrada) => (e.tipo === 'protecao' ? 'Proteção' : e.grupo)
+
+// Classes por extenso para o Tailwind gerar. Grupo novo no banco cai no cinza.
+const COR_GRUPO: Record<string, string> = {
+  Acessórios: 'bg-amber-500/15 text-amber-600 dark:text-amber-300',
+  Explosivos: 'bg-orange-500/15 text-orange-600 dark:text-orange-300',
+  'Itens amaldiçoados': 'bg-rose-500/15 text-rose-600 dark:text-rose-300',
+  'Itens operacionais': 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
+  'Itens paranormais': 'bg-violet-500/15 text-violet-600 dark:text-violet-300',
+  Medicamentos: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300',
+  Munição: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300',
+  Proteção: 'bg-teal-500/15 text-teal-600 dark:text-teal-300',
+}
+/** A cor "esquenta" conforme a categoria sobe. */
+const COR_CATEGORIA: Record<string, string> = {
+  '0': 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300',
+  I: 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
+  II: 'bg-violet-500/15 text-violet-600 dark:text-violet-300',
+  III: 'bg-amber-500/15 text-amber-600 dark:text-amber-300',
+  IV: 'bg-rose-500/15 text-rose-600 dark:text-rose-300',
+}
+
+function Badge({ cor, children, title }: { cor?: string; children: React.ReactNode; title?: string }) {
+  return (
+    <span title={title} className={cn('inline-block max-w-full truncate rounded px-1.5 py-0.5 align-middle text-[11px] font-medium', cor ?? 'bg-muted text-muted-foreground')}>
+      {children}
+    </span>
+  )
+}
+
+/** Ficha ao lado da lista (itens e proteções). */
+function FichaEquipamento({ e }: { e: Entrada }) {
+  const numeros = [
+    { rotulo: 'Categoria', valor: e.categoria ?? '—' },
+    { rotulo: 'Espaços', valor: e.espacos === null ? '—' : String(e.espacos) },
+    ...e.numeros,
+    ...e.propriedades.filter((p) => p.rotulo === 'Proficiência'),
+  ]
+  const selo = 'inline-block rounded px-2 py-[3px] text-[11px] font-extrabold uppercase leading-none tracking-[0.14em]'
+  return (
+    <article className="space-y-5">
+      <header className="flex flex-wrap items-stretch justify-between gap-4 rounded-lg border border-primary/30 bg-primary/10 p-4">
+        <div className="min-w-0 flex-[1_1_14rem] space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge cor={COR_GRUPO[tipoDeEquipamento(e)]}>{tipoDeEquipamento(e)}</Badge>
+            {e.elemento && <span className={cn(selo, getElementStyle(e.elemento).pill)}>{e.elemento}</span>}
+            {/* O grupo já diz quando é amaldiçoado ou paranormal; o selo só aparece quando não diz. */}
+            {e.paranormal && !e.amaldicoado && e.grupo !== 'Itens paranormais' && <span className={cn(selo, 'bg-violet-500/15 text-violet-600 dark:text-violet-300')}>Paranormal</span>}
+          </div>
+          <h2 className="text-3xl font-extrabold uppercase tracking-wide text-foreground dark:text-slate-100">{e.nome}</h2>
+          {e.fonte && <p className="text-[11px] uppercase tracking-wider text-muted-foreground dark:text-slate-100">{e.fonte}</p>}
+        </div>
+        <dl className="flex flex-wrap items-stretch gap-2">
+          {numeros.map((n) => (
+            <div key={n.rotulo} className="flex min-w-[6rem] flex-col justify-center rounded bg-black/70 px-4 py-2 text-center text-white">
+              <dt className="text-[10px] font-bold uppercase tracking-widest opacity-70">{n.rotulo}</dt>
+              <dd className="text-2xl font-extrabold leading-tight">{n.valor}</dd>
+            </div>
+          ))}
+        </dl>
+      </header>
+      <section>
+        <Etiqueta>Descrição</Etiqueta>
+        {e.descricao ? (
+          <p className="whitespace-pre-line text-[15px] leading-7 text-foreground/85 dark:text-slate-100">{e.descricao}</p>
+        ) : (
+          <p className="text-sm text-muted-foreground dark:text-slate-100">Sem descrição cadastrada.</p>
+        )}
+      </section>
+    </article>
+  )
+}
+
 export function EquipamentosClient({
-  armas, itens, protecoes, modificacoes, inicial,
+  pagina, armas = [], itens = [], protecoes = [], modificacoes = [], inicial,
 }: {
-  armas: Arma[]
-  itens: ItemCatalogoApi[]
-  protecoes: ProtecaoCatalogo[]
-  modificacoes: ModificacaoCatalogo[]
+  pagina: PaginaEquipamentos
+  armas?: Arma[]
+  itens?: ItemCatalogoApi[]
+  protecoes?: ProtecaoCatalogo[]
+  modificacoes?: ModificacaoCatalogo[]
   inicial: EstadoInicialEquipamentos
 }) {
+  const { titulo, abas } = PAGINAS[pagina]
   const todas = useMemo(() => montar(armas, itens, protecoes, modificacoes), [armas, itens, protecoes, modificacoes])
-  const [aba, setAba] = useState<Aba>(ABAS.some((a) => a.id === inicial.aba) ? (inicial.aba as Aba) : 'geral')
+  const [aba, setAba] = useState<Aba>(abas.find((a) => a.id === inicial.aba)?.id ?? abas[0].id)
   const [busca, setBusca] = useState(inicial.busca)
   const [categorias, setCategorias] = useState(inicial.categorias)
   const [grupos, setGrupos] = useState(inicial.grupos)
@@ -350,19 +428,22 @@ export function EquipamentosClient({
   const [aberta, setAberta] = useState<string | null>(inicial.item)
   const linhasRef = useRef(new Map<string, HTMLButtonElement>())
 
-  const tiposDaAba = ABAS.find((a) => a.id === aba)?.tipos ?? []
+  const tiposDaAba = (abas.find((a) => a.id === aba) ?? abas[0]).tipos
+  // Nas abas que misturam tipos, o filtro "Tipo" agrupa por tipo; em Equipamentos, pelo grupo do livro.
+  const mistura = tiposDaAba.length > 1
+  const chaveGrupo = (e: Entrada) => (pagina === 'equipamentos' ? tipoDeEquipamento(e) : mistura ? TIPO_ROTULO[e.tipo] : e.grupo)
   const daAba = useMemo(() => todas.filter((e) => tiposDaAba.includes(e.tipo)), [todas, tiposDaAba])
 
   // Facetas só mostram o que existe na aba atual, com a contagem.
   const gruposDisponiveis = useMemo(() => {
-    const ehGeral = aba === 'geral'
     const m = new Map<string, number>()
     for (const e of daAba) {
-      const k = ehGeral ? TIPO_ROTULO[e.tipo] : e.grupo
+      const k = chaveGrupo(e)
       m.set(k, (m.get(k) ?? 0) + 1)
     }
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'))
-  }, [daAba, aba])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [daAba, mistura])
   const caracDisponiveis = useMemo(() => {
     const m = new Map<string, number>()
     for (const e of daAba) for (const c of e.caracteristicas) m.set(c, (m.get(c) ?? 0) + 1)
@@ -371,7 +452,7 @@ export function EquipamentosClient({
   const temElemento = daAba.some((e) => e.elemento)
   const temCategoria = daAba.some((e) => e.categoria !== null && !e.categoria.startsWith('+'))
   const temEspacos = daAba.some((e) => e.espacos !== null)
-  const temNatureza = aba !== 'modificacoes' && aba !== 'maldicoes'
+  const temNatureza = pagina !== 'modificacoes'
 
   // Trocar de aba descarta filtros que não existem nela.
   function trocarAba(nova: Aba) {
@@ -386,7 +467,7 @@ export function EquipamentosClient({
   const filtradas = useMemo(() => {
     const q = busca.trim().toLowerCase()
     const lista = daAba.filter((e) => {
-      const grupoChave = aba === 'geral' ? TIPO_ROTULO[e.tipo] : e.grupo
+      const grupoChave = chaveGrupo(e)
       return (
         (categorias.length === 0 || (e.categoria !== null && categorias.includes(e.categoria))) &&
         (grupos.length === 0 || grupos.includes(grupoChave)) &&
@@ -409,7 +490,7 @@ export function EquipamentosClient({
         default: return porNome(a, b)
       }
     })
-  }, [daAba, aba, busca, categorias, grupos, elementos, naturezas, caracteristicas, minEsp, maxEsp, ordem])
+  }, [daAba, mistura, busca, categorias, grupos, elementos, naturezas, caracteristicas, minEsp, maxEsp, ordem])
 
   const temFiltro =
     busca.trim() !== '' || minEsp !== null || maxEsp !== null || [categorias, grupos, elementos, naturezas, caracteristicas].some((l) => l.length > 0)
@@ -418,22 +499,29 @@ export function EquipamentosClient({
     setBusca(''); setCategorias([]); setGrupos([]); setElementos([]); setNaturezas([]); setCaracteristicas([]); setEspMin(''); setEspMax('')
   }
 
+  const params: Record<string, string | undefined> = {
+    aba: aba !== abas[0].id ? aba : undefined,
+    q: busca.trim() || undefined,
+    cat: categorias.join(',') || undefined,
+    tipo: grupos.join(',') || undefined,
+    elementos: elementos.join(',') || undefined,
+    natureza: naturezas.join(',') || undefined,
+    car: caracteristicas.join(',') || undefined,
+    espmin: minEsp !== null ? String(minEsp) : undefined,
+    espmax: maxEsp !== null ? String(maxEsp) : undefined,
+    ordem: ordem !== 'nome' ? ordem : undefined,
+  }
+  const paramsKey = JSON.stringify(params)
+
+  // Em Equipamentos quem cuida do endereço é o CatalogoBase.
   useEffect(() => {
+    if (pagina === 'equipamentos') return
     const p = new URLSearchParams()
-    if (aba !== 'geral') p.set('aba', aba)
     if (aberta) p.set('item', aberta)
-    if (busca.trim()) p.set('q', busca.trim())
-    if (categorias.length) p.set('cat', categorias.join(','))
-    if (grupos.length) p.set('tipo', grupos.join(','))
-    if (elementos.length) p.set('elementos', elementos.join(','))
-    if (naturezas.length) p.set('natureza', naturezas.join(','))
-    if (caracteristicas.length) p.set('car', caracteristicas.join(','))
-    if (minEsp !== null) p.set('espmin', String(minEsp))
-    if (maxEsp !== null) p.set('espmax', String(maxEsp))
-    if (ordem !== 'nome') p.set('ordem', ordem)
+    for (const [k, v] of Object.entries(JSON.parse(paramsKey) as typeof params)) if (v) p.set(k, v)
     const qs = p.toString()
     window.history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname)
-  }, [aba, aberta, busca, categorias, grupos, elementos, naturezas, caracteristicas, minEsp, maxEsp, ordem])
+  }, [pagina, aberta, paramsKey])
 
   useEffect(() => {
     if (inicial.item) linhasRef.current.get(inicial.item)?.scrollIntoView({ block: 'center' })
@@ -454,11 +542,11 @@ export function EquipamentosClient({
     linhasRef.current.get(filtradas[alvo].chave)?.focus()
   }
 
-  const colunas = COLUNAS[aba]
+  const colunas = aba === 'todos' ? [] : COLUNAS[aba]
   const contarCat = (c: string) => daAba.filter((e) => e.categoria === c).length
-  const totalPorAba = (a: (typeof ABAS)[number]) => todas.filter((e) => a.tipos.includes(e.tipo)).length
-  const grupoRotulo = aba === 'geral' || aba === 'modificacoes' ? 'Tipo' : aba === 'itens' ? 'Tipo de item' : aba === 'maldicoes' ? 'Elemento' : 'Proficiência'
-  const rotuloCarac = aba === 'armas' ? 'Dano, combate e habilidades' : aba === 'modificacoes' || aba === 'maldicoes' ? 'Aplica-se a' : 'Características'
+  const totalPorAba = (a: DefAba) => todas.filter((e) => a.tipos.includes(e.tipo)).length
+  const grupoRotulo = mistura || aba === 'modificacoes' ? 'Tipo' : aba === 'maldicoes' ? 'Elemento' : 'Proficiência'
+  const rotuloCarac = pagina === 'armas' ? 'Dano, combate e habilidades' : pagina === 'modificacoes' ? 'Aplica-se a' : 'Características'
 
   const todosGrupos: GrupoBusca[] = [
     {
@@ -488,7 +576,7 @@ export function EquipamentosClient({
       onAlternar: (v) => setElementos((l) => alternar(l, v)),
     },
     {
-      rotulo: aba === 'modificacoes' || aba === 'maldicoes' ? 'Aplica-se a' : 'Característica',
+      rotulo: pagina === 'modificacoes' ? 'Aplica-se a' : 'Característica',
       titulo: rotuloCarac,
       opcoes: caracDisponiveis.map(([c, n]) => ({ valor: c, contagem: n })),
       selecionados: caracteristicas,
@@ -505,12 +593,53 @@ export function EquipamentosClient({
   const gruposBusca = todosGrupos.filter((g) => g.opcoes.length > 0)
   const faixaEspacos = minEsp !== null || maxEsp !== null ? [`${minEsp ?? 0}–${maxEsp ?? '∞'}`] : []
 
-  return (
-    <div className="mx-auto max-w-[1840px] space-y-3 px-4 py-6 sm:px-6 sm:py-8">
-      <h1 className="sr-only">Equipamentos</h1>
+  const buscaProps = { valor: busca, onChange: setBusca, placeholder: 'Buscar por nome ou descrição…', rotulo: `Buscar em ${titulo}` }
+  const filtroEspacos = temEspacos && (
+    <MenuFiltro rotulo="Espaços" total={faixaEspacos.length} escolhidos={faixaEspacos}>
+      <div className="flex items-center gap-2">
+        <input type="number" min={0} step={0.5} value={espMin} onChange={(e) => setEspMin(e.target.value)} placeholder="mín." aria-label="Espaços mínimo" className="h-9 w-full rounded border border-border bg-background px-2 text-sm" />
+        <span className="text-muted-foreground">–</span>
+        <input type="number" min={0} step={0.5} value={espMax} onChange={(e) => setEspMax(e.target.value)} placeholder="máx." aria-label="Espaços máximo" className="h-9 w-full rounded border border-border bg-background px-2 text-sm" />
+      </div>
+    </MenuFiltro>
+  )
 
-      <div role="tablist" aria-label="Tipo de equipamento" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border">
-        {ABAS.map((a) => (
+  if (pagina === 'equipamentos') {
+    const colunasLista: ColunaCatalogo<Entrada>[] = [
+      { rotulo: 'Nome', ordenacao: ordenacaoDe(ordem, setOrdem, 'nome', 'nome-desc'), celula: (e) => e.nome },
+      { rotulo: 'Tipo', className: 'w-44 max-sm:hidden lg:max-xl:hidden', celula: (e) => <Badge cor={COR_GRUPO[tipoDeEquipamento(e)]} title={tipoDeEquipamento(e)}>{tipoDeEquipamento(e)}</Badge> },
+      { rotulo: 'Cat.', className: 'w-16', ordenacao: ordenacaoDe(ordem, setOrdem, 'cat-asc', 'cat-desc'), celula: (e) => (e.categoria === null ? '—' : <Badge cor={COR_CATEGORIA[e.categoria]}>{e.categoria}</Badge>) },
+      { rotulo: 'Esp.', className: 'w-16', ordenacao: ordenacaoDe(ordem, setOrdem, 'esp-asc', 'esp-desc'), celula: (e) => e.espacos ?? '—' },
+    ]
+    return (
+      <CatalogoBase
+        titulo={titulo}
+        colunas={colunasLista}
+        filtrados={filtradas}
+        totalGeral={daAba.length}
+        chaveDe={chaveDaEntrada}
+        itemInicial={inicial.item}
+        renderFicha={(e) => <FichaEquipamento e={e} />}
+        busca={buscaProps}
+        grupos={gruposBusca}
+        temFiltro={temFiltro}
+        onLimpar={limpar}
+        params={params}
+        rotuloLista="Lista de equipamentos"
+        rotuloFicha="Ficha do equipamento"
+        filtrosExtras={filtroEspacos}
+        telaCheia
+      />
+    )
+  }
+
+  return (
+    <div className="space-y-3 px-4 py-4">
+      <h1 className="sr-only">{titulo}</h1>
+
+      {abas.length > 1 && (
+      <div role="tablist" aria-label={`Seções de ${titulo}`} className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border">
+        {abas.map((a) => (
           <button
             key={a.id}
             type="button"
@@ -523,25 +652,13 @@ export function EquipamentosClient({
           </button>
         ))}
       </div>
+      )}
 
-      <BarraFiltros
-        busca={{ valor: busca, onChange: setBusca, placeholder: 'Buscar por nome ou descrição…', rotulo: 'Buscar equipamento' }}
-        grupos={gruposBusca}
-        temFiltro={temFiltro}
-        onLimpar={limpar}
-      >
-        {temEspacos && (
-          <MenuFiltro rotulo="Espaços" total={faixaEspacos.length} escolhidos={faixaEspacos}>
-            <div className="flex items-center gap-2">
-              <input type="number" min={0} step={0.5} value={espMin} onChange={(e) => setEspMin(e.target.value)} placeholder="mín." aria-label="Espaços mínimo" className="h-9 w-full rounded border border-border bg-background px-2 text-sm" />
-              <span className="text-muted-foreground">–</span>
-              <input type="number" min={0} step={0.5} value={espMax} onChange={(e) => setEspMax(e.target.value)} placeholder="máx." aria-label="Espaços máximo" className="h-9 w-full rounded border border-border bg-background px-2 text-sm" />
-            </div>
-          </MenuFiltro>
-        )}
+      <BarraFiltros busca={buscaProps} grupos={gruposBusca} temFiltro={temFiltro} onLimpar={limpar}>
+        {filtroEspacos}
       </BarraFiltros>
 
-      <div className="flex max-h-[calc(100vh-17rem)] flex-col overflow-hidden rounded-lg border border-border bg-card">
+      <div className={cn('flex flex-col overflow-hidden rounded-lg border border-border bg-card', abas.length > 1 ? 'max-h-[calc(100vh-14.5rem)]' : 'max-h-[calc(100vh-11rem)]')}>
       <div className="min-h-0 overflow-auto">
         <table className="w-full border-collapse text-[13px]" onKeyDown={teclaLista}>
           <thead className="sticky top-0 z-20 bg-card">

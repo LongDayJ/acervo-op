@@ -13,7 +13,9 @@ import type { CondicaoCatalogo, Combate, FichaCampanhaItem, RegrasCampanha, Resu
 const REFERENCIAS = [
   { href: '/rituais', rotulo: 'Rituais' },
   { href: '/poderes', rotulo: 'Poderes' },
+  { href: '/armas', rotulo: 'Armas' },
   { href: '/equipamentos', rotulo: 'Equipamentos' },
+  { href: '/modificacoes', rotulo: 'Modificações' },
   { href: '/origens', rotulo: 'Origens' },
   { href: '/trilhas', rotulo: 'Trilhas' },
 ] as const

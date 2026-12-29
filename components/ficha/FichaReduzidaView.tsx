@@ -1,3 +1,4 @@
+import { MarkdownText } from '@/components/markdown-text'
 import Link from 'next/link'
 import type { FichaReduzida } from '@/lib/types'
 import { cardCls } from '@/components/ui-classes'
@@ -15,7 +16,7 @@ export default function FichaReduzidaView({ ficha }: { ficha: FichaReduzida }) {
         <div className="min-w-0 space-y-2">
           <h1 className="text-2xl font-bold text-foreground">{ficha.nome ?? 'Sem nome'}</h1>
           {ficha.aparenciaTexto ? (
-            <p className="whitespace-pre-wrap text-sm text-foreground">{ficha.aparenciaTexto}</p>
+            <MarkdownText text={ficha.aparenciaTexto} quebras />
           ) : (
             <p className="text-sm text-muted-foreground">Sem descrição de aparência.</p>
           )}

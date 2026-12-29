@@ -1,5 +1,6 @@
 'use client'
 
+import { MarkdownText } from '@/components/markdown-text'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { carregarFichaVisao } from '@/actions/fichas'
@@ -67,7 +68,7 @@ export default function FichaMiniPainel({ fichaId }: { fichaId: number | null })
           <FichaAvatarImg fichaId={ficha.id} temAvatar={ficha.temAvatar} nome={ficha.nome} size={56} />
           <p className="font-semibold text-foreground">{ficha.nome ?? 'Sem nome'}</p>
         </div>
-        {ficha.aparenciaTexto && <p className="whitespace-pre-wrap text-sm text-foreground">{ficha.aparenciaTexto}</p>}
+        {ficha.aparenciaTexto && <MarkdownText text={ficha.aparenciaTexto} quebras />}
         <p className="text-xs text-muted-foreground">Você vê apenas o nome e a aparência das fichas dos outros jogadores.</p>
       </aside>
     )

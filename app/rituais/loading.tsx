@@ -1,5 +1,5 @@
 import { EsqueletoAcervo } from '@/components/esqueletos'
 
 export default function Loading() {
-  return <EsqueletoAcervo botoes={3} />
+  return <EsqueletoAcervo telaCheia botoes={3} />
 }

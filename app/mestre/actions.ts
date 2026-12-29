@@ -7,7 +7,7 @@ const API = process.env.API_URL ?? 'http://localhost:3001'
 async function authFetch(path: string, method: string, body?: object) {
   const cookieStore = await cookies()
   const jwt = cookieStore.get('jwt')?.value
-  console.info(`[authFetch] ${method} ${path}: jwt=${jwt ? jwt.slice(0, 20) + '...' : '<nenhum>'}`)
+  console.info(`[authFetch] ${method} ${path}`)
   const res = await fetch(`${API}${path}`, {
     method,
     headers: {
@@ -240,10 +240,9 @@ export async function createUsuario(data: { name: string; surname?: string; emai
     const payload = JSON.parse(Buffer.from(jwt.split('.')[1], 'base64').toString())
     if (payload.email !== 'mestre@op.com') throw new Error('Sem permissao para criar usuarios')
   }
-  console.info(`[mestre] Criando usuário: ${data.email}`)
   const res = await authFetch('/auth/register', 'POST', data)
   const body = await res.text().catch(() => '')
-  console.info(`[mestre] Resposta create usuário ${data.email}: status=${res.status} body=${body.slice(0, 200)}`)
+  console.info(`[mestre] Resposta create usuário: status=${res.status}`)
   if (!res.ok) throw new Error(body || 'Erro ao criar usuário')
   // sem revalidatePath — estado gerenciado localmente no componente
   return JSON.parse(body)
@@ -253,7 +252,7 @@ export async function updateUsuario(id: number, data: { name?: string; surname?:
   console.info(`[mestre] Atualizando usuário ${id}`)
   const res = await authFetch(`/auth/users/${id}`, 'PATCH', data)
   const body = await res.text().catch(() => '')
-  console.info(`[mestre] Resposta update usuário ${id}: status=${res.status} body=${body.slice(0, 200)}`)
+  console.info(`[mestre] Resposta update usuário ${id}: status=${res.status}`)
   if (!res.ok) throw new Error(body || 'Erro ao atualizar usuário')
   // sem revalidatePath — estado gerenciado localmente no componente
   return JSON.parse(body)
@@ -263,7 +262,7 @@ export async function deleteUsuario(id: number) {
   console.info(`[mestre] Tentando deletar usuário ${id}`)
   const res = await authFetch(`/auth/users/${id}`, 'DELETE')
   const body = await res.text().catch(() => '')
-  console.info(`[mestre] Resposta delete usuário ${id}: status=${res.status} body=${body}`)
+  console.info(`[mestre] Resposta delete usuário ${id}: status=${res.status}`)
   if (!res.ok) throw new Error(body || 'Erro ao deletar usuário')
   // sem revalidatePath — estado gerenciado localmente no componente
 }

@@ -126,11 +126,15 @@ interface CatalogoBaseProps<T> {
   rotuloLista: string
   rotuloFicha: string
   textoVazio?: string
+  /** Filtros que não são lista de opções (ver BarraFiltros). */
+  filtrosExtras?: React.ReactNode
+  /** Ocupa a janela: margens mínimas, lista e ficha com a mesma altura. */
+  telaCheia?: boolean
 }
 
 export function CatalogoBase<T>({
   titulo, filtrados, totalGeral, chaveDe, itemInicial, renderFicha, busca, grupos, temFiltro, onLimpar, params,
-  colunas, rotuloLista, rotuloFicha, textoVazio = 'Nada encontrado com esses filtros.',
+  colunas, rotuloLista, rotuloFicha, textoVazio = 'Nada encontrado com esses filtros.', filtrosExtras, telaCheia,
 }: CatalogoBaseProps<T>) {
   const [escolhida, setEscolhida] = useState<string | null>(itemInicial)
   /** Só no celular: lista e ficha não cabem juntas, então uma de cada vez. */
@@ -204,7 +208,7 @@ export function CatalogoBase<T>({
       ref={detalheRef}
       aria-label={rotuloFicha}
       aria-live="polite"
-      className={cn('min-h-[24rem] scroll-mt-4 rounded-lg border border-border bg-card p-4 sm:p-6 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto', painelMovel === 'lista' && 'hidden lg:block')}
+      className={cn('min-h-[24rem] scroll-mt-4 rounded-lg border border-border bg-card p-4 sm:p-6 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto', telaCheia && 'lg:h-[calc(100vh-11rem)] lg:max-h-none', painelMovel === 'lista' && 'hidden lg:block')}
     >
       <button type="button" onClick={() => setPainelMovel('lista')} className="mb-3 flex h-10 items-center gap-1.5 rounded border border-border bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden">
         <ArrowLeft aria-hidden="true" className="h-4 w-4" />
@@ -216,18 +220,20 @@ export function CatalogoBase<T>({
 
   const escondida = painelMovel === 'detalhe' && 'hidden lg:flex'
   return (
-    <div className="mx-auto max-w-[1840px] space-y-3 px-4 py-6 sm:px-6 sm:py-8">
+    <div className={cn('space-y-3 px-4', telaCheia ? 'py-4' : 'mx-auto max-w-[1840px] py-6 sm:px-6 sm:py-8')}>
       <h1 className="sr-only">{titulo}</h1>
-      <BarraFiltros busca={busca} grupos={grupos} temFiltro={temFiltro} onLimpar={onLimpar} className={escondida} />
+      <BarraFiltros busca={busca} grupos={grupos} temFiltro={temFiltro} onLimpar={onLimpar} className={escondida}>
+        {filtrosExtras}
+      </BarraFiltros>
 
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[26rem_minmax(0,1fr)] xl:grid-cols-[minmax(0,44rem)_minmax(0,1fr)]">
-        <div className={cn('flex max-h-[70vh] flex-col overflow-hidden rounded-lg border border-border bg-card lg:max-h-[calc(100vh-12rem)]', painelMovel === 'detalhe' && 'hidden lg:flex')}>
+        <div className={cn('flex max-h-[70vh] flex-col overflow-hidden rounded-lg border border-border bg-card lg:max-h-[calc(100vh-12rem)]', telaCheia && 'lg:h-[calc(100vh-11rem)] lg:max-h-none', painelMovel === 'detalhe' && 'hidden lg:flex')}>
           <div ref={tabelaRef} className="min-h-0 overflow-y-auto">
           <table aria-label={rotuloLista} className="w-full table-fixed border-collapse text-[13px]" onKeyDown={teclaLista}>
             <thead className="sticky top-0 z-10 bg-card">
               <tr className="border-b border-border">
                 {colunas.map((c) => (
-                  <th key={c.rotulo} scope="col" aria-sort={c.ordenacao?.direcao} className={cn('px-2 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-muted-foreground', c.className)}>
+                  <th key={c.rotulo} scope="col" aria-sort={c.ordenacao?.direcao} className={cn('px-2 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-muted-foreground dark:text-slate-100', c.className)}>
                     {c.ordenacao ? (
                       <button type="button" onClick={c.ordenacao.alternar} className={cn('uppercase hover:text-foreground', c.ordenacao.direcao && 'text-foreground')}>
                         {c.rotulo}
@@ -243,7 +249,7 @@ export function CatalogoBase<T>({
             <tbody>
               {filtrados.length === 0 && (
                 <tr>
-                  <td colSpan={colunas.length} className="p-4 text-sm text-muted-foreground">
+                  <td colSpan={colunas.length} className="p-4 text-sm text-muted-foreground dark:text-slate-100">
                     {textoVazio} <button type="button" onClick={onLimpar} className="text-primary hover:underline">Limpar filtros</button>
                   </td>
                 </tr>
@@ -261,12 +267,12 @@ export function CatalogoBase<T>({
                             aria-current={ativa ? 'true' : undefined}
                             tabIndex={ativa ? 0 : -1}
                             ref={(el) => { if (el) itensRef.current.set(chave, el); else itensRef.current.delete(chave) }}
-                            className={cn('flex min-h-9 w-full scroll-mt-10 items-center rounded text-left font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', ativa ? 'text-primary' : 'text-foreground')}
+                            className={cn('flex min-h-9 w-full scroll-mt-10 items-center rounded text-left font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', ativa ? 'text-primary' : 'text-foreground dark:text-slate-100')}
                           >
                             <span className="truncate">{c.celula(t)}</span>
                           </button>
                         ) : (
-                          <div className="truncate text-muted-foreground">{c.celula(t)}</div>
+                          <div className="truncate text-muted-foreground dark:text-slate-100">{c.celula(t)}</div>
                         )}
                       </td>
                     ))}
@@ -276,7 +282,7 @@ export function CatalogoBase<T>({
             </tbody>
           </table>
           </div>
-          <p role="status" aria-live="polite" className="shrink-0 border-t border-border px-3 py-2 text-xs text-muted-foreground">
+          <p role="status" aria-live="polite" className="shrink-0 border-t border-border px-3 py-2 text-xs text-muted-foreground dark:text-slate-100">
             {filtrados.length} de {totalGeral}
           </p>
         </div>

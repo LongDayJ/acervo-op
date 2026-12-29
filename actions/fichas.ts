@@ -71,6 +71,16 @@ export async function unshareFicha(id: number): Promise<void> {
   await authFetch(`/fichas/${id}/share`, 'DELETE')
 }
 
+/** O link do retrato para transmissão (OBS). Só o dono. */
+export async function criarRetrato(id: number): Promise<ActionResult<{ retratoToken: string }>> {
+  return apiRequest(`/fichas/${id}/retrato`, 'POST')
+}
+
+export async function revogarRetrato(id: number): Promise<boolean> {
+  const res = await authFetch(`/fichas/${id}/retrato`, 'DELETE')
+  return res.ok
+}
+
 export async function deleteFicha(id: number): Promise<void> {
   const res = await authFetch(`/fichas/${id}`, 'DELETE')
   if (!res.ok) throw new Error('Erro ao excluir ficha')

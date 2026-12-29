@@ -1,15 +1,16 @@
 'use client'
 
 import { createContext, useCallback, useContext, useRef, useState } from 'react'
-import { rolarFormula, rolarMonte, rolarPericia, type GrupoDeDados, type ModoMonte, type Resultado, type ResultadoPericia } from '@/lib/dice'
+import { rolarFormula, rolarMonte, rolarPericia, type GrupoDeDados, type ModoMonte, type Resultado, type ResultadoFormula, type ResultadoPericia } from '@/lib/dice'
 
 const MAX_HISTORICO = 20
 
 interface RollContextValue {
   historico: Resultado[]
-  rolarPericia: (nome: string, atributo: number, bonus: number) => void
+  /** Devolve o resultado, para quem precisa saber o dado (crítico de ataque). */
+  rolarPericia: (nome: string, atributo: number, bonus: number) => ResultadoPericia
   /** Retorna false se a fórmula for inválida. */
-  rolarFormula: (texto: string) => boolean
+  rolarFormula: (texto: string, rotulo?: string) => boolean
   /** Rola dados montados por botões. Retorna false se o monte estiver vazio. */
   rolarMonte: (monte: GrupoDeDados[], bonus: number, modo: ModoMonte) => boolean
   /** Coloca no histórico uma rolagem feita fora da ficha (ex.: iniciativa rolada no combate). */
@@ -33,23 +34,25 @@ export function RollProvider({ children }: { children: React.ReactNode }) {
   const [historico, setHistorico] = useState<Resultado[]>([])
   const proximoId = useRef(1)
 
-  const adicionar = useCallback((r: Omit<Resultado, 'id' | 'hora'> & Partial<Pick<Resultado, 'id' | 'hora'>>) => {
+  const adicionar = useCallback((r: (ResultadoPericia | ResultadoFormula) & { hora?: string }) => {
     const entrada = { ...r, id: proximoId.current++, hora: r.hora ?? agora() } as Resultado
     setHistorico((anterior) => [entrada, ...anterior].slice(0, MAX_HISTORICO))
   }, [])
 
   const rolarPericiaCb = useCallback(
     (nome: string, atributo: number, bonus: number) => {
-      adicionar(rolarPericia(nome, atributo, bonus))
+      const r = rolarPericia(nome, atributo, bonus)
+      adicionar(r)
+      return r
     },
     [adicionar],
   )
 
   const rolarFormulaCb = useCallback(
-    (texto: string) => {
+    (texto: string, rotulo?: string) => {
       const r = rolarFormula(texto)
       if (!r) return false
-      adicionar(r)
+      adicionar({ ...r, rotulo })
       return true
     },
     [adicionar],

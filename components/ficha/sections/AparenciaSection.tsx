@@ -8,11 +8,14 @@ import type { CampanhaResumo } from '@/lib/types'
 import { btnDanger, btnGhost, inputCls } from '@/components/ui-classes'
 import { estadoDaFicha } from '@/lib/ficha-rules'
 import FichaAvatarImg from '../FichaAvatarImg'
-import CampoTexto from '../CampoTexto'
+import { CortadorImagem } from '@/components/cortador-imagem'
+import { EditorMarkdown } from '@/components/editor-markdown'
+import { MarkdownText } from '@/components/markdown-text'
 import { useAvatar } from '../AvatarContext'
 import { useFicha } from '../FichaContext'
 
-const MAX_UPLOAD_BYTES = 2 * 1024 * 1024
+/** Limite da foto original: o corte gera uma imagem pequena para envio. */
+const MAX_ORIGINAL_BYTES = 15 * 1024 * 1024
 const TIPOS_ACEITOS = ['image/jpeg', 'image/png', 'image/webp']
 
 interface Props {
@@ -41,14 +44,22 @@ export default function AparenciaSection({ ehDono, podeEditar, campanhas }: Prop
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [destino, setDestino] = useState('')
+  const [paraCortar, setParaCortar] = useState<File | null>(null)
 
   const campanhaAtual = campanhas.find((c) => c.id === ficha.campanhaId) ?? null
 
-  async function enviar(arquivo: File) {
+  function escolher(arquivo: File) {
     setErro(null)
+    // Permite escolher o mesmo arquivo de novo depois de cancelar.
+    if (inputRef.current) inputRef.current.value = ''
     if (!TIPOS_ACEITOS.includes(arquivo.type)) return setErro('Use uma imagem JPEG, PNG ou WebP.')
-    if (arquivo.size > MAX_UPLOAD_BYTES) return setErro('A imagem passa de 2 MB.')
+    if (arquivo.size > MAX_ORIGINAL_BYTES) return setErro('A imagem passa de 15 MB.')
+    setParaCortar(arquivo)
+  }
 
+  async function enviar(arquivo: File) {
+    setParaCortar(null)
+    setErro(null)
     const form = new FormData()
     form.append('file', arquivo)
 
@@ -61,7 +72,6 @@ export default function AparenciaSection({ ehDono, podeEditar, campanhas }: Prop
       setErro('Falha de conexão ao enviar a imagem.')
     } finally {
       setOcupado(false)
-      if (inputRef.current) inputRef.current.value = ''
     }
   }
 
@@ -91,6 +101,7 @@ export default function AparenciaSection({ ehDono, podeEditar, campanhas }: Prop
 
   return (
     <section className="space-y-4">
+      {paraCortar && <CortadorImagem arquivo={paraCortar} onCancelar={() => setParaCortar(null)} onConcluir={(f) => void enviar(f)} />}
       <div className="flex flex-col gap-4 sm:flex-row">
         <div className="flex shrink-0 flex-col items-start gap-2">
           {podeEditar ? (
@@ -106,7 +117,7 @@ export default function AparenciaSection({ ehDono, podeEditar, campanhas }: Prop
                 disabled={ocupado}
                 onChange={(e) => {
                   const arquivo = e.target.files?.[0]
-                  if (arquivo) void enviar(arquivo)
+                  if (arquivo) escolher(arquivo)
                 }}
               />
               <label
@@ -138,16 +149,21 @@ export default function AparenciaSection({ ehDono, podeEditar, campanhas }: Prop
           )}
         </div>
 
-        <CampoTexto
-          rotulo="Aparência"
-          valor={ficha.aparenciaTexto ?? ''}
-          onChange={(v) => update({ aparenciaTexto: v })}
-          linhas={5}
-          maxLength={5000}
-          dica="Descrição física do personagem. É o que os outros jogadores da campanha enxergam."
-          desabilitado={!podeEditar}
-          className="flex-1"
-        />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="text-[11px] font-semibold uppercase leading-none tracking-wider text-muted-foreground">Aparência</span>
+          {podeEditar ? (
+            <EditorMarkdown
+              rotulo="Aparência"
+              valor={ficha.aparenciaTexto ?? ''}
+              onChange={(v) => update({ aparenciaTexto: v })}
+              maxLength={5000}
+              dica="Descrição física do personagem. É o que os outros jogadores da campanha enxergam."
+              className="min-h-48 flex-1"
+            />
+          ) : (
+            <MarkdownText text={ficha.aparenciaTexto ?? ''} quebras />
+          )}
+        </div>
       </div>
 
       {erro && (

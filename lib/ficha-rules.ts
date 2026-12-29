@@ -3,7 +3,15 @@
  * Fonte: vault de regras (personagem/caracteristicas-derivadas, pericias, equipamento, combate).
  */
 
-import type { FichaPersonagem } from '@/lib/types'
+import { defesaDoInventario } from './protecao'
+import { espacosDoItem } from './efeitos-modificacao'
+import type {
+  FichaPersonagem,
+  Arma,
+  ArmaCatalogo,
+  EquipItem,
+  CategoriaItem,
+} from '@/lib/types'
 
 export type Atributo = 'agi' | 'for' | 'int' | 'pre' | 'vig'
 
@@ -193,6 +201,10 @@ const DETERMINACAO: Record<ClasseSlug, { inicial: number; porNivel: number }> = 
 const DETERMINACAO_SOBREVIVENTE = 4
 
 /** Valores da classe sem treinamento; null para as outras. Vale a classe: quem ganha NEX troca de classe. */
+export function semTreinamento(ficha: Pick<FichaPersonagem, 'classe'>): boolean {
+  return semTreinoDe(ficha) !== null
+}
+
 function semTreinoDe(ficha: Pick<FichaPersonagem, 'classe'>) {
   return SEM_TREINO[ficha.classe?.trim().toLowerCase() ?? ''] ?? null
 }
@@ -250,7 +262,8 @@ export function sugerirRecursos(
   if (!slug || nivel === null) return null
 
   const p = PROGRESSAO[slug]
-  const extra = nivel - 1
+  // Classe treinada nunca calcula abaixo do nível 1.
+  const extra = Math.max(1, nivel) - 1
 
   return {
     nivel,
@@ -264,13 +277,16 @@ export function sugerirRecursos(
 
 // ——— Regras opcionais: Jogando sem Sanidade e Evolução por Patentes (Sobrevivendo ao Horror) ———
 
-/** Tabela 2.6 (SaH, p. 108): benefícios por patente. */
+/**
+ * Benefícios por patente: crédito e limite de itens das categorias I a IV (livro base, Tabela 3.1);
+ * limite de PD e recuperação (SaH, Tabela 2.6, só na regra de patentes).
+ */
 export const PATENTES = [
-  { nome: 'Recruta', prestigio: 0, limitePd: 1, recuperacao: 1 },
-  { nome: 'Operador', prestigio: 20, limitePd: 3, recuperacao: 2 },
-  { nome: 'Agente especial', prestigio: 50, limitePd: 6, recuperacao: 3 },
-  { nome: 'Oficial de operações', prestigio: 100, limitePd: 10, recuperacao: 4 },
-  { nome: 'Agente de elite', prestigio: 200, limitePd: 15, recuperacao: 5 },
+  { nome: 'Recruta', prestigio: 0, limitePd: 1, recuperacao: 1, credito: 'Baixo', itens: { i: 2, ii: 0, iii: 0, iv: 0 } },
+  { nome: 'Operador', prestigio: 20, limitePd: 3, recuperacao: 2, credito: 'Médio', itens: { i: 3, ii: 1, iii: 0, iv: 0 } },
+  { nome: 'Agente especial', prestigio: 50, limitePd: 6, recuperacao: 3, credito: 'Médio', itens: { i: 3, ii: 2, iii: 1, iv: 0 } },
+  { nome: 'Oficial de operações', prestigio: 100, limitePd: 10, recuperacao: 4, credito: 'Alto', itens: { i: 3, ii: 3, iii: 2, iv: 1 } },
+  { nome: 'Agente de elite', prestigio: 200, limitePd: 15, recuperacao: 5, credito: 'Ilimitado', itens: { i: 3, ii: 3, iii: 3, iv: 2 } },
 ] as const
 
 /** Índice (0 = recruta ... 4 = agente de elite) da maior patente cujo mínimo de prestígio foi atingido. */
@@ -319,7 +335,7 @@ export function sugerirRecursosPatente(
 export function nivelDaFicha(
   ficha: Pick<FichaPersonagem, 'nex' | 'regraNexExperiencia' | 'nivelExperiencia'>,
 ): number | null {
-  if (ficha.regraNexExperiencia) return limitar(ficha.nivelExperiencia, 1, 20)
+  if (ficha.regraNexExperiencia) return limitar(ficha.nivelExperiencia, 0, 20)
   return ficha.nex === null || ficha.nex < 5 ? null : nivelDeExposicao(ficha.nex)
 }
 
@@ -328,8 +344,9 @@ export function limitePePorRodada(
   ficha: Pick<FichaPersonagem, 'classe' | 'nex' | 'regraNexExperiencia' | 'nivelExperiencia'>,
 ): number {
   // Sem treinamento o limite é 1 (o livro diz isso do Sobrevivente; o Mundano precisa de 1 para usar Empenho).
-  if (!ficha.regraNexExperiencia && semTreinoDe(ficha)) return 1
-  return nivelDaFicha(ficha) ?? 0
+  if (semTreinoDe(ficha)) return 1
+  const nivel = nivelDaFicha(ficha)
+  return nivel === null ? 0 : Math.max(1, nivel)
 }
 
 /** Defesa = 10 + Agilidade + bônus de equipamento + outros bônus. */
@@ -397,7 +414,7 @@ function recalculoPorPatente(
  * mudança): quem digitou outro valor à mão não é sobrescrito.
  * Retorna só o que deve ser somado ao patch (vazio quando não há o que fazer).
  */
-export function recalculoAutomatico(
+function recalculoDeRecursos(
   ficha: FichaPersonagem,
   patch: Partial<FichaPersonagem>,
 ): Partial<FichaPersonagem> {
@@ -437,6 +454,8 @@ export interface Carga {
   /** Não pode carregar mais que o dobro do limite. */
   maximo: number
   situacao: 'normal' | 'sobrecarregado' | 'excedido'
+  /** Espaços extras de equipamento (mochila militar), já somados ao limite. */
+  bonus: number
 }
 
 export function calcularCarga(
@@ -444,13 +463,15 @@ export function calcularCarga(
 ): Carga {
   const usados =
     ficha.armas.reduce((soma, a) => soma + (Number.isFinite(a.espacos) ? a.espacos : 0), 0) +
-    ficha.itens.reduce((soma, i) => soma + (Number.isFinite(i.espacos) ? i.espacos : 0), 0)
+    ficha.itens.reduce((soma, i) => soma + espacosDoItem(i), 0)
 
-  const limite = ficha.forAttr > 0 ? ficha.forAttr * 5 : 2
+  // Mochila militar (OPRPG): não ocupa espaço e aumenta a capacidade em 2. Não acumula.
+  const bonus = ficha.itens.some((i) => i.nome.trim().toLowerCase() === 'mochila militar') ? 2 : 0
+  const limite = (ficha.forAttr > 0 ? ficha.forAttr * 5 : 2) + bonus
   const maximo = limite * 2
   const situacao = usados > maximo ? 'excedido' : usados > limite ? 'sobrecarregado' : 'normal'
 
-  return { usados, limite, maximo, situacao }
+  return { usados, limite, maximo, situacao, bonus }
 }
 
 // ——— Contagem de munição (OPRPG, p. 174) ———
@@ -482,4 +503,57 @@ export function atributoDaPericia(ficha: Pick<FichaPersonagem, 'pericias'>, nome
   const alterado = ficha.pericias[nome]?.atributo
   if (alterado) return alterado
   return PERICIAS.find((p) => p.nome === nome)?.atributo ?? 'agi'
+}
+
+/** Arma do catálogo do site no formato dos campos de ataque da ficha. */
+export function armaParaFicha(a: Arma): ArmaCatalogo {
+  return {
+    nome: a.nome,
+    dano: a.danoUmaMao ?? a.danoDuasMaos ?? '',
+    critico: a.criticoMargem >= 20 ? `x${a.criticoMulti}` : `${a.criticoMargem}/x${a.criticoMulti}`,
+    alcance: a.alcance ?? '',
+    tipo: a.tipoDano ?? '',
+    espacos: a.espacos,
+    categoria: a.categoria,
+    ...(a.capacidade ? { capacidade: a.capacidade } : {}),
+    // Luta no corpo a corpo, Pontaria à distância. Arma ágil soma Agilidade; corpo a corpo, arremesso
+    // e arco composto/estilingue somam Força; demais armas de disparo e de fogo não somam atributo.
+    pericia: a.tipoCombate === 'corpo_a_corpo' ? 'Luta' : 'Pontaria',
+    atributoDano: a.agil
+      ? 'agi'
+      : a.tipoCombate === 'corpo_a_corpo' || a.subtipo === 'arremesso' || ['arco-composto', 'estilingue'].includes(a.slug)
+        ? 'for'
+        : undefined,
+  }
+}
+
+const CATEGORIAS_DE_ITEM = ['0', 'I', 'II', 'III', 'IV'] as const
+
+/** Posição numérica da categoria do item já com modificações. Pode passar de 4 (acima do permitido). */
+export function nivelDeCategoria(item: Pick<EquipItem, 'categoria' | 'modificacoes'>): number {
+  const base = CATEGORIAS_DE_ITEM.indexOf(item.categoria ?? '0')
+  const mods = item.modificacoes ?? []
+  const comuns = mods.filter((m) => !m.maldicao).reduce((soma, m) => soma + m.incremento, 0)
+  const maldicoes = mods.filter((m) => m.maldicao).length
+  // A primeira maldição aumenta a categoria em II; as seguintes, em I.
+  return base + comuns + (maldicoes > 0 ? maldicoes + 1 : 0)
+}
+
+export function categoriaEfetiva(item: Pick<EquipItem, 'categoria' | 'modificacoes'>): CategoriaItem {
+  return CATEGORIAS_DE_ITEM[Math.min(4, nivelDeCategoria(item))]
+}
+
+/**
+ * Proteção do inventário entra na Defesa pela diferença, para não apagar o bônus digitado à mão.
+ */
+function recalculoDaProtecao(ficha: FichaPersonagem, patch: Partial<FichaPersonagem>): Partial<FichaPersonagem> {
+  if (!patch.itens) return {}
+  const diferenca = defesaDoInventario(patch.itens) - defesaDoInventario(ficha.itens)
+  if (diferenca === 0) return {}
+  const defesaEquip = Math.max(0, ficha.defesaEquip + diferenca)
+  return { defesaEquip, defesa: calcularDefesa({ ...ficha, ...patch, defesaEquip }) }
+}
+
+export function recalculoAutomatico(ficha: FichaPersonagem, patch: Partial<FichaPersonagem>): Partial<FichaPersonagem> {
+  return { ...recalculoDeRecursos(ficha, patch), ...recalculoDaProtecao(ficha, patch) }
 }

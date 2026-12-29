@@ -51,9 +51,9 @@ export async function GET() {
       })),
       // O href leva direto à ficha do item (o cliente de Equipamentos identifica por a/i/p + id).
       equipamentos: [
-        ...armas.map((a) => ({ nome: a.nome, slug: a.slug, tipo: 'Arma', fonte: a.fonte.abreviacao ?? a.fonte.nome, href: `/equipamentos?aba=armas&item=a${a.id}` })),
-        ...itens.map((i) => ({ nome: i.nome, slug: i.slug, tipo: i.tipo, fonte: i.fonte?.abreviacao ?? i.fonte?.nome ?? '', href: `/equipamentos?aba=itens&item=i${i.id}` })),
-        ...protecoes.map((p) => ({ nome: p.nome, slug: p.slug, tipo: 'Proteção', fonte: p.fonte?.abreviacao ?? p.fonte?.nome ?? '', href: `/equipamentos?aba=protecoes&item=p${p.id}` })),
+        ...armas.map((a) => ({ nome: a.nome, slug: a.slug, tipo: 'Arma', fonte: a.fonte.abreviacao ?? a.fonte.nome, href: `/armas?item=a${a.id}` })),
+        ...itens.map((i) => ({ nome: i.nome, slug: i.slug, tipo: i.tipo, fonte: i.fonte?.abreviacao ?? i.fonte?.nome ?? '', href: `/equipamentos?item=i${i.id}` })),
+        ...protecoes.map((p) => ({ nome: p.nome, slug: p.slug, tipo: 'Proteção', fonte: p.fonte?.abreviacao ?? p.fonte?.nome ?? '', href: `/equipamentos?item=p${p.id}` })),
       ],
       ameacas: ameacas.map((a) => ({
         nome: a.nome,

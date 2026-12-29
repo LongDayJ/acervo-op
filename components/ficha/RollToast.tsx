@@ -5,9 +5,11 @@ import type { Resultado } from '@/lib/dice'
 import { useRoll } from './RollContext'
 
 const TEMPO_DO_TOAST_MS = 6000
+const DURACAO_DA_ROLAGEM_MS = 700
+const TROCA_DE_NUMERO_MS = 60
 
 function titulo(r: Resultado): string {
-  return r.tipo === 'pericia' ? r.nome : r.formula
+  return r.tipo === 'pericia' ? r.nome : (r.rotulo ?? r.formula)
 }
 
 /** "[20, 14d, 7d]+5": os dados descartados levam "d" (só o maior vale, ou o menor com atributo 0). */
@@ -28,37 +30,82 @@ function detalhe(r: Resultado): string {
     })
   }
   const bonus = r.bonus ? `${r.bonus > 0 ? '+' : '−'}${Math.abs(r.bonus)}` : ''
-  return `[${itens.join(', ')}]${bonus}`
+  // Com título próprio, a fórmula aparece aqui.
+  const formula = r.tipo === 'formula' && r.rotulo ? `${r.formula} · ` : ''
+  return `${formula}[${itens.join(', ')}]${bonus}`
 }
 
-/** Verde no 20 natural e vermelho no 1 natural de um teste de perícia. */
-function corDoTotal(r: Resultado): string {
-  if (r.tipo !== 'pericia') return 'text-foreground'
-  if (r.escolhido === 20) return 'text-emerald-500'
-  if (r.escolhido === 1) return 'text-red-500'
-  return 'text-foreground'
+type Critico = 'acerto' | 'falha' | null
+
+/** 20 ou 1 natural de um teste de perícia. */
+function critico(r: Resultado): Critico {
+  if (r.tipo !== 'pericia') return null
+  if (r.escolhido === 20) return 'acerto'
+  if (r.escolhido === 1) return 'falha'
+  return null
 }
 
-function Hexagono() {
+const COR_DO_TOTAL = { acerto: 'text-emerald-500', falha: 'text-red-500' } as const
+const BORDA_DO_CRITICO = { acerto: 'border-emerald-500', falha: 'border-red-500' } as const
+
+/** Número só de enfeite enquanto o dado gira; o resultado já foi sorteado em lib/dice. */
+function numeroDeEnfeite(r: Resultado): number {
+  const teto = r.tipo === 'pericia' ? 20 : Math.max(20, r.total)
+  return Math.floor(Math.random() * teto) + 1
+}
+
+/**
+ * Devolve o número a mostrar enquanto o dado "rola", ou null quando já parou.
+ * Quem pede menos movimento no sistema vê o resultado direto.
+ */
+function useRolagem(r: Resultado, animar: boolean): number | null {
+  const [numero, setNumero] = useState<number | null>(() =>
+    animar && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? numeroDeEnfeite(r) : null,
+  )
+  const rolando = numero !== null
+
+  useEffect(() => {
+    if (!rolando) return
+    const troca = setInterval(() => setNumero(numeroDeEnfeite(r)), TROCA_DE_NUMERO_MS)
+    const fim = setTimeout(() => setNumero(null), DURACAO_DA_ROLAGEM_MS)
+    return () => {
+      clearInterval(troca)
+      clearTimeout(fim)
+    }
+  }, [r, rolando])
+
+  return numero
+}
+
+function Hexagono({ girando }: { girando: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true" className="shrink-0 text-primary">
+    <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true" className={`shrink-0 text-primary ${girando ? 'animate-dado-girando' : ''}`}>
       <polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="currentColor" />
     </svg>
   )
 }
 
-function Cartao({ r, onFechar }: { r: Resultado; onFechar?: () => void }) {
+function Cartao({ r, onFechar, animar = false }: { r: Resultado; onFechar?: () => void; animar?: boolean }) {
+  const enfeite = useRolagem(r, animar)
+  const rolando = enfeite !== null
+  const tipoDeCritico = rolando ? null : critico(r)
+  const borda = tipoDeCritico ? BORDA_DO_CRITICO[tipoDeCritico] : 'border-primary'
+  const cor = rolando ? 'text-muted-foreground' : tipoDeCritico ? COR_DO_TOTAL[tipoDeCritico] : 'text-foreground'
+
   return (
-    <div className={`relative flex items-center gap-3 border border-primary bg-card py-3 pl-3 shadow-xl ${onFechar ? 'pr-9' : 'pr-3'}`}>
-      <Hexagono />
+    <div aria-busy={rolando} className={`relative flex items-center gap-3 border ${borda} bg-card py-3 pl-3 shadow-xl ${onFechar ? 'pr-9' : 'pr-3'}`}>
+      <Hexagono girando={rolando} />
       <div className="min-w-0 flex-1">
         <p className="line-clamp-2 break-words text-base font-bold leading-snug text-foreground">{titulo(r)}</p>
-        <p className="mt-1 break-words text-xs font-semibold text-muted-foreground">{detalhe(r)}</p>
+        <p className={`mt-1 break-words text-xs font-semibold text-muted-foreground ${rolando ? 'invisible' : ''}`}>{detalhe(r)}</p>
       </div>
       <p className="flex shrink-0 items-baseline gap-2">
         <span aria-hidden="true" className="text-xs text-muted-foreground">=</span>
-        <span className={`text-3xl font-black leading-none ${corDoTotal(r)}`} aria-label={`Total ${r.total}`}>
-          {r.total}
+        <span
+          className={`inline-block min-w-[2ch] text-center text-3xl font-black tabular-nums leading-none ${cor} ${animar && !rolando ? 'animate-dado-parou' : ''}`}
+          aria-label={rolando ? 'Rolando' : `Total ${r.total}`}
+        >
+          {enfeite ?? r.total}
         </span>
       </p>
       {onFechar && (
@@ -75,31 +122,39 @@ function Cartao({ r, onFechar }: { r: Resultado; onFechar?: () => void }) {
   )
 }
 
-/** Mostra a rolagem mais recente por alguns segundos, no canto da tela. */
+/** Mostra as rolagens recém-feitas por alguns segundos; ataque e dano chegam juntos. */
 export function RollToast() {
   const { historico } = useRoll()
   const ultimo = historico[0]
   const vistoRef = useRef<number | null>(ultimo?.id ?? null)
-  const [mostrando, setMostrando] = useState<Resultado | null>(null)
+  const [mostrando, setMostrando] = useState<Resultado[]>([])
 
   useEffect(() => {
     if (!ultimo || ultimo.id === vistoRef.current) return
+    const visto = vistoRef.current ?? 0
     vistoRef.current = ultimo.id
-    setMostrando(ultimo)
-    const t = setTimeout(() => setMostrando(null), TEMPO_DO_TOAST_MS)
+    // O histórico vem do mais novo para o mais antigo: inverte para ler na ordem em que rolou.
+    setMostrando(historico.filter((r) => r.id > visto).reverse())
+    const t = setTimeout(() => setMostrando([]), TEMPO_DO_TOAST_MS)
     return () => clearTimeout(t)
+    // Só uma rolagem nova reabre o aviso; o resto do histórico não importa aqui.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ultimo])
 
-  if (!mostrando) return null
+  if (mostrando.length === 0) return null
   return (
     <div role="status" aria-live="polite" className="fixed bottom-4 left-1/2 z-50 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 print:hidden">
-      <Cartao key={mostrando.id} r={mostrando} onFechar={() => setMostrando(null)} />
+      <div className="space-y-2">
+        {mostrando.map((r) => (
+          <Cartao key={r.id} r={r} animar onFechar={() => setMostrando((atual) => atual.filter((x) => x.id !== r.id))} />
+        ))}
+      </div>
     </div>
   )
 }
 
 /** Botão de resultados, para a linha de ações da ficha. */
-export function BotaoHistorico({ aberto, onAlternar, className }: { aberto: boolean; onAlternar: () => void; className: string }) {
+export function BotaoHistorico({ aberto, onAlternar, className, rotulo }: { aberto: boolean; onAlternar: () => void; className: string; rotulo?: string }) {
   const { historico } = useRoll()
   return (
     <button
@@ -108,23 +163,19 @@ export function BotaoHistorico({ aberto, onAlternar, className }: { aberto: bool
       aria-expanded={aberto}
       aria-label={`Resultados das rolagens${historico.length ? ` (${historico.length})` : ''}`}
       title="Resultados das rolagens"
-      className={`relative ${className} ${aberto ? 'text-primary' : ''}`}
+      className={`${className} ${aberto || historico.length > 0 ? 'text-primary' : ''}`}
     >
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M4 4h16v12H8l-4 4z" />
         <path d="M8 9h8M8 12h5" />
       </svg>
-      {historico.length > 0 && (
-        <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">
-          {historico.length}
-        </span>
-      )}
+      {rotulo}
     </button>
   )
 }
 
 /** Painel com todas as rolagens da sessão; fica no canto inferior direito e cresce para cima. */
-export function PainelHistorico({ aberto, onFechar }: { aberto: boolean; onFechar: () => void }) {
+export function PainelHistorico({ aberto, onFechar, podeLimpar = true }: { aberto: boolean; onFechar: () => void; podeLimpar?: boolean }) {
   const { historico, limpar } = useRoll()
   const listaRef = useRef<HTMLDivElement>(null)
 
@@ -164,7 +215,7 @@ export function PainelHistorico({ aberto, onFechar }: { aberto: boolean; onFecha
           ))}
         </div>
       </div>
-      {historico.length > 0 && (
+      {podeLimpar && historico.length > 0 && (
         <footer className="border-t border-border px-3 py-2">
           <button type="button" onClick={limpar} className="text-xs text-muted-foreground hover:text-foreground">
             Limpar histórico

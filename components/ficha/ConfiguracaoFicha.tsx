@@ -2,24 +2,34 @@
 
 import { useEffect, useRef } from 'react'
 import type { FichaPersonagem, RegrasCampanha } from '@/lib/types'
-import { nivelDeExposicao } from '@/lib/ficha-rules'
+import { nivelDeExposicao, semTreinamento } from '@/lib/ficha-rules'
 import { useFicha } from './FichaContext'
 import { useModoJogo } from './JogoContext'
+import { SugestaoDeRecursos } from './sections/StatsSection'
 
-type CampoRegra = 'regraNexExperiencia' | 'regraMunicao' | 'regraSemSanidade' | 'regraPatente'
+type CampoRegra = 'regraNexExperiencia' | 'regraMunicao' | 'regraSemSanidade' | 'regraPatente' | 'regraCriticoBrutal'
 
 const CHAVE_DA_CAMPANHA: Record<CampoRegra, keyof RegrasCampanha> = {
   regraNexExperiencia: 'nexExperiencia',
   regraMunicao: 'municao',
   regraSemSanidade: 'semSanidade',
   regraPatente: 'patente',
+  regraCriticoBrutal: 'criticoBrutal',
 }
 
 interface Regra {
   campo: CampoRegra
   titulo: string
-  fonte: string
+  /** Página do livro; regra da mesa não tem. */
+  fonte?: string
   descricao: string
+}
+
+// Regra da mesa: fica no alto, junto das outras opções da ficha.
+const CRITICO_BRUTAL: Regra = {
+  campo: 'regraCriticoBrutal',
+  titulo: 'Crítico brutal',
+  descricao: 'No crítico, os dados de dano da arma valem o máximo e só os dados do multiplicador são rolados. Com 1d12 em x2: 12 + 1d12.',
 }
 
 // Mesmas opções do quadro "Regras opcionais" da ficha de papel.
@@ -36,7 +46,7 @@ const REGRAS: Regra[] = [
     titulo: 'Contagem de munição',
     fonte: 'OPRPG, p. 174',
     descricao:
-      'Cada ataque gasta 1 de munição e a arma recarrega (ação de movimento). Defina a capacidade de cada arma de fogo na aba Combate; as armas do livro já vêm sugeridas pelo nome.',
+      'Cada ataque gasta 1 de munição e recarregar (ação de movimento) tira do pacote no inventário. Cada pacote rende 20 ataques (foguete, 1). Desligada, o pacote dura cenas.',
   },
   {
     campo: 'regraSemSanidade',
@@ -82,9 +92,34 @@ export default function ConfiguracaoFicha({
     const patch: Partial<FichaPersonagem> = { [campo]: valor }
     // Ao ligar NEX & Experiência, o nível de experiência parte do nível de exposição atual (1 nível = 5% de NEX).
     if (campo === 'regraNexExperiencia' && valor) {
-      patch.nivelExperiencia = ficha.nex !== null && ficha.nex >= 5 ? Math.min(20, nivelDeExposicao(ficha.nex)) : 1
+      patch.nivelExperiencia = semTreinamento(ficha) ? 0 : ficha.nex !== null && ficha.nex >= 5 ? Math.min(20, nivelDeExposicao(ficha.nex)) : 1
     }
     update(patch)
+  }
+
+  function itemDeRegra(r: Regra) {
+    const id = `regra-${r.campo}`
+    return (
+      <li key={r.campo} className="rounded border border-border p-3">
+        <label htmlFor={id} className="flex cursor-pointer items-start gap-3">
+          <input
+            id={id}
+            type="checkbox"
+            checked={regrasDaCampanha ? regrasDaCampanha[CHAVE_DA_CAMPANHA[r.campo]] : Boolean(ficha[r.campo])}
+            disabled={!podeEditar || regrasDaCampanha !== null}
+            onChange={(e) => alternar(r.campo, e.target.checked)}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--primary)]"
+          />
+          <span className="min-w-0">
+            <span className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-sm font-semibold">{r.titulo}</span>
+              {r.fonte && <span className="text-[11px] text-muted-foreground">{r.fonte}</span>}
+            </span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">{r.descricao}</span>
+          </span>
+        </label>
+      </li>
+    )
   }
 
   return (
@@ -147,32 +182,37 @@ export default function ConfiguracaoFicha({
         </div>
       )}
 
+      {podeEditar && (
+        <div className="mb-4 empty:hidden">
+          <SugestaoDeRecursos />
+        </div>
+      )}
+
+      <div className="mb-4 rounded border border-border p-3">
+        <label htmlFor="config-patente-automatica" className="flex cursor-pointer items-start gap-3">
+          <input
+            id="config-patente-automatica"
+            type="checkbox"
+            role="switch"
+            checked={ficha.patenteAutomatica !== false}
+            disabled={!podeEditar}
+            onChange={(e) => update({ patenteAutomatica: e.target.checked })}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--primary)]"
+          />
+          <span className="min-w-0">
+            <span className="text-sm font-semibold">Patente automática</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">
+              A patente sai dos pontos de prestígio. Desligada, os pontos ficam travados e você escolhe a patente no inventário, com o lápis ligado.
+            </span>
+          </span>
+        </label>
+      </div>
+
+      <ul className="mb-4">{itemDeRegra(CRITICO_BRUTAL)}</ul>
+
       <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">Regras opcionais</h3>
       <ul className="space-y-2">
-        {REGRAS.map((r) => {
-          const id = `regra-${r.campo}`
-          return (
-            <li key={r.campo} className="rounded border border-border p-3">
-              <label htmlFor={id} className="flex cursor-pointer items-start gap-3">
-                <input
-                  id={id}
-                  type="checkbox"
-                  checked={regrasDaCampanha ? regrasDaCampanha[CHAVE_DA_CAMPANHA[r.campo]] : Boolean(ficha[r.campo])}
-                  disabled={!podeEditar || regrasDaCampanha !== null}
-                  onChange={(e) => alternar(r.campo, e.target.checked)}
-                  className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--primary)]"
-                />
-                <span className="min-w-0">
-                  <span className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-sm font-semibold">{r.titulo}</span>
-                    <span className="text-[11px] text-muted-foreground">{r.fonte}</span>
-                  </span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">{r.descricao}</span>
-                </span>
-              </label>
-            </li>
-          )
-        })}
+        {REGRAS.map(itemDeRegra)}
       </ul>
     </dialog>
   )

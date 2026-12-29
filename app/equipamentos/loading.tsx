@@ -1,5 +1,5 @@
-import { EsqueletoEquipamentos } from '@/components/esqueletos'
+import { EsqueletoAcervo } from '@/components/esqueletos'
 
 export default function Loading() {
-  return <EsqueletoEquipamentos />
+  return <EsqueletoAcervo telaCheia botoes={2} />
 }

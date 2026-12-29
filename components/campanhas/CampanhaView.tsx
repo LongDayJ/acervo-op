@@ -558,7 +558,7 @@ function ConfigMestre({
   const [confirmacao, setConfirmacao] = useState('')
   const [padronizar, setPadronizar] = useState(campanha.regras !== null)
   const [regras, setRegras] = useState<RegrasCampanha>(
-    campanha.regras ?? { semSanidade: false, patente: false, nexExperiencia: false, municao: false },
+    campanha.regras ?? { semSanidade: false, patente: false, nexExperiencia: false, municao: false, criticoBrutal: false },
   )
 
   return (
@@ -581,12 +581,13 @@ function ConfigMestre({
               ['patente', 'Evolução por patente'],
               ['nexExperiencia', 'NEX & Experiência'],
               ['municao', 'Contagem de munição'],
+              ['criticoBrutal', 'Crítico brutal'],
             ] as const
           ).map(([chave, rotulo]) => (
             <label key={chave} className="flex min-h-9 items-center gap-2 text-sm text-foreground">
               <input
                 type="checkbox"
-                checked={regras[chave]}
+                checked={regras[chave] ?? false}
                 onChange={(e) => setRegras((r) => ({ ...r, [chave]: e.target.checked }))}
               />
               {rotulo}

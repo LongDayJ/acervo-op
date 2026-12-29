@@ -4,7 +4,7 @@ import { getSession } from '@/lib/session'
 import { getCampanhas, getFichas } from '@/lib/data'
 import type { FichaListItem } from '@/lib/types'
 import { createFicha } from '@/actions/fichas'
-import { btnGhost, btnPrimary, cardCls, inputCls, secaoTitulo } from '@/components/ui-classes'
+import { btnGhost, btnPrimary, cardCls, corDaClasse, inputCls, secaoTitulo } from '@/components/ui-classes'
 
 export const metadata = { title: 'Fichas' }
 
@@ -38,7 +38,7 @@ export default async function FichasPage() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 px-4 py-8">
+    <main className="space-y-6 px-4 py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-foreground">Fichas de personagem</h1>
         {/* Uma acao principal; a ficha em branco fica como alternativa recolhida (Lei de Hick). */}
@@ -71,33 +71,36 @@ export default async function FichasPage() {
                 )}
                 <span className="text-sm font-normal text-muted-foreground">({g.itens.length})</span>
               </h2>
-              <ul className="grid gap-3 sm:grid-cols-2">
-                {g.itens.map((f) => (
-                  <li key={f.id}>
-                    <Link
-                      href={`/fichas/${f.id}`}
-                      className={`${cardCls} flex min-h-16 items-center justify-between gap-3 transition-colors hover:border-primary/60 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-foreground">{f.nome ?? '—'}</p>
-                        <p className="truncate text-sm text-muted-foreground">
-                          {f.classe ?? 'Classe indefinida'}
-                          {f.nex != null ? ` · NEX ${f.nex}%` : ''}
-                        </p>
-                      </div>
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        {new Date(f.updatedAt).toLocaleDateString('pt-BR')}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
+              <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-3">
+                {g.itens.map((f) => {
+                  const cor = corDaClasse(f.classe)
+                  return (
+                    <li key={f.id}>
+                      <Link
+                        href={`/fichas/${f.id}`}
+                        className={`flex h-full flex-col gap-3 rounded-lg border border-l-4 border-border bg-card p-4 transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${cor.barra}`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <p className="min-w-0 truncate text-base font-bold text-foreground">{f.nome ?? '—'}</p>
+                          {f.nex != null && (
+                            <span className="shrink-0 rounded bg-black/70 px-2 py-1 text-xs font-bold text-white">NEX {f.nex}%</span>
+                          )}
+                        </div>
+                        <div className="mt-auto flex items-center justify-between gap-3">
+                          <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${cor.selo}`}>{f.classe ?? 'Classe indefinida'}</span>
+                          <span className="shrink-0 text-xs text-muted-foreground">{new Date(f.updatedAt).toLocaleDateString('pt-BR')}</span>
+                        </div>
+                      </Link>
+                    </li>
+                  )
+                })}
               </ul>
             </section>
           ))}
         </div>
       )}
 
-      <details className={`${cardCls} group`}>
+      <details className={`${cardCls} group max-w-xl`}>
         <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between text-sm font-medium text-foreground">
           Preferir começar com uma ficha em branco?
           <span aria-hidden className="text-muted-foreground transition-transform group-open:rotate-180">

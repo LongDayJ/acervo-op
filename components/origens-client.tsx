@@ -3,30 +3,19 @@
 import { useMemo, useState } from 'react'
 import { CatalogoBase, ordenacaoDe, type ColunaCatalogo } from '@/components/catalogo/catalogo-base'
 import { OrigemDetail } from '@/components/origem-detail'
-import { PericiasBadges, periciaDe } from '@/components/pericias-badges'
+import { PericiasBadges, periciasDaFrase } from '@/components/pericias-badges'
 import { alternar, lista, soValidos, type ParamsIniciais } from '@/lib/catalogo-url'
 import type { Origem } from '@/lib/types'
 
 const ORDENS = ['nome', 'nome-desc', 'poder', 'poder-desc', 'fonte', 'fonte-desc'] as const
 type Ordem = (typeof ORDENS)[number]
 
-// Os dados trazem frases ("Acrobacia e Atletismo."); separa em perícias individuais.
-// Só perícias reais entram no filtro; texto livre ("à escolha do mestre", "mais uma"…) é descartado.
-function periciasDe(o: Origem): string[] {
-  const achadas = (o.periciasTreinadas ?? [])
-    .filter((t) => !/elemento do ritual/i.test(t))
-    .flatMap((t) => t.replace(/\([^)]*\)/g, '').split(/\s*(?:,|\be\b)\s*/))
-    .map((p) => periciaDe(p)?.nome)
-    .filter((p): p is string => !!p)
-  return [...new Set(achadas)]
-}
-
 export function OrigensClient({ origens, inicial }: { origens: Origem[]; inicial: ParamsIniciais }) {
   const nomeFonte = (o: Origem) => o.fonte.abreviacao ?? o.fonte.nome
   const fontesTodas = useMemo(() => [...new Set(origens.map(nomeFonte))].sort(), [origens])
   const periciasTodas = useMemo(() => {
     const m = new Map<string, number>()
-    for (const o of origens) for (const p of periciasDe(o)) m.set(p, (m.get(p) ?? 0) + 1)
+    for (const o of origens) for (const p of periciasDaFrase(o.periciasTreinadas)) m.set(p, (m.get(p) ?? 0) + 1)
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'))
   }, [origens])
 
@@ -41,7 +30,7 @@ export function OrigensClient({ origens, inicial }: { origens: Origem[]; inicial
       (o) =>
         (!q || o.nome.toLowerCase().includes(q) || o.descricao.toLowerCase().includes(q) || o.nomeDoPoder.toLowerCase().includes(q)) &&
         // Várias perícias: a origem precisa ter todas (afunila a procura por uma combinação).
-        pericias.every((p) => periciasDe(o).includes(p)) &&
+        pericias.every((p) => periciasDaFrase(o.periciasTreinadas).includes(p)) &&
         (fontes.length === 0 || fontes.includes(nomeFonte(o))),
     )
     const porNome = (a: Origem, b: Origem) => a.nome.localeCompare(b.nome, 'pt-BR')
@@ -61,6 +50,7 @@ export function OrigensClient({ origens, inicial }: { origens: Origem[]; inicial
   return (
     <CatalogoBase
       titulo="Origens"
+      telaCheia
       filtrados={filtrados}
       totalGeral={origens.length}
       chaveDe={(o) => o.slug}

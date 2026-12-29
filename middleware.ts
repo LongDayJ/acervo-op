@@ -46,6 +46,6 @@ export const config = {
   // Tudo exige login, exceto: / (home), /login, /change-password, /api/* (route handlers
   // validam por conta própria), assets do Next e arquivos estáticos.
   matcher: [
-    '/((?!$|login|change-password|api/|_next/|favicon|apple-|icon|.*\\..*).*)',
+    '/((?!$|login|change-password|retrato/|api/|_next/|favicon|apple-|icon|.*\\..*).*)',
   ],
 }

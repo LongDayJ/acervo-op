@@ -1,9 +1,13 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { ChevronDown, Plus, Trash2 } from 'lucide-react'
 import { useFicha } from '../FichaContext'
+import { CabecalhoHabilidade } from '../HabilidadeVisual'
+import { CorpoRitual, nomeDoRitual } from '../RitualVisual'
 import SeletorCatalogo from '../SeletorCatalogo'
 import { catalogoPoderes, type ItemCatalogo } from '@/actions/catalogo'
+import { CLASSES } from '@/lib/criacao'
 
 const igual = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
@@ -18,24 +22,11 @@ interface Habilidade {
   elemento: string
 }
 
-function Chevron({ aberto }: { aberto: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="22"
-      height="22"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={`shrink-0 text-primary transition-transform ${aberto ? 'rotate-180' : ''}`}
-    >
-      <polyline points="6 9 12 15 18 9" />
-    </svg>
-  )
-}
+const FILTROS_DE_TIPO: { valor: Origem | null; rotulo: string }[] = [
+  { valor: null, rotulo: 'Todas' },
+  { valor: 'classe', rotulo: 'Classe' },
+  { valor: 'paranormal', rotulo: 'Paranormal' },
+]
 
 /**
  * Habilidades da ficha numa lista só (poderes de classe e paranormais), em cartões que abrem e fecham.
@@ -47,6 +38,7 @@ export default function PoderesSection() {
   const [acervo, setAcervo] = useState(false)
   const [nova, setNova] = useState(false)
   const [aberto, setAberto] = useState<string | null>(null)
+  const [tipo, setTipo] = useState<Origem | null>(null)
 
   const habilidades: Habilidade[] = useMemo(
     () => [
@@ -56,8 +48,31 @@ export default function PoderesSection() {
     [ficha.poderesClasse, ficha.poderesParanormais],
   )
 
+  // A ficha guarda só nome e descrição: de que classe é o poder vem do acervo, pelo nome.
+  const [tipoNoAcervo, setTipoNoAcervo] = useState<Map<string, string>>(new Map())
+  const temDeClasse = ficha.poderesClasse.length > 0
+
+  useEffect(() => {
+    if (!temDeClasse) return
+    let vivo = true
+    catalogoPoderes().then((r) => {
+      if (vivo && r.ok) setTipoNoAcervo(new Map(r.data.map((p) => [p.nome.trim().toLowerCase(), p.rotulo])))
+    })
+    return () => {
+      vivo = false
+    }
+  }, [temDeClasse])
+
+  /** Habilidade inata (ex.: Empenho) leva o nome da classe; poder do acervo, o tipo dele. */
+  function marcaDe(h: Habilidade): string {
+    if (h.origem === 'paranormal') return 'Paranormal'
+    const inatas = CLASSES.filter((cl) => cl.habilidades?.some((x) => igual(x.nome, h.nome)))
+    const daFicha = inatas.find((cl) => igual(cl.nome, ficha.classe ?? ''))
+    return (daFicha ?? inatas[0])?.nome ?? tipoNoAcervo.get(h.nome.trim().toLowerCase()) ?? 'Classe'
+  }
+
   const termo = filtro.trim().toLowerCase()
-  const visiveis = habilidades.filter((h) => !termo || `${h.nome} ${h.descricao}`.toLowerCase().includes(termo))
+  const visiveis = habilidades.filter((h) => (!tipo || h.origem === tipo) && (!termo || `${h.nome} ${h.descricao}`.toLowerCase().includes(termo)))
 
   function adicionar(origem: Origem, nome: string, descricao: string, elemento = '') {
     if (origem === 'classe') update({ poderesClasse: [...ficha.poderesClasse, { nome, descricao }] })
@@ -86,7 +101,7 @@ export default function PoderesSection() {
 
   return (
     <section className="space-y-3" aria-label="Habilidades">
-      <div className="flex items-end gap-3">
+      <div className="flex items-end gap-2">
         <input
           type="search"
           value={filtro}
@@ -103,18 +118,35 @@ export default function PoderesSection() {
         >
           Adicionar
         </button>
-      </div>
-
-      <div className="flex justify-end">
         <button
           type="button"
           onClick={() => setNova((v) => !v)}
           aria-expanded={nova}
-          className="min-h-10 rounded border border-primary px-4 text-sm font-semibold text-foreground hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label="Nova habilidade"
+          className="flex min-h-10 shrink-0 items-center gap-1 rounded border border-primary px-3 text-sm font-semibold text-foreground hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Nova habilidade
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Nova
         </button>
       </div>
+
+      {habilidades.length > 0 && (
+        <div role="group" aria-label="Filtrar por tipo" className="flex flex-wrap gap-1.5">
+          {FILTROS_DE_TIPO.map((f) => (
+            <button
+              key={f.rotulo}
+              type="button"
+              aria-pressed={tipo === f.valor}
+              onClick={() => setTipo(f.valor)}
+              className={`h-8 rounded-full border px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                tipo === f.valor ? 'border-primary bg-primary/10 text-primary' : 'border-border text-foreground hover:bg-accent dark:text-slate-100'
+              }`}
+            >
+              {f.rotulo} <span className="font-normal tabular-nums">{habilidades.filter((h) => !f.valor || h.origem === f.valor).length}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {nova && (
         <form onSubmit={enviarNova} className="space-y-2 rounded border border-border bg-muted/40 p-3">
@@ -158,7 +190,7 @@ export default function PoderesSection() {
       )}
 
       {habilidades.length === 0 && !nova && (
-        <p className="text-sm text-muted-foreground">Nenhuma habilidade ainda. Use "Adicionar" para escolher do acervo ou "Nova habilidade" para cadastrar uma.</p>
+        <p className="text-sm text-muted-foreground">Nenhuma habilidade ainda. Use "Adicionar" para escolher do acervo ou "Nova" para cadastrar uma.</p>
       )}
       {habilidades.length > 0 && visiveis.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma habilidade com esse filtro.</p>}
 
@@ -166,35 +198,38 @@ export default function PoderesSection() {
         {visiveis.map((h) => {
           const chave = `${h.origem}-${h.indice}`
           const expandida = aberto === chave
+          const alternar = () => setAberto(expandida ? null : chave)
           return (
-            <li key={chave} className="rounded bg-muted/60">
-              <button
-                type="button"
-                onClick={() => setAberto(expandida ? null : chave)}
-                aria-expanded={expandida}
-                className="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <li key={chave} className="overflow-hidden rounded-lg border border-border bg-muted/20">
+              <CabecalhoHabilidade
+                simples
+                elemento={h.elemento || undefined}
+                marcas={[marcaDe(h)]}
+                acoes={
+                  <button
+                    type="button"
+                    onClick={() => remover(h)}
+                    aria-label={`Remover ${h.nome}`}
+                    title="Remover"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center self-start rounded text-muted-foreground hover:bg-red-500/10 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                }
               >
-                <Chevron aberto={expandida} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-base font-bold text-foreground">{h.nome}</span>
-                  {h.origem === 'paranormal' && (
-                    <span className="block text-[11px] uppercase tracking-wider text-muted-foreground">Paranormal{h.elemento ? ` · ${h.elemento}` : ''}</span>
-                  )}
-                </span>
-              </button>
-              {expandida && (
-                <div className="space-y-3 border-t border-border px-3 py-3">
-                  <p className="whitespace-pre-line text-sm text-foreground">{h.descricao || <span className="text-muted-foreground">Sem descrição.</span>}</p>
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => remover(h)}
-                      className="min-h-9 rounded border border-red-900 px-3 text-xs text-red-400 hover:bg-red-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      Remover
-                    </button>
-                  </div>
-                </div>
+                <button type="button" onClick={alternar} aria-expanded={expandida} className="flex items-center gap-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <span className={nomeDoRitual}>{h.nome}</span>
+                  <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${expandida ? 'rotate-180' : ''}`} aria-hidden="true" />
+                </button>
+              </CabecalhoHabilidade>
+              {expandida ? (
+                <CorpoRitual dados={[]} descricao={h.descricao || 'Sem descrição.'} modificacoes={[]} />
+              ) : (
+                h.descricao && (
+                  <p onClick={alternar} className="cursor-pointer truncate px-3 py-2 text-[13px] text-foreground dark:text-slate-100">
+                    {h.descricao}
+                  </p>
+                )
               )}
             </li>
           )
@@ -208,6 +243,7 @@ export default function PoderesSection() {
           filtro={() => true}
           grupo={(i) => i.rotulo}
           jaTem={jaTem}
+          grade
           onEscolher={(i) => (i.rotulo === 'Paranormal' ? adicionar('paranormal', i.nome, i.descricao, i.elemento ?? '') : adicionar('classe', i.nome, i.descricao))}
           onFechar={() => setAcervo(false)}
         />

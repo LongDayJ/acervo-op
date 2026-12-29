@@ -20,3 +20,22 @@ export const badgeCls =
 
 /** Titulo de secao: hierarquia clara entre titulo da pagina, secao e card. */
 export const secaoTitulo = 'text-lg font-semibold text-foreground'
+
+interface CorClasse {
+  barra: string
+  topo: string
+  selo: string
+}
+
+// Barra e selo por classe; classes por extenso para o Tailwind gerar.
+const COR_CLASSE: Record<string, CorClasse> = {
+  combatente: { barra: 'border-l-orange-500', topo: 'border-t-orange-500', selo: 'bg-orange-500/15 text-orange-600 dark:text-orange-300' },
+  especialista: { barra: 'border-l-sky-500', topo: 'border-t-sky-500', selo: 'bg-sky-500/15 text-sky-600 dark:text-sky-300' },
+  ocultista: { barra: 'border-l-fuchsia-500', topo: 'border-t-fuchsia-500', selo: 'bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-300' },
+  sobrevivente: { barra: 'border-l-lime-500', topo: 'border-t-lime-500', selo: 'bg-lime-500/15 text-lime-600 dark:text-lime-300' },
+}
+const SEM_COR = { barra: 'border-l-muted-foreground/40', topo: 'border-t-muted-foreground/40', selo: 'bg-muted text-muted-foreground' }
+
+export function corDaClasse(nome: string | null | undefined): CorClasse {
+  return COR_CLASSE[nome?.toLowerCase() ?? ''] ?? SEM_COR
+}

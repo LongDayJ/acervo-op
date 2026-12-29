@@ -17,6 +17,7 @@ import { useFicha } from '../FichaContext'
 import { useRoll } from '../RollContext'
 import { useModoJogo } from '../JogoContext'
 import { useEdicao } from '../EdicaoContext'
+import { useModoFoco } from '../FocoContext'
 import { Fragment, useState } from 'react'
 
 const NOME_COMPLETO: Record<Atributo, string> = {
@@ -29,7 +30,7 @@ const NOME_COMPLETO: Record<Atributo, string> = {
 
 /** A linha inteira ganha a cor do grau de treinamento (classes literais para o Tailwind enxergar). */
 const COR_LINHA: Record<Grau, string> = {
-  0: 'text-foreground',
+  0: 'text-foreground dark:text-slate-100',
   1: 'text-emerald-400',
   2: 'text-sky-400',
   3: 'text-amber-400',
@@ -41,8 +42,11 @@ export default function PericiaSection() {
   const { jogo } = useModoJogo()
   const { editando } = useEdicao()
   const [busca, setBusca] = useState('')
-  const [soTreinadas, setSoTreinadas] = useState(false)
+  const { foco } = useModoFoco()
+  const [escolha, setSoTreinadas] = useState<boolean | null>(null)
   const [agrupar, setAgrupar] = useState(false)
+  // Sem escolha, o foco mostra só as treinadas. Com o lápis ligado nele aparecem todas, para treinar.
+  const soTreinadas = (escolha ?? foco) && !(foco && editando)
 
   function setGrau(nome: string, grau: Grau) {
     const atual = ficha.pericias[nome]
@@ -219,7 +223,7 @@ export default function PericiaSection() {
       <div className="overflow-x-auto">
         <table className="w-full min-w-[24rem] text-[15px]">
           <thead>
-            <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+            <tr className="text-left text-[11px] uppercase tracking-wider text-foreground dark:text-slate-100">
               <th className="w-9 pb-1" />
               <th className="pb-1 font-semibold">Perícia</th>
               <th className="pb-1 text-center font-semibold">Atrib.</th>

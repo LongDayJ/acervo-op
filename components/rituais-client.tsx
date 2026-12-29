@@ -67,6 +67,7 @@ export function RituaisClient({ rituais, circles, elementos, inicial }: Props) {
   return (
     <CatalogoBase
       titulo="Rituais"
+      telaCheia
       filtrados={filtrados}
       totalGeral={rituais.length}
       chaveDe={(r) => r.slug}

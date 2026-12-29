@@ -69,14 +69,34 @@ const NAV_ITEMS: NavItem[] = [
     ),
   },
   {
-    href: '/equipamentos',
-    label: 'Equipamentos',
+    href: '/armas',
+    label: 'Armas',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M14.5 17.5 3 6V3h3l11.5 11.5" />
         <path d="M13 19l6-6" />
         <path d="M16 16l4 4" />
         <path d="M19 21l2-2" />
+      </svg>
+    ),
+  },
+  {
+    href: '/equipamentos',
+    label: 'Equipamentos',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6 8a6 6 0 0 1 12 0v12H6z" />
+        <path d="M9 8V6a3 3 0 0 1 6 0v2" />
+        <path d="M9 14h6" />
+      </svg>
+    ),
+  },
+  {
+    href: '/modificacoes',
+    label: 'Modificações',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-3-3z" />
       </svg>
     ),
   },

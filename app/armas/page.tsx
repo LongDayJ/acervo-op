@@ -1,6 +1,9 @@
-import { redirect } from 'next/navigation'
+import { EquipamentosPagina, type Busca } from '@/components/equipamentos-pagina'
 
-/** A página de armas virou "Equipamentos" (armas e itens). Mantém o endereço antigo funcionando. */
-export default function ArmasPage() {
-  redirect('/equipamentos')
+export const metadata = { title: 'Armas' }
+
+export const dynamic = 'force-dynamic'
+
+export default function ArmasPage({ searchParams }: { searchParams: Promise<Busca> }) {
+  return <EquipamentosPagina pagina="armas" searchParams={searchParams} />
 }

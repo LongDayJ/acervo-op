@@ -4,8 +4,8 @@
  * Perícias: "Se receber uma perícia que já havia recebido pela origem, escolha outra."
  */
 
-import { PERICIAS, sugerirRecursos, ATRIBUTO_NOME, type Atributo } from '@/lib/ficha-rules'
-import type { FichaPersonagem, Origem } from '@/lib/types'
+import { PERICIAS, sugerirRecursos, ATRIBUTO_NOME, type Atributo, nivelDeExposicao } from '@/lib/ficha-rules'
+import type { Ritual, FichaPersonagem, Origem } from '@/lib/types'
 
 export type ClasseSlug = 'combatente' | 'especialista' | 'ocultista' | 'mundano' | 'sobrevivente'
 
@@ -399,6 +399,7 @@ export interface TrilhaResumo {
   nome: string
   descricao: string
   classeSlug: string
+  fonte: { nome: string; sigla: string }
   habilidades: HabilidadeResumo[]
 }
 
@@ -431,6 +432,7 @@ export interface RitualResumo {
   resistencia: string | null
   descricao: string
   fonte: string | null
+  modificacoes: NonNullable<Ritual['modificacoes']>
 }
 
 /** NEX em que cada avanço acontece: 10%, 15%, ..., 95%, 99%. */
@@ -513,7 +515,10 @@ export interface EntradaCriacao {
   nome: string
   classe: ClasseCriacao
   origem: Origem
+  /** Define a progressão (trilha, poderes, atributos). Com a regra separada, é o nível x 5. */
   nex: number
+  /** Regra NEX & Experiência: o NEX de exposição, à parte do nível. Nulo na regra padrão. */
+  exposicao: number | null
   atributos: Atributos
   treinadas: Set<string>
   /** Aumentos de grau por perícia (0 = só treinado). */
@@ -543,7 +548,9 @@ export function montarFicha(e: EntradaCriacao): Partial<FichaPersonagem> {
     pericias[nome] = { treinada: true, grau, bonus: 0 }
   })
 
-  const recursos = sugerirRecursos({ classe: e.classe.nome, nex: e.nex, vig: e.atributos.vig, pre: e.atributos.pre, regraNexExperiencia: false, nivelExperiencia: 1, regraSemSanidade: false, estagio: 1, trilha: null })
+  const separado = e.exposicao !== null
+  const nivelExperiencia = !separado ? 1 : e.classe.semTreino ? 0 : nivelDeExposicao(e.nex)
+  const recursos = sugerirRecursos({ classe: e.classe.nome, nex: e.nex, vig: e.atributos.vig, pre: e.atributos.pre, regraNexExperiencia: separado, nivelExperiencia, regraSemSanidade: false, estagio: 1, trilha: null })
 
   const habilidades = [
     ...(e.classe.habilidades ?? []),
@@ -556,7 +563,9 @@ export function montarFicha(e: EntradaCriacao): Partial<FichaPersonagem> {
     nome: e.nome.trim(),
     classe: e.classe.nome,
     origem: e.origem.nome,
-    nex: e.nex,
+    nex: e.exposicao ?? e.nex,
+    // Só enviados com a regra ligada: em campanha, a API recusa valor diferente do padrão dela.
+    ...(separado ? { regraNexExperiencia: true, nivelExperiencia } : {}),
     ...(e.trilha ? { trilha: e.trilha.nome } : {}),
     agi: e.atributos.agi,
     forAttr: e.atributos.for,

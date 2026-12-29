@@ -1,51 +1,62 @@
 'use client'
 
 import { useState } from 'react'
-import { ATRIBUTO_NOME, PERICIAS, atributoDaPericia, calcularCarga, capacidadeSugerida, bonusDaPericia, valorAtributo, type Atributo } from '@/lib/ficha-rules'
-import { formulaValida } from '@/lib/dice'
+import { ATRIBUTO_NOME, PERICIAS, calcularCarga, capacidadeSugerida, patenteDaFicha, PATENTES, type Atributo, categoriaEfetiva } from '@/lib/ficha-rules'
+import { ataqueADistancia, criticoDoAtaque, danoDoAtaque, itemDoAtaque, periciaDoAtaque, testeDeAtaque, rajadaDoAtaque } from '@/lib/ataque'
 import { catalogoItens } from '@/actions/catalogo'
 import type { ArmaFichaItem, CategoriaItem, EquipItem, LimiteItens } from '@/lib/types'
 import IconeD20 from '../IconeD20'
+import { ALCANCE, TIPO_DANO } from '@/lib/arma-rotulos'
+import { combina } from '@/lib/busca'
+import { empilharItens, gastarTiros, restanteDoPacote, municaoDaArma, municaoDoItem, tirosDisponiveis, type TipoDeMunicao } from '@/lib/municao'
+import BuscaComSugestoes from '../BuscaComSugestoes'
+import Cartuchos from '../Cartuchos'
+import { TIPO_PROTECAO } from '@/lib/protecao'
+import EspacosDeCarga, { type IconeDeItem, type Ocupante } from '../EspacosDeCarga'
+import { ChevronDown, Plus, Trash2, Pencil, Medal } from 'lucide-react'
 import SeletorCatalogo from '../SeletorCatalogo'
+import { CabecalhoHabilidade, TARJA } from '../HabilidadeVisual'
+import { nomeDoRitual } from '../RitualVisual'
+import { Etiqueta } from '@/components/catalogo/catalogo-base'
+import { danoCritico, danoCriticoBrutal, espacosDoItem, lerCritico } from '@/lib/efeitos-modificacao'
+import EditorDeItem from '../EditorDeItem'
 import { useFicha } from '../FichaContext'
 import { useRoll } from '../RollContext'
 import { useModoJogo } from '../JogoContext'
+import { useModoFoco } from '../FocoContext'
+import { useEdicao } from '../EdicaoContext'
 import type { ArmaCatalogo } from '@/lib/types'
+import type { ItemCatalogo } from '@/actions/catalogo'
 
-const painel = 'rounded border border-border bg-background/50 p-4'
 const campo =
   'rounded border border-border bg-background px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring'
 const adicionar = 'rounded border border-dashed border-border p-3'
+const rotuloDeCampo = 'flex min-w-0 flex-col gap-1 text-[10px] font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100'
+const campoCheio =
+  'min-h-9 w-full min-w-0 rounded border border-border bg-background px-2 text-sm font-medium normal-case tracking-normal text-foreground focus:outline-none focus:ring-1 focus:ring-ring'
 
-/** Corpo a corpo usa Luta; alcance em metros/curto/médio/longo/extremo usa Pontaria. */
-function pericaDeAtaque(alcance: string): 'Luta' | 'Pontaria' {
-  return /curto|m[eé]dio|longo|extremo|\d+\s*m\b/i.test(alcance) ? 'Pontaria' : 'Luta'
-}
-
-/** Perícia do ataque: a escolhida na ficha ou, na falta, a que o alcance sugere. */
-function periciaDoAtaque(a: ArmaFichaItem): string {
-  return a.pericia || pericaDeAtaque(a.alcance)
+/** Cor da tarja da perícia do ataque; outra perícia escolhida à mão fica neutra. */
+const COR_DA_PERICIA: Record<string, string> = {
+  Luta: 'bg-orange-600 text-white',
+  Pontaria: 'bg-sky-600 text-white',
 }
 
 const ATRIBUTOS: Atributo[] = ['for', 'agi', 'int', 'vig', 'pre']
 
-/** Fórmula de dano com o atributo escolhido somado (ex.: 1d6 + FOR 2 => 1d6+2). */
-function formulaDeDano(a: ArmaFichaItem, valorAttr: number): string {
-  if (!a.atributoDano || valorAttr === 0) return a.dano
-  const base = a.dano.trim()
-  const soma = `${valorAttr > 0 ? '+' : ''}${valorAttr}`
-  // Se a fórmula já termina com um bônus fixo (ex.: 1d6+2), não soma de novo: o jogador já a ajustou à mão.
-  return /[+-]\d+$/.test(base) ? base : `${base}${soma}`
-}
+/** Não usa crypto.randomUUID: ele só existe em HTTPS ou localhost. */
+const novoId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
 
 // ——— Ataques (aba Combate) ———
 
 export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
   const { ficha, update } = useFicha()
   const { jogo } = useModoJogo()
-  const [rascunho, setRascunho] = useState({ nome: '', dano: '', critico: '', alcance: '', tipo: '', espacos: '1', pericia: '', bonusAtaque: '0', atributoDano: '' })
+  const { foco } = useModoFoco()
+  const [rascunho, setRascunho] = useState({ nome: '', dano: '', critico: '', alcance: '', tipo: '', pericia: '', bonusAtaque: '0', atributoDano: '' })
   const { rolarPericia, rolarFormula: rolarLivre } = useRoll()
   const [filtro, setFiltro] = useState('')
+  const [periciaFiltrada, setPericiaFiltrada] = useState<string | null>(null)
+  const [tipoFiltrado, setTipoFiltrado] = useState<string | null>(null)
   const [aberta, setAberta] = useState<number | null>(null)
   const [novo, setNovo] = useState(false)
 
@@ -57,24 +68,25 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
       critico: rascunho.critico.trim(),
       alcance: rascunho.alcance.trim(),
       tipo: rascunho.tipo.trim(),
-      espacos: Number(rascunho.espacos) || 0,
+      // Ataque não pesa: quem ocupa carga é a arma no inventário.
+      espacos: 0,
     }
     if (rascunho.pericia) arma.pericia = rascunho.pericia
     const bonus = Math.trunc(Number(rascunho.bonusAtaque)) || 0
     if (bonus !== 0) arma.bonusAtaque = bonus
     if (rascunho.atributoDano) arma.atributoDano = rascunho.atributoDano as Atributo
     if (!arma.nome) return
-    const capacidade = capacidadeSugerida(arma.nome)
+    const capacidade = catalogo.find((c) => c.nome.toLowerCase() === arma.nome.toLowerCase())?.capacidade ?? capacidadeSugerida(arma.nome)
     if (capacidade !== null) arma.capacidade = capacidade
     update({ armas: [...ficha.armas, arma] })
-    setRascunho({ nome: '', dano: '', critico: '', alcance: '', tipo: '', espacos: '1', pericia: '', bonusAtaque: '0', atributoDano: '' })
+    setRascunho({ nome: '', dano: '', critico: '', alcance: '', tipo: '', pericia: '', bonusAtaque: '0', atributoDano: '' })
     setNovo(false)
   }
 
   /** Ao escolher uma arma do catálogo (datalist), preenche os demais campos. */
   function mudarNome(valor: string) {
     const achada = catalogo.find((c) => c.nome.toLowerCase() === valor.trim().toLowerCase())
-    setRascunho(achada ? { ...rascunho, nome: achada.nome, dano: achada.dano, critico: achada.critico, alcance: achada.alcance, tipo: achada.tipo, espacos: String(achada.espacos), pericia: achada.pericia ?? '', atributoDano: achada.atributoDano ?? '' } : { ...rascunho, nome: valor })
+    setRascunho(achada ? { ...rascunho, nome: achada.nome, dano: achada.dano, critico: achada.critico, alcance: achada.alcance, tipo: achada.tipo, pericia: achada.pericia ?? '', atributoDano: achada.atributoDano ?? '' } : { ...rascunho, nome: valor })
   }
 
   function removeArma(i: number) {
@@ -82,127 +94,231 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
     setAberta(null)
   }
 
-  /** Contagem de munição só vale com a regra ligada e uma capacidade definida na arma. */
-  const usaMunicao = (a: ArmaFichaItem) => ficha.regraMunicao && (a.capacidade ?? 0) > 0
-  const municaoAtual = (a: ArmaFichaItem) => Math.max(0, a.municao ?? a.capacidade ?? 0)
+  /** Máximo de munição: o ajustado no ataque ou, na falta, o cadastrado na arma de mesmo nome. */
+  function capacidadeDe(a: ArmaFichaItem): number {
+    if (a.capacidade !== undefined) return a.capacidade
+    // "Pistola (2)" é a segunda pistola do inventário.
+    const nome = a.nome.replace(/ \(\d+\)$/, '')
+    return catalogo.find((c) => c.nome.toLowerCase() === nome.toLowerCase())?.capacidade ?? capacidadeSugerida(nome) ?? 0
+  }
+
+  /** Contagem de munição só vale com a regra ligada, em arma à distância com máximo maior que zero. */
+  const usaMunicao = (a: ArmaFichaItem) => ficha.regraMunicao && ataqueADistancia(a) && capacidadeDe(a) > 0
+  const municaoAtual = (a: ArmaFichaItem) => Math.max(0, Math.min(a.municao ?? capacidadeDe(a), capacidadeDe(a)))
 
   function editarArma(i: number, patch: Partial<ArmaFichaItem>) {
     update({ armas: ficha.armas.map((x, idx) => (idx === i ? { ...x, ...patch } : x)) })
   }
 
-  function atacar(a: ArmaFichaItem, i: number) {
-    if (usaMunicao(a)) {
-      if (municaoAtual(a) <= 0) return
-      editarArma(i, { municao: municaoAtual(a) - 1 })
-    }
-    const nome = periciaDoAtaque(a)
-    // Usa o atributo da perícia nesta ficha, que o jogador pode ter trocado no lápis de edição.
-    rolarPericia(
-      `Ataque: ${a.nome} (${nome})`,
-      valorAtributo(ficha, atributoDaPericia(ficha, nome)),
-      bonusDaPericia(ficha.pericias[nome]) + (a.bonusAtaque ?? 0),
-    )
+  /** Liga o ataque a uma arma do inventário (índice) ou desliga (null). */
+  function ligarArma(i: number, indice: number | null) {
+    const item = indice === null ? undefined : ficha.itens[indice]
+    const id = item ? (item.id ?? novoId()) : ''
+    update({
+      ...(item && !item.id ? { itens: ficha.itens.map((x, idx) => (idx === indice ? { ...x, id } : x)) } : {}),
+      armas: ficha.armas.map((x, idx) => (idx === i ? { ...x, itemId: id } : x)),
+    })
   }
 
-  const danoDe = (a: ArmaFichaItem) => formulaDeDano(a, a.atributoDano ? valorAtributo(ficha, a.atributoDano) : 0)
+  /** Balas para atirar: as do pente ou, em arma sem pente, as dos pacotes. */
+  function tirosNaArma(a: ArmaFichaItem): number {
+    if (usaMunicao(a)) return municaoAtual(a)
+    const direto = pacoteDireto(a)
+    return direto ? tirosDisponiveis(ficha.itens, direto) : Number.POSITIVE_INFINITY
+  }
 
-  const termo = filtro.trim().toLowerCase()
+  function atacar(a: ArmaFichaItem, i: number, emRajada = false) {
+    const rajada = emRajada ? rajadaDoAtaque(ficha, a) : null
+    const gasto = rajada?.balas || 1
+    if (semTiro(a) || tirosNaArma(a) < gasto) return
+    const direto = pacoteDireto(a)
+    if (usaMunicao(a)) editarArma(i, { municao: municaoAtual(a) - gasto })
+    else if (direto) update({ itens: gastarTiros(ficha.itens, direto, gasto).itens })
+    const teste = testeDeAtaque(ficha, a)
+    const nome = rajada ? `${a.nome} em rajada` : a.nome
+    const ataque = rolarPericia(`Ataque: ${nome} (${teste.pericia})`, teste.atributo - (rajada?.penalidade ?? 0), teste.bonus)
+    const dano = danoDoAtaque(ficha, a, rajada?.dados)
+    // Crítico é o d20 escolhido dentro da margem da arma. O dano sai junto; sem fórmula válida, não sai.
+    const { margem, multiplicador } = lerCritico(criticoDoAtaque(ficha, a))
+    if (ataque.escolhido < margem) rolarLivre(dano, `Dano: ${nome}`)
+    else if (ficha.regraCriticoBrutal) {
+      const brutal = danoCriticoBrutal(dano, multiplicador)
+      rolarLivre(brutal.formula, `Crítico brutal: ${nome} (x${multiplicador}, ${brutal.garantido} garantido)`)
+    } else rolarLivre(danoCritico(dano, multiplicador), `Dano crítico: ${nome} (x${multiplicador})`)
+  }
+
+  const danoDe = (a: ArmaFichaItem) => danoDoAtaque(ficha, a)
+  const periciaComBonus = (a: ArmaFichaItem) => `${periciaDoAtaque(a)}${a.bonusAtaque ? ` ${a.bonusAtaque > 0 ? '+' : ''}${a.bonusAtaque}` : ''}`
+
+  const nomeDoTipo = (a: ArmaFichaItem) => TIPO_DANO[a.tipo] ?? a.tipo
+  const nomeDoAlcance = (a: ArmaFichaItem) => ALCANCE[a.alcance] ?? (a.alcance || (ataqueADistancia(a) ? '' : 'Corpo a corpo'))
+
+  // Botões rápidos: só quando há mais de um valor para escolher.
+  const pericias = [...new Set(ficha.armas.map(periciaDoAtaque))].sort()
+  const tipos = [...new Set(ficha.armas.map(nomeDoTipo).filter(Boolean))].sort()
+  // Valor que sumiu da ficha (ataque removido) deixa de filtrar.
+  const pericia = pericias.length > 1 && periciaFiltrada && pericias.includes(periciaFiltrada) ? periciaFiltrada : null
+  const tipo = tipos.length > 1 && tipoFiltrado && tipos.includes(tipoFiltrado) ? tipoFiltrado : null
+
   // Mantém o índice original para editar e remover a arma certa mesmo com o filtro ligado.
   const visiveis = ficha.armas
     .map((a, i) => ({ a, i }))
-    .filter(({ a }) => !termo || `${a.nome} ${a.tipo} ${a.alcance}`.toLowerCase().includes(termo))
+    .filter(({ a }) => (!pericia || periciaDoAtaque(a) === pericia) && (!tipo || nomeDoTipo(a) === tipo))
+    .filter(({ a }) =>
+      combina([a.nome, nomeDoTipo(a), nomeDoAlcance(a), periciaDoAtaque(a), ...(itemDoAtaque(ficha, a)?.modificacoes?.map((m) => m.nome) ?? [])], filtro),
+    )
+
+  /** Pacote que o ataque usa, pela arma vinculada. Só à distância. */
+  const tipoDeMunicao = (a: ArmaFichaItem) => (ataqueADistancia(a) ? municaoDaArma(itemDoAtaque(ficha, a)?.nome ?? a.nome) : null)
+
+  /** Arma sem pente (arco, bazuca...): com a contagem, cada ataque sai direto do pacote. */
+  const pacoteDireto = (a: ArmaFichaItem): TipoDeMunicao | null => (ficha.regraMunicao && capacidadeDe(a) === 0 ? tipoDeMunicao(a) : null)
+
+  function semTiro(a: ArmaFichaItem): boolean {
+    if (usaMunicao(a)) return municaoAtual(a) <= 0
+    const direto = pacoteDireto(a)
+    return direto !== null && tirosDisponiveis(ficha.itens, direto) === 0
+  }
+
+  /** O pente recebe só o que falta, tirado dos pacotes. Arma fora da lista enche sem gastar. */
+  function recarregar(a: ArmaFichaItem, i: number) {
+    const tipo = tipoDeMunicao(a)
+    const falta = capacidadeDe(a) - municaoAtual(a)
+    const retirada = tipo ? gastarTiros(ficha.itens, tipo, falta) : null
+    const municao = municaoAtual(a) + (retirada ? retirada.gastos : falta)
+    update({
+      armas: ficha.armas.map((x, idx) => (idx === i ? { ...x, municao } : x)),
+      ...(retirada ? { itens: retirada.itens } : {}),
+    })
+  }
+
+  function abrirAtaque(i: number) {
+    setFiltro('')
+    setAberta(i)
+    // Espera a lista voltar inteira antes de rolar até o cartão.
+    requestAnimationFrame(() => document.getElementById(`ataque-${i}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
+  }
+
+  const botaoDeFiltro = (rotulo: string, ativo: boolean, alternar: () => void) => (
+    <button
+      key={rotulo}
+      type="button"
+      aria-pressed={ativo}
+      onClick={alternar}
+      className={`h-7 rounded-full border px-2.5 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+        ativo ? 'border-primary bg-primary/10 text-primary' : 'border-border text-foreground hover:bg-accent dark:text-slate-100'
+      }`}
+    >
+      {rotulo}
+    </button>
+  )
 
   return (
     <section className="space-y-3" aria-label="Ataques">
-      <input
-        value={filtro}
-        onChange={(e) => setFiltro(e.target.value)}
-        placeholder="Filtrar ataques"
-        aria-label="Filtrar ataques"
-        className="w-full border-0 border-b border-muted-foreground/60 bg-transparent px-0 py-1.5 text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
-      />
-
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={() => setNovo((v) => !v)}
-          aria-expanded={novo}
-          hidden={jogo}
-          className="border border-muted-foreground/60 px-4 py-2 text-sm font-semibold text-foreground hover:bg-accent"
-        >
-          Novo Ataque
-        </button>
+      <div className="flex items-center gap-2">
+        <BuscaComSugestoes
+          rotulo="Buscar ataque"
+          valor={filtro}
+          onMudar={setFiltro}
+          sugestoes={visiveis.map(({ a, i }) => ({ id: i, titulo: a.nome, detalhe: [periciaDoAtaque(a), nomeDoTipo(a), danoDe(a)].filter(Boolean).join(' · ') }))}
+          onEscolher={abrirAtaque}
+        />
+        {!jogo && (
+          <button
+            type="button"
+            onClick={() => setNovo((v) => !v)}
+            aria-expanded={novo}
+            aria-label="Novo ataque"
+            className="flex min-h-10 shrink-0 items-center gap-1 rounded border border-primary px-3 text-sm font-semibold text-foreground hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Novo
+          </button>
+        )}
       </div>
 
+      {(pericias.length > 1 || tipos.length > 1) && (
+        <div role="group" aria-label="Filtros rápidos de ataque" className="flex flex-wrap gap-1.5">
+          {pericias.length > 1 && pericias.map((p) => botaoDeFiltro(p, pericia === p, () => setPericiaFiltrada(pericia === p ? null : p)))}
+          {tipos.length > 1 && tipos.map((n) => botaoDeFiltro(n, tipo === n, () => setTipoFiltrado(tipo === n ? null : n)))}
+        </div>
+      )}
+
       {novo && (
-        <form onSubmit={addArma} className={`${adicionar} grid grid-cols-3 gap-2 sm:grid-cols-7`}>
-          <input
-            name="nome"
-            list="catalogo-armas"
-            value={rascunho.nome}
-            onChange={(e) => mudarNome(e.target.value)}
-            placeholder="Nome (busque no catálogo)"
-            autoComplete="off"
-            className={`${campo} col-span-3 sm:col-span-2`}
-          />
+        <form onSubmit={addArma} className="grid grid-cols-2 gap-x-3 gap-y-2.5 rounded-lg border border-border bg-muted/20 p-3">
+          <div className="col-span-2">
+            <Etiqueta>Novo ataque</Etiqueta>
+          </div>
+          <label className={`${rotuloDeCampo} col-span-2`}>
+            Nome
+            <input
+              name="nome"
+              required
+              autoFocus
+              list="catalogo-armas"
+              value={rascunho.nome}
+              onChange={(e) => mudarNome(e.target.value)}
+              placeholder="Escolha do catálogo ou digite"
+              autoComplete="off"
+              className={campoCheio}
+            />
+          </label>
           <datalist id="catalogo-armas">
             {catalogo.map((c) => (
               <option key={c.nome} value={c.nome} />
             ))}
           </datalist>
-          {(['dano', 'critico', 'alcance', 'tipo'] as const).map((k) => (
-            <input
-              key={k}
-              name={k}
-              value={rascunho[k]}
-              onChange={(e) => setRascunho({ ...rascunho, [k]: e.target.value })}
-              placeholder={{ dano: 'Dano (1d6)', critico: 'Crítico', alcance: 'Alcance', tipo: 'Tipo' }[k]}
-              className={campo}
-            />
+          {(
+            [
+              ['dano', 'Dano', '1d6'],
+              ['critico', 'Crítico', '19/x2'],
+              ['alcance', 'Alcance', 'Vazio = corpo a corpo'],
+            ] as const
+          ).map(([k, rotulo, exemplo]) => (
+            <label key={k} className={rotuloDeCampo}>
+              {rotulo}
+              <input name={k} value={rascunho[k]} onChange={(e) => setRascunho({ ...rascunho, [k]: e.target.value })} placeholder={exemplo} className={campoCheio} />
+            </label>
           ))}
-          <input
-            name="espacos"
-            type="number"
-            step="0.5"
-            min={0}
-            value={rascunho.espacos}
-            onChange={(e) => setRascunho({ ...rascunho, espacos: e.target.value })}
-            placeholder="Esp"
-            className={campo}
-          />
-          <select
-            aria-label="Perícia do ataque"
-            value={rascunho.pericia}
-            onChange={(e) => setRascunho({ ...rascunho, pericia: e.target.value })}
-            className={`${campo} col-span-3 sm:col-span-2`}
-          >
-            <option value="">Perícia (automática)</option>
-            {PERICIAS.map((p) => (
-              <option key={p.nome} value={p.nome}>{p.nome}</option>
-            ))}
-          </select>
-          <input
-            type="number"
-            aria-label="Bônus de ataque"
-            value={rascunho.bonusAtaque}
-            onChange={(e) => setRascunho({ ...rascunho, bonusAtaque: e.target.value })}
-            placeholder="Bônus"
-            className={`${campo} col-span-1 sm:col-span-2`}
-          />
-          <select
-            aria-label="Atributo somado ao dano"
-            value={rascunho.atributoDano}
-            onChange={(e) => setRascunho({ ...rascunho, atributoDano: e.target.value })}
-            className={`${campo} col-span-2 sm:col-span-3`}
-          >
-            <option value="">Atributo de dano: nenhum</option>
-            {ATRIBUTOS.map((k) => (
-              <option key={k} value={k}>{ATRIBUTO_NOME[k]}</option>
-            ))}
-          </select>
-          <button type="submit" className="col-span-3 bg-muted px-3 py-2 text-xs hover:bg-accent sm:col-span-7">
-            Adicionar
-          </button>
+          <label className={rotuloDeCampo}>
+            Tipo de dano
+            <select value={rascunho.tipo} onChange={(e) => setRascunho({ ...rascunho, tipo: e.target.value })} className={campoCheio}>
+              <option value="">Nenhum</option>
+              {Object.entries(TIPO_DANO).map(([valor, rotulo]) => (
+                <option key={valor} value={valor}>{rotulo}</option>
+              ))}
+            </select>
+          </label>
+          <label className={rotuloDeCampo}>
+            Perícia
+            <select value={rascunho.pericia} onChange={(e) => setRascunho({ ...rascunho, pericia: e.target.value })} className={campoCheio}>
+              <option value="">Automática</option>
+              {PERICIAS.map((p) => (
+                <option key={p.nome} value={p.nome}>{p.nome}</option>
+              ))}
+            </select>
+          </label>
+          <label className={rotuloDeCampo}>
+            Bônus de ataque
+            <input type="number" value={rascunho.bonusAtaque} onChange={(e) => setRascunho({ ...rascunho, bonusAtaque: e.target.value })} className={campoCheio} />
+          </label>
+          <label className={`${rotuloDeCampo} col-span-2`}>
+            Atributo somado ao dano
+            <select value={rascunho.atributoDano} onChange={(e) => setRascunho({ ...rascunho, atributoDano: e.target.value })} className={campoCheio}>
+              <option value="">Nenhum</option>
+              {ATRIBUTOS.map((k) => (
+                <option key={k} value={k}>{ATRIBUTO_NOME[k]}</option>
+              ))}
+            </select>
+          </label>
+          <div className="col-span-2 flex justify-end gap-2 pt-1">
+            <button type="button" onClick={() => setNovo(false)} className="min-h-9 rounded border border-border px-3 text-sm text-foreground hover:bg-accent">
+              Cancelar
+            </button>
+            <button type="submit" className="min-h-9 rounded bg-primary px-4 text-sm font-bold text-primary-foreground hover:opacity-90">
+              Adicionar
+            </button>
+          </div>
         </form>
       )}
 
@@ -212,161 +328,271 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
       <ul className="space-y-2">
         {visiveis.map(({ a, i }) => {
           const expandida = aberta === i
+          const tipoDoPacote = usaMunicao(a) ? tipoDeMunicao(a) : null
+          const reserva = tipoDoPacote ? tirosDisponiveis(ficha.itens, tipoDoPacote) : 0
+          const semPacote = tipoDoPacote !== null && reserva === 0
+          const direto = pacoteDireto(a)
+          const rajada = rajadaDoAtaque(ficha, a)
+          const semBalasParaRajada = !!rajada && tirosNaArma(a) < rajada.balas
+          const resumo = [
+            danoDe(a) || '—',
+            criticoDoAtaque(ficha, a) || '—',
+            a.alcance || (ataqueADistancia(a) ? '—' : 'Corpo a corpo'),
+            ...(direto ? [`${tirosDisponiveis(ficha.itens, direto)} no inventário`] : []),
+          ].join(' · ')
+          const botaoAtacar = (extra = '') => (
+              <button
+                type="button"
+                onClick={() => atacar(a, i)}
+                disabled={semTiro(a)}
+                title={semTiro(a) ? (direto ? `Sem ${direto.nome.toLowerCase()} no inventário` : 'Sem munição: recarregue (ação de movimento)') : `Rolar ataque (${periciaDoAtaque(a)}) e dano`}
+                aria-label={`Atacar com ${a.nome}`}
+                className={`flex min-h-10 items-center justify-center gap-2 rounded bg-primary text-sm font-bold text-primary-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 ${extra}`}
+              >
+                <IconeD20 size={18} />
+                Atacar
+              </button>
+          )
+          const botaoRajada = (extra = '') => rajada && (
+              <button
+                type="button"
+                onClick={() => atacar(a, i, true)}
+                disabled={semBalasParaRajada}
+                title={
+                  semBalasParaRajada
+                    ? `A rajada gasta ${rajada.balas} balas`
+                    : `${rajada.penalidade ? '−1 dado no teste' : 'Sem penalidade (Compensador)'}, +${rajada.dados} ${rajada.dados > 1 ? 'dados' : 'dado'} de dano${rajada.balas ? `, gasta ${rajada.balas} balas` : ''}`
+                }
+                aria-label={`Atacar em rajada com ${a.nome}`}
+                className={`min-h-10 rounded border border-primary bg-primary/15 text-sm font-bold text-foreground hover:bg-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 ${extra}`}
+              >
+                Rajada
+              </button>
+          )
+          const botaoRecarregar = (extra = '') => (
+              <button
+                type="button"
+                onClick={() => recarregar(a, i)}
+                disabled={semPacote || municaoAtual(a) >= capacidadeDe(a)}
+                title={
+                  semPacote
+                    ? `Sem ${tipoDoPacote.nome.toLowerCase()} no inventário`
+                    : `Recarregar é uma ação de movimento${tipoDoPacote ? `; tira de ${tipoDoPacote.nome.toLowerCase()}` : ''}`
+                }
+                className={`min-h-10 rounded border border-primary text-sm font-bold text-foreground hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 ${extra}`}
+              >
+                {semPacote ? `Sem ${tipoDoPacote.nome.toLowerCase()}` : tipoDoPacote ? `Recarregar (${reserva})` : 'Recarregar'}
+              </button>
+          )
           return (
-            <li key={i} className="rounded border border-border bg-muted/60">
-              <div className="flex items-center gap-2 px-3 py-2.5">
-                <button
-                  type="button"
-                  onClick={() => setAberta(expandida ? null : i)}
-                  aria-expanded={expandida}
-                  aria-label={`${expandida ? 'Recolher' : 'Expandir'} ${a.nome}`}
-                  className="shrink-0 text-primary hover:text-primary"
-                >
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={`transition-transform ${expandida ? 'rotate-180' : ''}`} aria-hidden="true">
-                    <polyline points="6 9 12 15 18 9" />
-                  </svg>
-                </button>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-base font-bold text-foreground">{a.nome}</p>
-                  <p className="text-sm">
-                    <span className="text-primary">Dano:</span> <span className="text-foreground">{danoDe(a) || '—'}</span>
-                    <span className="ml-3 text-primary">Crítico:</span> <span className="text-foreground">{a.critico || '—'}</span>
-                    {usaMunicao(a) && (
-                      <span className={`ml-3 ${municaoAtual(a) <= 0 ? 'font-semibold' : ''}`}>
-                        <span className="text-primary">Munição:</span> <span className={municaoAtual(a) <= 0 ? 'text-red-400' : 'text-foreground'}>{municaoAtual(a)}/{a.capacidade}</span>
-                      </span>
-                    )}
-                  </p>
+            <li key={i} id={`ataque-${i}`} className="overflow-hidden rounded-lg border border-border bg-muted/20">
+              {foco ? (
+              <div className="space-y-2 p-3">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAberta(expandida ? null : i)}
+                    aria-expanded={expandida}
+                    className="min-h-10 min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <span className={nomeDoRitual}>{a.nome}</span>
+                      <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${expandida ? 'rotate-180' : ''}`} aria-hidden="true" />
+                    </span>
+                    <span className="block text-sm text-muted-foreground">{resumo}</span>
+                  </button>
+                  {botaoRajada('shrink-0 px-3')}
+                  {botaoAtacar('shrink-0 px-4')}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => atacar(a, i)}
-                  disabled={usaMunicao(a) && municaoAtual(a) <= 0}
-                  title={usaMunicao(a) && municaoAtual(a) <= 0 ? 'Sem munição: recarregue (ação de movimento)' : `Rolar ataque (${periciaDoAtaque(a)})`}
-                  aria-label={`Atacar com ${a.nome}`}
-                  className="shrink-0 rounded p-2 text-foreground hover:bg-accent disabled:opacity-40"
-                >
-                  <IconeD20 size={22} />
-                </button>
-                <button
-                  type="button"
-                  disabled={!formulaValida(danoDe(a))}
-                  onClick={() => rolarLivre(danoDe(a))}
-                  title={a.dano ? `Rolar o dano (${danoDe(a)})` : 'Informe o dano no formato 1d6'}
-                  aria-label={`Rolar dano de ${a.nome}`}
-                  className="shrink-0 rounded border border-border px-2 py-1.5 text-xs font-semibold text-foreground hover:bg-accent disabled:opacity-40"
-                >
-                  Dano
-                </button>
+                {usaMunicao(a) && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`text-sm ${semTiro(a) ? 'text-red-400' : 'text-foreground'}`}>
+                      <strong className="text-base tabular-nums">
+                        {municaoAtual(a)}/{capacidadeDe(a)}
+                      </strong>{' '}
+                      balas
+                    </span>
+                    {botaoRecarregar('shrink-0 px-3')}
+                  </div>
+                )}
               </div>
+              ) : (
+                <>
+                  <div className="flex items-start gap-2 border-b border-border bg-muted/40 p-3">
+                    <button
+                      type="button"
+                      onClick={() => setAberta(expandida ? null : i)}
+                      aria-expanded={expandida}
+                      className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <span className={nomeDoRitual}>{a.nome}</span>
+                        <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${expandida ? 'rotate-180' : ''}`} aria-hidden="true" />
+                      </span>
+                      <span className="block text-xs text-muted-foreground">{[a.tipo && nomeDoTipo(a), periciaComBonus(a)].filter(Boolean).join(' · ')}</span>
+                    </button>
+                    {!jogo && (
+                      <button
+                        type="button"
+                        onClick={() => removeArma(i)}
+                        aria-label={`Remover ${a.nome}`}
+                        title="Remover"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-red-500/10 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="space-y-3 p-3">
+                    <dl className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                      {[
+                        { rotulo: 'Dano', valor: danoDe(a) || '—' },
+                        { rotulo: 'Crítico', valor: criticoDoAtaque(ficha, a) || '—' },
+                        { rotulo: 'Alcance', valor: a.alcance || (ataqueADistancia(a) ? '—' : 'Corpo a corpo') },
+                        ...(usaMunicao(a) ? [{ rotulo: 'Munição', valor: `${municaoAtual(a)}/${capacidadeDe(a)}` }] : []),
+                        ...(direto ? [{ rotulo: 'Munição', valor: String(tirosDisponiveis(ficha.itens, direto)) }] : []),
+                      ].map((d) => (
+                        <div key={d.rotulo} className="flex items-baseline gap-1.5">
+                          <dt className="text-[10px] font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100">{d.rotulo}</dt>
+                          <dd className={`whitespace-nowrap text-sm font-bold first-letter:uppercase ${d.rotulo === 'Munição' && semTiro(a) ? 'text-red-400' : 'text-foreground dark:text-slate-100'}`}>{d.valor}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <div className="grid auto-cols-fr grid-flow-col gap-2">
+                      {botaoAtacar()}
+                      {botaoRajada()}
+                      {usaMunicao(a) && botaoRecarregar()}
+                    </div>
+                  </div>
+
+                </>
+              )}
 
               {expandida && (
-                <div className="space-y-2 border-t border-border px-3 py-3 text-sm">
-                  <p className="text-muted-foreground">
-                    {[a.alcance, a.tipo].filter(Boolean).join(' · ') || 'Sem alcance ou tipo'}
-                    {a.espacos ? ` · ${a.espacos} esp.` : ''}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <label className="flex items-center gap-1.5 text-muted-foreground">
-                      Perícia
-                      <select
-                        value={a.pericia ?? ''}
-                        disabled={jogo}
-                        onChange={(e) => editarArma(i, { pericia: e.target.value || undefined })}
-                        aria-label={`Perícia do ataque de ${a.nome}`}
-                        className={campo}
-                      >
-                        <option value="">Automática ({pericaDeAtaque(a.alcance)})</option>
-                        {PERICIAS.map((p) => (
-                          <option key={p.nome} value={p.nome}>{p.nome}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="flex items-center gap-1.5 text-muted-foreground">
-                      Bônus
-                      <input
-                        type="number"
-                        min={-99}
-                        max={99}
-                        value={a.bonusAtaque ?? 0}
-                        readOnly={jogo}
-                        onChange={(e) => {
-                          const v = Math.max(-99, Math.min(99, Math.trunc(Number(e.target.value)) || 0))
-                          editarArma(i, { bonusAtaque: v === 0 ? undefined : v })
-                        }}
-                        aria-label={`Bônus de ataque de ${a.nome}`}
-                        className={`${campo} w-16`}
-                      />
-                    </label>
-                    <label className="flex items-center gap-1.5 text-muted-foreground">
-                      Atributo de dano
-                      <select
-                        value={a.atributoDano ?? ''}
-                        disabled={jogo}
-                        onChange={(e) => editarArma(i, { atributoDano: (e.target.value || undefined) as Atributo | undefined })}
-                        aria-label={`Atributo de dano de ${a.nome}`}
-                        className={campo}
-                      >
-                        <option value="">Nenhum</option>
-                        {ATRIBUTOS.map((k) => (
-                          <option key={k} value={k}>{ATRIBUTO_NOME[k]}</option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                  {ficha.regraMunicao && (
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <label className="flex items-center gap-1.5 text-muted-foreground">
-                        Capacidade
-                        <input
-                          type="number"
-                          min={0}
-                          max={999}
-                          value={a.capacidade ?? 0}
-                          readOnly={jogo}
-                          onChange={(e) => {
-                            const cap = Math.max(0, Math.min(999, Math.trunc(Number(e.target.value)) || 0))
-                            editarArma(i, cap > 0 ? { capacidade: cap, municao: Math.min(a.municao ?? cap, cap) } : { capacidade: undefined, municao: undefined })
-                          }}
-                          aria-label={`Capacidade de munição de ${a.nome}`}
-                          className={`${campo} w-16`}
-                        />
-                      </label>
-                      {usaMunicao(a) && (
+                <div className="space-y-4 border-t border-border p-3">
+                  {/* No foco o cartão fechado não mostra tipo, perícia nem a lixeira: ficam aqui. */}
+                  {foco && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {a.tipo && <span className={`${TARJA} bg-black/60 text-white`}>{nomeDoTipo(a)}</span>}
+                      <span className={`${TARJA} ${COR_DA_PERICIA[periciaDoAtaque(a)] ?? 'bg-black/60 text-white'}`}>{periciaComBonus(a)}</span>
+                      {!jogo && (
                         <button
                           type="button"
-                          onClick={() => editarArma(i, { municao: a.capacidade })}
-                          disabled={municaoAtual(a) >= (a.capacidade ?? 0)}
-                          className="border border-muted-foreground/60 px-3 py-1 hover:bg-accent disabled:opacity-40"
-                          title="Recarregar é uma ação de movimento"
+                          onClick={() => removeArma(i)}
+                          className="ml-auto flex min-h-8 items-center gap-1.5 rounded border border-border px-2 text-xs font-semibold text-red-400 hover:bg-red-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          Recarregar
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          Remover ataque
                         </button>
                       )}
                     </div>
                   )}
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => atacar(a, i)}
-                      disabled={usaMunicao(a) && municaoAtual(a) <= 0}
-                      className="border border-muted-foreground/60 px-3 py-1 text-xs hover:bg-accent disabled:opacity-40"
-                    >
-                      Atacar ({periciaDoAtaque(a)}{a.bonusAtaque ? ` ${a.bonusAtaque > 0 ? '+' : ''}${a.bonusAtaque}` : ''})
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!formulaValida(danoDe(a))}
-                      onClick={() => rolarLivre(danoDe(a))}
-                      title={a.dano ? 'Rolar o dano' : 'Informe o dano no formato 1d6'}
-                      className="border border-muted-foreground/60 px-3 py-1 text-xs hover:bg-accent disabled:opacity-40"
-                    >
-                      Dano
-                    </button>
-                    {!jogo && <button type="button" onClick={() => removeArma(i)} className="ml-auto border border-red-900 px-3 py-1 text-xs text-red-400 hover:bg-red-950">
-                      Remover
-                    </button>}
-                  </div>
+                  {!!itemDoAtaque(ficha, a)?.modificacoes?.length && (
+                    <section>
+                      <Etiqueta>Modificações</Etiqueta>
+                      <ul className="space-y-1.5">
+                        {itemDoAtaque(ficha, a)?.modificacoes?.map((m) => (
+                          <li key={m.nome} className="rounded-md border border-border bg-muted/40 px-2.5 py-1.5 text-[13px] leading-snug text-foreground dark:text-slate-100">
+                            <strong className="font-bold">{m.nome}</strong>
+                            <span className="block">{m.efeito}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+                  <section>
+                    <Etiqueta>Ajustes</Etiqueta>
+                    {!!a.espacos && <p className="mb-2 text-xs text-foreground dark:text-slate-100">Ocupa {a.espacos} esp.</p>}
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+                      <label className={`${rotuloDeCampo} col-span-2`}>
+                        Arma do inventário
+                        <select
+                          value={String(ficha.itens.findIndex((x) => x === itemDoAtaque(ficha, a)))}
+                          disabled={jogo}
+                          onChange={(e) => ligarArma(i, e.target.value === '-1' ? null : Number(e.target.value))}
+                          className={campoCheio}
+                        >
+                          <option value="-1">Nenhuma</option>
+                          {ficha.itens.map((x, idx) =>
+                            !x.tipo || x.tipo === 'Arma' ? (
+                              <option key={idx} value={idx}>
+                                {x.nome}
+                                {x.modificacoes?.length ? ` (${x.modificacoes.map((m) => m.nome).join(', ')})` : ''}
+                              </option>
+                            ) : null,
+                          )}
+                        </select>
+                      </label>
+                      <label className={rotuloDeCampo}>
+                        Perícia
+                        <select
+                          value={a.pericia ?? ''}
+                          disabled={jogo}
+                          onChange={(e) => editarArma(i, { pericia: e.target.value || undefined })}
+                          aria-label={`Perícia do ataque de ${a.nome}`}
+                          className={campoCheio}
+                        >
+                          <option value="">Automática ({periciaDoAtaque({ ...a, pericia: undefined })})</option>
+                          {PERICIAS.map((p) => (
+                            <option key={p.nome} value={p.nome}>{p.nome}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className={rotuloDeCampo}>
+                        Bônus
+                        <input
+                          type="number"
+                          min={-99}
+                          max={99}
+                          value={a.bonusAtaque ?? 0}
+                          readOnly={jogo}
+                          onChange={(e) => {
+                            const v = Math.max(-99, Math.min(99, Math.trunc(Number(e.target.value)) || 0))
+                            editarArma(i, { bonusAtaque: v === 0 ? undefined : v })
+                          }}
+                          aria-label={`Bônus de ataque de ${a.nome}`}
+                          className={campoCheio}
+                        />
+                      </label>
+                      <label className={rotuloDeCampo}>
+                        Atributo de dano
+                        <select
+                          value={a.atributoDano ?? ''}
+                          disabled={jogo}
+                          onChange={(e) => editarArma(i, { atributoDano: (e.target.value || undefined) as Atributo | undefined })}
+                          aria-label={`Atributo de dano de ${a.nome}`}
+                          className={campoCheio}
+                        >
+                          <option value="">Nenhum</option>
+                          {ATRIBUTOS.map((k) => (
+                            <option key={k} value={k}>{ATRIBUTO_NOME[k]}</option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    {ficha.regraMunicao && ataqueADistancia(a) && (
+                      <div className="mt-2.5 grid grid-cols-2 items-end gap-x-3">
+                        <label className={rotuloDeCampo}>
+                          Munição
+                          <input
+                            type="number"
+                            min={0}
+                            max={999}
+                            value={capacidadeDe(a)}
+                            readOnly={jogo}
+                            onChange={(e) => {
+                              const cap = Math.max(0, Math.min(999, Math.trunc(Number(e.target.value)) || 0))
+                              // Zero fica gravado: desliga a contagem nesta arma, sem voltar ao valor do catálogo.
+                            editarArma(i, { capacidade: cap, municao: cap > 0 ? Math.min(a.municao ?? cap, cap) : undefined })
+                            }}
+                            aria-label={`Munição de ${a.nome}`}
+                            className={campoCheio}
+                          />
+                        </label>
+                      </div>
+                    )}
+                  </section>
                 </div>
               )}
             </li>
@@ -379,28 +605,58 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
 
 // ——— Inventário e carga ———
 
-const COR_CARGA = {
-  normal: 'bg-emerald-700',
-  sobrecarregado: 'bg-amber-600',
-  excedido: 'bg-red-700',
-} as const
-
 const CATEGORIAS: CategoriaItem[] = ['0', 'I', 'II', 'III', 'IV']
-const CREDITOS = ['Baixo', 'Médio', 'Alto', 'Ilimitado'] as const
 const CHAVE_LIMITE: Record<Exclude<CategoriaItem, '0'>, keyof LimiteItens> = { I: 'i', II: 'ii', III: 'iii', IV: 'iv' }
 
-export function ItensSection() {
+export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatalogo[] }) {
   const { ficha, update } = useFicha()
   const [catalogoAberto, setCatalogoAberto] = useState(false)
+  const [manual, setManual] = useState(false)
+  const [itemAberto, setItemAberto] = useState<number | null>(null)
+  const [editandoItem, setEditandoItem] = useState<number | null>(null)
   const carga = calcularCarga(ficha)
-  const pct = Math.min(100, (carga.usados / carga.maximo) * 100)
-  const limites: LimiteItens = ficha.limiteItens ?? { i: 0, ii: 0, iii: 0, iv: 0 }
+  /** Corpo a corpo, fogo ou arco, pela arma do ataque ou pela de mesmo nome no catálogo. */
+  const iconeDaArma = (nome: string, itemId?: string): IconeDeItem => {
+    const arma = ficha.armas.find((a) => itemId && a.itemId === itemId) ?? ficha.armas.find((a) => a.nome === nome) ?? catalogoArmas.find((a) => a.nome === nome)
+    if (/\b(arco|besta|balestra)\b/i.test(nome)) return 'arco'
+    return arma && periciaDoAtaque({ ...arma, espacos: 0 }) === 'Pontaria' ? 'arma-de-fogo' : 'corpo-a-corpo'
+  }
 
-  /** Quantos itens de cada categoria (I a IV) o agente carrega. Categoria 0 não tem limite. */
+  const iconeDoItem = (item: EquipItem): IconeDeItem => {
+    if (item.tipo === 'Arma') return iconeDaArma(item.nome, item.id)
+    if (municaoDoItem(item.nome)) return 'municao'
+    if (item.tipo === TIPO_PROTECAO || /prote[cç][aã]o|escudo/i.test(item.nome)) return 'protecao'
+    const porGrupo: Record<string, IconeDeItem> = {
+      Explosivos: 'explosivo',
+      Medicamentos: 'medicamento',
+      'Itens amaldiçoados': 'amaldicoado',
+      'Itens paranormais': 'paranormal',
+      'Itens operacionais': 'operacional',
+      'Acessórios': 'acessorio',
+    }
+    return porGrupo[item.tipo ?? ''] ?? 'geral'
+  }
+
+  // Na ordem da conta da carga: ataques antigos que ainda pesam e depois o inventário.
+  const ocupantes: Ocupante[] = [
+    ...ficha.armas.filter((a) => a.espacos > 0).map((a) => ({ nome: a.nome, icone: iconeDaArma(a.nome, a.itemId), espacos: a.espacos })),
+    ...ficha.itens.map((i) => ({ nome: i.nome, icone: iconeDoItem(i), espacos: espacosDoItem(i) })).filter((o) => o.espacos > 0),
+  ]
+  // Limites e crédito vêm da patente, que vem do prestígio (Tabela 3.1); não são editados à mão.
+  const patente = patenteDaFicha(ficha.prestigio)
+  const automatica = ficha.patenteAutomatica !== false
+  const { editando } = useEdicao()
+
+  // Armas salvas antes de guardar a categoria são reconhecidas pelo nome no catálogo.
+  const categoriasDasArmas = ficha.armas.map(
+    (a) => a.categoria ?? catalogoArmas.find((c) => c.nome.toLowerCase() === a.nome.toLowerCase())?.categoria ?? '0',
+  )
+
+  /** Quantos itens e armas de cada categoria (I a IV) o agente carrega. Categoria 0 não tem limite. */
   const contagem = (['I', 'II', 'III', 'IV'] as const).map((cat) => ({
     cat,
-    usados: ficha.itens.filter((i) => i.categoria === cat).length,
-    limite: limites[CHAVE_LIMITE[cat]],
+    usados: ficha.itens.filter((i) => categoriaEfetiva(i) === cat).length + categoriasDasArmas.filter((c, idx) => c === cat && ficha.armas[idx].espacos > 0).length,
+    limite: patente.itens[CHAVE_LIMITE[cat]],
   }))
 
   function addItem(e: React.FormEvent<HTMLFormElement>) {
@@ -416,155 +672,349 @@ export function ItensSection() {
     if (!item.nome) return
     update({ itens: [...ficha.itens, item] })
     form.reset()
+    setManual(false)
   }
 
-  function addDoCatalogo(i: { nome: string; descricao: string; tipo?: string; categoria?: string; espacos?: number }) {
+  function addDoCatalogo(i: ItemCatalogo) {
     const item: EquipItem = {
       nome: i.nome,
       descricao: i.descricao,
       espacos: i.espacos ?? 1,
       categoria: (CATEGORIAS as string[]).includes(i.categoria ?? '') ? (i.categoria as CategoriaItem) : '0',
-      ...(i.tipo ? { tipo: i.tipo } : {}),
+      ...(i.arma ? { tipo: 'Arma', id: novoId() } : i.tipo ? { tipo: i.tipo } : {}),
+      ...(i.defesa ? { defesa: i.defesa } : {}),
     }
-    update({ itens: [...ficha.itens, item] })
+    const itens = [...ficha.itens, item]
+    if (!i.arma) {
+      update({ itens })
+      return
+    }
+    // Arma entra no inventário e ganha um ataque em Combate; depois cada um é removido por si.
+    const iguais = ficha.armas.filter((a) => a.nome === i.nome || a.nome.startsWith(`${i.nome} (`)).length
+    const nome = iguais > 0 ? `${i.nome} (${iguais + 1})` : i.nome
+    const capacidade = i.arma.capacidade ?? capacidadeSugerida(i.arma.nome)
+    const { categoria: _categoria, ...ataque } = i.arma
+    update({ itens, armas: [...ficha.armas, { ...ataque, nome, itemId: item.id, espacos: 0, ...(capacidade !== null ? { capacidade } : {}) }] })
+  }
+
+  /** Fichas antigas guardavam a arma só como ataque, com peso. Passa essas armas para o inventário. */
+  function moverArmasAntigas() {
+    const novos: EquipItem[] = []
+    const armas = ficha.armas.map((a, idx) => {
+      if (a.espacos <= 0) return a
+      const id = novoId()
+      novos.push({ id, nome: a.nome, descricao: '', espacos: a.espacos, categoria: categoriasDasArmas[idx], tipo: 'Arma' })
+      return { ...a, itemId: id, espacos: 0 }
+    })
+    update({ itens: [...ficha.itens, ...novos], armas })
+  }
+
+  /** Sem a contagem de munição, o pacote dura cenas: gasta uma e some quando acabar. */
+  function gastarCena(i: number, restam: number) {
+    if (restam <= 1) return removeItem(i)
+    update({ itens: ficha.itens.map((x, idx) => (idx === i ? { ...x, cenas: restam - 1 } : x)) })
   }
 
   function removeItem(i: number) {
+    setItemAberto(null)
     update({ itens: ficha.itens.filter((_, idx) => idx !== i) })
-  }
-
-  function mudarCategoria(i: number, categoria: CategoriaItem) {
-    update({ itens: ficha.itens.map((x, idx) => (idx === i ? { ...x, categoria } : x)) })
-  }
-
-  function mudarLimite(chave: keyof LimiteItens, valor: string) {
-    const n = Math.max(0, Math.min(99, Math.trunc(Number(valor)) || 0))
-    update({ limiteItens: { ...limites, [chave]: n } })
   }
 
   return (
     <div className="space-y-4">
-      <section className={painel} aria-label="Carga">
-        <div className="mb-1 flex items-baseline justify-between text-sm">
-          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Carga</span>
-          <span className="font-semibold">
-            {carga.usados} / {carga.limite} espaços
-          </span>
+      <section className="space-y-3 rounded-lg border border-border bg-muted/20 p-3" aria-label="Carga, patente e limites">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="flex items-baseline justify-between gap-2 text-[11px] font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100">
+              Carga
+              <span className="text-sm font-bold normal-case tracking-normal tabular-nums">
+                <span className={carga.situacao === 'normal' ? '' : carga.situacao === 'excedido' ? 'text-red-400' : 'text-amber-400'}>{carga.usados}</span> / {carga.limite} espaços
+              </span>
+            </p>
+            <EspacosDeCarga ocupantes={ocupantes} usados={carga.usados} limite={carga.limite} />
+          </div>
         </div>
-        <div className="h-2 overflow-hidden rounded bg-muted">
-          <div className={`h-full transition-[width] ${COR_CARGA[carga.situacao]}`} style={{ width: `${pct}%` }} />
-        </div>
+        {carga.bonus > 0 && <p className="text-[11px] text-emerald-600 dark:text-emerald-400">Inclui +{carga.bonus} da mochila militar.</p>}
         {carga.situacao === 'sobrecarregado' && (
-          <p role="status" className="mt-2 text-xs text-amber-400">
+          <p role="status" className="text-xs text-amber-400">
             Sobrecarregado: −5 em Defesa e nas perícias com penalidade de carga, e −3 m de deslocamento.
           </p>
         )}
         {carga.situacao === 'excedido' && (
-          <p role="status" className="mt-2 text-xs text-red-400">
+          <p role="status" className="text-xs text-red-400">
             Acima do máximo ({carga.maximo} espaços): o personagem não consegue carregar tudo isso.
           </p>
         )}
-        <p className="mt-1 text-[11px] text-muted-foreground">Conta armas e itens. Limite: 5 espaços por ponto de Força (2 com Força 0).</p>
-      </section>
 
-      <section className={painel} aria-label="Limites de itens e crédito">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Limite de itens por categoria</p>
-        <div className="grid grid-cols-4 gap-2 text-center">
-          {contagem.map(({ cat, usados, limite }) => (
-            <div key={cat}>
-              <p className="text-xs font-semibold text-foreground">{cat}</p>
+        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
+          <Medal className="h-7 w-7 shrink-0 text-primary" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            {!automatica && editando ? (
+              <select
+                value={patente.nome}
+                // A patente escolhida é guardada como o prestígio mínimo dela.
+                onChange={(e) => update({ prestigio: PATENTES.find((p) => p.nome === e.target.value)?.prestigio ?? 0 })}
+                aria-label="Patente"
+                className={`${campo} text-sm font-bold`}
+              >
+                {PATENTES.map((p) => (
+                  <option key={p.nome} value={p.nome}>{p.nome}</option>
+                ))}
+              </select>
+            ) : (
+              <p className="text-sm font-bold text-foreground dark:text-slate-100" title={automatica ? 'Patente' : 'Ligue o lápis para alterar'}>{patente.nome}</p>
+            )}
+            <p className="text-xs text-foreground dark:text-slate-100">
+              Crédito <strong>{patente.credito}</strong>
+            </p>
+          </div>
+          {automatica && (
+            <label className="flex items-center gap-2 text-xs text-foreground dark:text-slate-100">
+              Prestígio
               <input
                 type="number"
                 min={0}
-                max={99}
-                value={limite}
-                onChange={(e) => mudarLimite(CHAVE_LIMITE[cat], e.target.value)}
-                aria-label={`Limite de itens da categoria ${cat}`}
-                className={`${campo} w-full text-center`}
+                max={99999}
+                value={ficha.prestigio}
+                onChange={(e) => update({ prestigio: Math.max(0, Math.min(99999, Math.trunc(Number(e.target.value)) || 0)) })}
+                aria-label="Pontos de prestígio"
+                className={`${campo} w-20 text-center`}
               />
-              <p className={`mt-1 text-[11px] ${usados > limite ? 'font-semibold text-red-400' : 'text-muted-foreground'}`} title="Itens no inventário">
-                no inventário: {usados}
-              </p>
+            </label>
+          )}
+        </div>
+
+        <dl className="grid grid-cols-4 gap-2 text-center" aria-label="Itens por categoria: usados e limite">
+          {contagem.map(({ cat, usados, limite }) => (
+            <div key={cat} className={`rounded-md border py-1 ${usados > limite ? 'border-red-500/60 bg-red-500/10' : 'border-border bg-muted/40'}`}>
+              <dt className="text-[10px] font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100">Cat. {cat}</dt>
+              <dd className={`text-sm font-bold tabular-nums ${usados > limite ? 'text-red-400' : 'text-foreground dark:text-slate-100'}`}>
+                {usados}/{limite}
+              </dd>
             </div>
           ))}
+        </dl>
+      </section>
+
+      <section aria-label="Itens">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100">
+            Itens <span className="tabular-nums">({ficha.itens.length})</span>
+          </p>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setManual((v) => !v)}
+              aria-expanded={manual}
+              className="min-h-8 rounded-full px-3 text-xs font-semibold text-foreground hover:bg-accent"
+            >
+              Criar item
+            </button>
+            <button
+              type="button"
+              onClick={() => setCatalogoAberto(true)}
+              className="flex min-h-8 items-center gap-1 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Catálogo
+            </button>
+          </div>
         </div>
-        {contagem.some((c) => c.usados > c.limite) && (
-          <p role="status" className="mt-2 text-xs text-red-400">Há categoria acima do limite de itens.</p>
+
+        {manual && (
+          <form onSubmit={addItem} className={`${adicionar} mb-3 grid grid-cols-2 gap-2`}>
+            <input name="nome" placeholder="Nome do item" aria-label="Nome do item" required autoFocus className={`${campo} col-span-2 min-h-9`} />
+            <input name="descricao" placeholder="Descrição (opcional)" aria-label="Descrição" className={`${campo} col-span-2 min-h-9`} />
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              Categoria
+              <select name="categoria" defaultValue="0" className={`${campo} min-h-9 flex-1`}>
+                {CATEGORIAS.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              Espaços
+              <input name="espacos" type="number" step="0.5" min={0} defaultValue={1} className={`${campo} min-h-9 w-full min-w-0`} />
+            </label>
+            <button type="submit" className="col-span-2 min-h-9 rounded bg-muted text-xs font-semibold text-foreground hover:bg-accent">
+              Adicionar item
+            </button>
+          </form>
         )}
-        <label className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-          Limite de crédito
-          <select
-            value={ficha.limiteCredito ?? ''}
-            onChange={(e) => update({ limiteCredito: e.target.value || null })}
-            aria-label="Limite de crédito"
-            className={campo}
-          >
-            <option value="">—</option>
-            {CREDITOS.map((c) => (
-              <option key={c} value={c}>{c}</option>
-            ))}
-          </select>
-        </label>
-      </section>
 
-      <section className={painel} aria-label="Itens">
-        {ficha.itens.length === 0 && <p className="text-sm text-muted-foreground">Nenhum item.</p>}
-        <ul className="space-y-1">
-          {ficha.itens.map((item, i) => (
-            <li key={i} className="flex items-center justify-between gap-3 text-sm">
-              <span className="min-w-0 truncate" title={item.descricao || undefined}>
-                {item.nome}
-                {item.tipo && <span className="ml-2 text-[11px] uppercase tracking-wider text-muted-foreground">{item.tipo}</span>}
-              </span>
-              <span className="flex shrink-0 items-center gap-2">
-                <select
-                  value={item.categoria ?? '0'}
-                  onChange={(e) => mudarCategoria(i, e.target.value as CategoriaItem)}
-                  aria-label={`Categoria de ${item.nome}`}
-                  className={`${campo} w-14`}
+        {ficha.armas.some((a) => a.espacos > 0) && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-foreground">
+            <span>Há armas salvas só como ataque. Elas já contam na carga, mas não estão no inventário.</span>
+            <button type="button" onClick={moverArmasAntigas} className="rounded border border-border px-2 py-1 font-semibold hover:bg-accent">
+              Passar para o inventário
+            </button>
+          </div>
+        )}
+        {ficha.itens.length === 0 && (
+          <p className="rounded-lg border border-dashed border-border py-6 text-center text-sm text-muted-foreground">Nenhum item no inventário.</p>
+        )}
+        <ul className="space-y-2">
+          {empilharItens(ficha.itens, ficha.regraMunicao).map((pilha) => {
+            // Na pilha de munição, as ações valem para o pacote mais vazio (o primeiro).
+            const i = pilha[0]
+            const item = ficha.itens[i]
+            const quantidade = pilha.length
+            const expandido = itemAberto === i
+            const municao = municaoDoItem(item.nome)
+            // Pacote de munição: ataques com a contagem ligada; cenas (ou disparo) sem ela.
+            const cheio = municao ? (ficha.regraMunicao ? municao.tiros : (municao.duracao?.quantidade ?? 0)) : 0
+            const total = cheio * quantidade
+            const restante = municao ? pilha.reduce((soma, idx) => soma + restanteDoPacote(ficha.itens[idx], municao, ficha.regraMunicao), 0) : 0
+            const espacos = pilha.reduce((soma, idx) => soma + espacosDoItem(ficha.itens[idx]), 0)
+            const unidade = ficha.regraMunicao
+              ? ({ Flechas: 'flecha', Foguete: 'foguete', Combustível: 'carga' }[municao?.nome ?? ''] ?? 'bala')
+              : (municao?.duracao?.unidade ?? '')
+            const temDetalhes = !!item.descricao || !!item.modificacoes?.length
+            return (
+              <li key={i} className="overflow-hidden rounded-lg border border-border bg-muted/20">
+                <CabecalhoHabilidade
+                  marcas={[item.tipo, `Cat. ${categoriaEfetiva(item)}`, `${espacos} esp.`].filter((m): m is string => Boolean(m))}
+                  acoes={
+                    <div className="flex shrink-0 gap-0.5 self-start">
+                      <button
+                        type="button"
+                        onClick={() => setEditandoItem(i)}
+                        className="flex h-8 w-8 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={`Editar ${item.nome}: modificações e categoria`}
+                        title="Modificações e categoria"
+                      >
+                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeItem(i)}
+                        className="flex h-8 w-8 items-center justify-center rounded text-muted-foreground hover:bg-red-500/10 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-label={quantidade > 1 ? `Remover um pacote de ${item.nome}` : `Remover ${item.nome}`}
+                        title={quantidade > 1 ? 'Remover um pacote' : 'Remover'}
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  }
                 >
-                  {CATEGORIAS.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-                <span className="text-xs text-muted-foreground">{item.espacos} esp</span>
-                <button type="button" onClick={() => removeItem(i)} className="text-xs text-muted-foreground hover:text-red-400" aria-label={`Remover ${item.nome}`}>
-                  ✕
-                </button>
-              </span>
-            </li>
-          ))}
-        </ul>
+                  <button
+                    type="button"
+                    onClick={() => setItemAberto(expandido ? null : i)}
+                    aria-expanded={expandido}
+                    disabled={!temDetalhes}
+                    className="flex items-center gap-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className={nomeDoRitual}>
+                      {item.nome}
+                      {quantidade > 1 && ` ×${quantidade}`}
+                    </span>
+                    {temDetalhes && (
+                      <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${expandido ? 'rotate-180' : ''}`} aria-hidden="true" />
+                    )}
+                  </button>
+                </CabecalhoHabilidade>
 
-        <form onSubmit={addItem} className={`${adicionar} mt-3 flex flex-wrap gap-2`}>
-          <input name="nome" placeholder="Item" required className={`${campo} min-w-0 flex-[2_1_8rem]`} />
-          <input name="descricao" placeholder="Descrição" className={`${campo} min-w-0 flex-[3_1_8rem]`} />
-          <select name="categoria" defaultValue="0" aria-label="Categoria" className={`${campo} w-14`}>
-            {CATEGORIAS.map((c) => (
-              <option key={c} value={c}>{c}</option>
-            ))}
-          </select>
-          <input name="espacos" type="number" step="0.5" min={0} placeholder="Esp" defaultValue={1} aria-label="Espaços" className={`${campo} w-14`} />
-          <button type="submit" aria-label="Adicionar item" className="min-h-8 rounded bg-muted px-3 py-1 text-xs hover:bg-accent">+</button>
-        </form>
-        <button
-          type="button"
-          onClick={() => setCatalogoAberto(true)}
-          className="mt-2 min-h-8 w-full rounded border border-border px-3 py-1 text-xs text-foreground hover:bg-accent"
-        >
-          Escolher do catálogo
-        </button>
+                {!!item.modificacoes?.length && !expandido && (
+                  <div className="flex flex-wrap gap-1.5 p-3">
+                    {item.modificacoes.map((m) => (
+                      <span key={m.nome} className={`rounded-md border px-2 py-1 text-xs font-semibold ${m.maldicao ? 'border-purple-500/50 bg-purple-500/15 text-purple-600 dark:text-purple-300' : 'border-border bg-muted/40 text-foreground dark:text-slate-100'}`}>
+                        {m.nome}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {municao && (
+                  <div className="flex items-center gap-3 p-3 text-xs font-semibold text-foreground dark:text-slate-100">
+                    {ficha.regraMunicao || municao.duracao ? (
+                      <>
+                        <span className="shrink-0 tabular-nums">
+                          {restante}/{total} {unidade}
+                          {total > 1 ? 's' : ''}
+                        </span>
+                        <Cartuchos tipo={municao.nome} restantes={restante} total={total} />
+                        {!ficha.regraMunicao && municao.duracao && (
+                          <button type="button" onClick={() => gastarCena(i, restanteDoPacote(item, municao, false))} className="min-h-7 shrink-0 rounded border border-primary px-2 hover:bg-primary/10">
+                            Gastar {municao.duracao.unidade}
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <span>Dura a missão</span>
+                    )}
+                  </div>
+                )}
+
+                {expandido && (
+                  <div className="space-y-3 border-t border-border p-3 text-[13px] leading-relaxed text-foreground dark:text-slate-100">
+                    {item.descricao && (
+                      <section>
+                        <Etiqueta>Descrição</Etiqueta>
+                        <p className="whitespace-pre-line">{item.descricao}</p>
+                      </section>
+                    )}
+                    {!!item.modificacoes?.length && (
+                      <section>
+                        <Etiqueta>Modificações</Etiqueta>
+                        <ul className="space-y-1.5">
+                          {item.modificacoes.map((m) => (
+                            <li key={m.nome} className="rounded-md border border-border bg-muted/40 px-2.5 py-1.5 leading-snug">
+                              <strong className="block">{m.nome}</strong>
+                              {m.efeito}
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
       </section>
+
+      {editandoItem !== null && ficha.itens[editandoItem] && (
+        <EditorDeItem
+          item={ficha.itens[editandoItem]}
+          onMudar={(novo) => update({ itens: ficha.itens.map((x, idx) => (idx === editandoItem ? novo : x)) })}
+          onFechar={() => setEditandoItem(null)}
+        />
+      )}
 
       {catalogoAberto && (
         <SeletorCatalogo
           titulo="Catálogo de itens"
+          grade
           carregar={catalogoItens}
           filtro={() => true}
           grupo={(i) => i.tipo ?? 'geral'}
-          jaTem={(i) => ficha.itens.some((x) => x.nome === i.nome)}
+          jaTem={() => false}
+          quantidade={(i) => ficha.itens.filter((x) => x.nome === i.nome).length}
           onEscolher={addDoCatalogo}
           onFechar={() => setCatalogoAberto(false)}
+          indicador={
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-live="polite">
+              <div className="min-w-40 flex-1">
+                <p className="mb-1 flex justify-between text-xs text-foreground dark:text-slate-100">
+                  <span className="font-semibold uppercase tracking-wider">Carga</span>
+                  <span className={`font-bold tabular-nums ${carga.situacao === 'normal' ? 'text-foreground' : carga.situacao === 'excedido' ? 'text-red-400' : 'text-amber-400'}`}>
+                    {carga.usados} / {carga.limite} espaços
+                  </span>
+                </p>
+                <EspacosDeCarga ocupantes={ocupantes} usados={carga.usados} limite={carga.limite} />
+              </div>
+              <dl className="flex gap-1.5" aria-label={`Limite de itens por categoria (${patente.nome})`}>
+                {contagem.map(({ cat, usados, limite }) => (
+                  <div key={cat} className={`rounded-md border px-2 py-1 text-center ${usados > limite ? 'border-destructive text-destructive' : 'border-border'}`}>
+                    <dt className="text-[10px] font-semibold text-foreground dark:text-slate-100">Cat. {cat}</dt>
+                    <dd className="text-xs font-bold tabular-nums">{usados}/{limite}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          }
         />
       )}
     </div>

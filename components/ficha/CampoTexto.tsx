@@ -15,7 +15,7 @@ interface Props {
 export default function CampoTexto({ rotulo, valor, onChange, linhas = 4, dica, maxLength, desabilitado, className = '' }: Props) {
   return (
     <label className={`flex min-w-0 flex-col gap-1 ${className}`}>
-      <span className="text-[11px] font-semibold uppercase leading-none tracking-wider text-muted-foreground">{rotulo}</span>
+      <span className="text-[11px] font-semibold uppercase leading-none tracking-wider text-foreground dark:text-slate-100">{rotulo}</span>
       <textarea
         rows={linhas}
         maxLength={maxLength}

@@ -22,8 +22,7 @@ async function fetchAll() {
   }
   const safeLog = async (r: Response, label: string) => {
     if (r.ok) return r.json()
-    const body = await r.text().catch(() => '')
-    console.error(`[fetchAll] ${label} ${r.status}`, body.slice(0, 200))
+    console.error(`[fetchAll] ${label} ${r.status}`)
     return []
   }
 

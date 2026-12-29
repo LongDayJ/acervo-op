@@ -19,6 +19,8 @@ export type ModoMonte = 'somar' | 'maior'
 export interface ResultadoFormula {
   tipo: 'formula'
   formula: string
+  /** Título no lugar da fórmula (ex.: "Dano: Acha"). */
+  rotulo?: string
   dados: number[]
   bonus: number
   total: number

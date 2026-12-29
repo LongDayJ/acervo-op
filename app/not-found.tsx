@@ -5,7 +5,9 @@ export const metadata = { title: 'Página não encontrada' }
 const ATALHOS = [
   { href: '/rituais', rotulo: 'Rituais' },
   { href: '/poderes', rotulo: 'Poderes' },
+  { href: '/armas', rotulo: 'Armas' },
   { href: '/equipamentos', rotulo: 'Equipamentos' },
+  { href: '/modificacoes', rotulo: 'Modificações' },
   { href: '/ameacas', rotulo: 'Ameaças' },
 ]
 

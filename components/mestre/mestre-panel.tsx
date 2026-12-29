@@ -1320,7 +1320,6 @@ function UsuariosTab({ usuarios: initial, roles, currentUserId, canManageUsers }
       const data = { name: form.name.trim(), surname: form.surname.trim() || undefined, email: form.email.trim(), password: form.password, roleId: form.roleId ? Number(form.roleId) : undefined }
       start(async () => {
         try {
-          console.info('[mestre-panel] Chamando createUsuario com:', form)
           await createUsuario(data)
           console.info('[mestre-panel] Usuário criado com sucesso, atualizando estado')
           setUsuarios((prev) => [...prev, {

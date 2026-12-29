@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { deleteFicha, shareFicha, unshareFicha } from '@/actions/fichas'
@@ -11,9 +11,11 @@ import { FichaProvider, useFicha } from './FichaContext'
 import { RollProvider } from './RollContext'
 import IniciativaSync from './IniciativaSync'
 import { ModoJogoProvider, useModoJogo } from './JogoContext'
+import { ModoFocoProvider, useModoFoco } from './FocoContext'
 import { EdicaoProvider, useEdicao } from './EdicaoContext'
 import DiceTray, { DicePanel } from './DiceTray'
 import { BotaoHistorico, PainelHistorico, RollToast } from './RollToast'
+import RetratoObs from './RetratoObs'
 import HeaderSection from './sections/HeaderSection'
 import { AtributosCard, DefesaCard, NotasCard, RecursosCard } from './sections/StatsSection'
 import PericiaSection from './sections/PericiaSection'
@@ -22,15 +24,18 @@ import RituaisSection from './sections/RituaisSection'
 import { ArmasSection, ItensSection } from './sections/EquipSection'
 import SanSection from './sections/SanSection'
 import ConfiguracaoFicha from './ConfiguracaoFicha'
+import ExportarPdf, { type AvisoDeExportacao } from './ExportarPdf'
 import AparenciaSection from './sections/AparenciaSection'
 
-type Tab = 'combate' | 'habilidades' | 'rituais'
+type Tab = 'combate' | 'habilidades' | 'rituais' | 'inventario' | 'descricao'
 
 const TABS: { key: Tab; label: string }[] = [
   { key: 'combate', label: 'Combate' },
   { key: 'habilidades', label: 'Habilidades' },
   { key: 'rituais', label: 'Rituais' },
 ]
+/** No modo foco não há 4ª coluna: inventário e descrição viram abas. */
+const TABS_FOCO: typeof TABS = [...TABS, { key: 'inventario', label: 'Inventário' }, { key: 'descricao', label: 'Descrição' }]
 
 function SaveBadge() {
   const { saveStatus, salvarAgora } = useFicha()
@@ -74,21 +79,44 @@ const travavel = 'm-0 min-w-0 border-0 p-0'
 /* 40x40: alvo de toque confortavel (Lei de Fitts) e foco visivel */
 const botaoIcone =
   'flex h-9 w-9 items-center justify-center rounded text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+const itemDoMenu =
+  'flex min-h-10 w-full items-center gap-3 rounded px-2 text-left text-sm text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }: Omit<Acesso, 'temAvatar'>) {
   const { ficha, saveStatus, erroSalvar } = useFicha()
   const { jogo } = useModoJogo()
+  const { foco, alternar: alternarFoco } = useModoFoco()
+  const [menuAberto, setMenuAberto] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
   const { editando, alternar: alternarEdicao } = useEdicao()
   const [tab, setTab] = useState<Tab>('combate')
   const [abaLateral, setAbaLateral] = useState<'inventario' | 'descricao'>('inventario')
   const [configAberta, setConfigAberta] = useState(false)
   const [historicoAberto, setHistoricoAberto] = useState(false)
+  const [avisoPdf, setAvisoPdf] = useState<AvisoDeExportacao | null>(null)
   const [shareUrl, setShareUrl] = useState<string | null>(
     ficha.shareToken ? `${window.location.origin}/fichas/public/${ficha.shareToken}` : null,
   )
   const router = useRouter()
   const campanha = campanhas.find((c) => c.id === ficha.campanhaId) ?? null
   const { pedir, dialogo } = useConfirmacao()
+
+  // Clique fora ou Esc fecham o menu. O conteúdo segue montado (só escondido) para não perder o estado.
+  useEffect(() => {
+    if (!menuAberto) return
+    const fora = (e: MouseEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuAberto(false)
+    }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuAberto(false)
+    }
+    document.addEventListener('mousedown', fora)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('mousedown', fora)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [menuAberto])
 
   async function handleShare() {
     const { shareToken } = await shareFicha(ficha.id)
@@ -120,19 +148,23 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
     combate: ficha.armas.length,
     habilidades: ficha.poderesClasse.length,
     rituais: totalRituais,
+    inventario: ficha.itens.length,
   }
+  const abasDaTela = foco ? TABS_FOCO : TABS
+  // Ao sair do foco numa aba que só existe nele, volta para Combate.
+  const abaAtiva: Tab = abasDaTela.some((t) => t.key === tab) ? tab : 'combate'
 
   /** Setas, Home e End movem entre abas (padrao WAI-ARIA tabs). */
   function teclaAba(e: React.KeyboardEvent, i: number) {
     let alvo = -1
-    if (e.key === 'ArrowRight') alvo = (i + 1) % TABS.length
-    else if (e.key === 'ArrowLeft') alvo = (i - 1 + TABS.length) % TABS.length
+    if (e.key === 'ArrowRight') alvo = (i + 1) % abasDaTela.length
+    else if (e.key === 'ArrowLeft') alvo = (i - 1 + abasDaTela.length) % abasDaTela.length
     else if (e.key === 'Home') alvo = 0
-    else if (e.key === 'End') alvo = TABS.length - 1
+    else if (e.key === 'End') alvo = abasDaTela.length - 1
     if (alvo < 0) return
     e.preventDefault()
-    setTab(TABS[alvo].key)
-    document.getElementById(`aba-${TABS[alvo].key}`)?.focus()
+    setTab(abasDaTela[alvo].key)
+    document.getElementById(`aba-${abasDaTela[alvo].key}`)?.focus()
   }
 
   // Inventário e Descrição (aparência, transtornos e notas) dividem a última coluna, em abas.
@@ -175,7 +207,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
         </div>
         <fieldset id={`${idBase}-painel`} role="tabpanel" aria-labelledby={`${idBase}-aba-${abaLateral}`} disabled={!podeEditar} className={`${travavel} mt-2 space-y-4`}>
           {abaLateral === 'inventario' ? (
-            <ItensSection />
+            <ItensSection catalogoArmas={catalogoArmas} />
           ) : (
             <>
               <AparenciaSection ehDono={ehDono} podeEditar={podeEditar} campanhas={campanhas} />
@@ -188,14 +220,110 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
     )
   }
 
+  /** Ações da ficha: só ícones na barra, ou com nome dentro do menu do modo foco. */
+  const acoes = (emMenu: boolean) => {
+    const classe = emMenu ? itemDoMenu : botaoIcone
+    const nome = (texto: string) => (emMenu ? texto : undefined)
+    return (
+      <>
+        <BotaoHistorico
+          aberto={historicoAberto}
+          onAlternar={() => {
+            setHistoricoAberto((v) => !v)
+            setMenuAberto(false)
+          }}
+          className={classe}
+          rotulo={nome('Histórico de rolagens')}
+        />
+        {ehDono && (
+          <button
+            type="button"
+            onClick={shareUrl ? handleUnshare : handleShare}
+            title={shareUrl ? 'Descompartilhar' : 'Compartilhar'}
+            aria-label={shareUrl ? 'Descompartilhar ficha' : 'Compartilhar ficha'}
+            aria-pressed={shareUrl !== null}
+            className={`${classe} ${shareUrl ? 'text-primary' : ''}`}
+          >
+            <Icone>
+              <circle cx="18" cy="5" r="3" />
+              <circle cx="6" cy="12" r="3" />
+              <circle cx="18" cy="19" r="3" />
+              <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+            </Icone>
+            {nome(shareUrl ? 'Descompartilhar' : 'Compartilhar')}
+          </button>
+        )}
+        {ehDono && <RetratoObs fichaId={ficha.id} className={classe} rotulo={nome('Retrato para o OBS')} />}
+        <ExportarPdf jogador={donoNome} className={classe} rotulo={nome('Imprimir (PDF)')} onAviso={setAvisoPdf} />
+        {podeEditar && (
+          <button
+            type="button"
+            onClick={() => {
+              alternarEdicao()
+              setMenuAberto(false)
+            }}
+            disabled={jogo}
+            aria-pressed={editando}
+            title={jogo ? 'Desligue o modo de jogo para editar' : editando ? 'Terminar a edição dos atributos e perícias' : 'Editar os valores dos atributos e o atributo de cada perícia'}
+            aria-label="Editar atributos e perícias"
+            className={`${classe} disabled:opacity-40 ${editando ? 'bg-primary text-primary-foreground hover:bg-primary' : ''}`}
+          >
+            <Icone>
+              <path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5z" />
+            </Icone>
+            {nome(editando ? 'Terminar edição' : 'Editar atributos e perícias')}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            setConfigAberta(true)
+            setMenuAberto(false)
+          }}
+          title="Configurações"
+          aria-label="Abrir configurações da ficha"
+          aria-haspopup="dialog"
+          className={classe}
+        >
+          <Icone>
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+          </Icone>
+          {nome('Configurações')}
+        </button>
+        {ehDono && (
+          <button
+            type="button"
+            onClick={() => {
+              setMenuAberto(false)
+              handleDelete()
+            }}
+            title="Excluir ficha"
+            aria-label="Excluir ficha"
+            className={`${classe} ${emMenu ? 'mt-1 border-t border-border' : 'ml-3 border-l border-border pl-3'} text-red-400`}
+          >
+            <Icone>
+              <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+            </Icone>
+            {nome('Excluir ficha')}
+          </button>
+        )}
+      </>
+    )
+  }
+
   return (
     <main className="w-full px-2 py-3">
       <div className="mb-2 flex items-center justify-between gap-2">
         <Link
           href={ficha.campanhaId ? `/campanhas/${ficha.campanhaId}` : '/fichas'}
-          className="inline-flex min-h-8 items-center text-sm text-muted-foreground hover:text-foreground"
+          title={ficha.campanhaId ? 'Voltar para a campanha' : 'Voltar para Fichas'}
+          aria-label={ficha.campanhaId ? 'Voltar para a campanha' : 'Voltar para Fichas'}
+          className={`${botaoIcone} shrink-0`}
         >
-          ← {ficha.campanhaId ? 'Campanha' : 'Fichas'}
+          <Icone>
+            <path d="m15 18-6-6 6-6" />
+          </Icone>
         </Link>
         <div className="flex min-w-0 items-center gap-3">
           <p className="min-w-0 truncate text-sm text-muted-foreground">
@@ -210,70 +338,43 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
           </p>
         <div className="flex shrink-0 items-center gap-0.5">
           <SaveBadge />
-          <BotaoHistorico aberto={historicoAberto} onAlternar={() => setHistoricoAberto((v) => !v)} className={botaoIcone} />
-          {ehDono && (
-            <button
-              type="button"
-              onClick={shareUrl ? handleUnshare : handleShare}
-              title={shareUrl ? 'Descompartilhar' : 'Compartilhar'}
-              aria-label={shareUrl ? 'Descompartilhar ficha' : 'Compartilhar ficha'}
-              aria-pressed={shareUrl !== null}
-              className={`${botaoIcone} ${shareUrl ? 'text-primary' : ''}`}
-            >
-              <Icone>
-                <circle cx="18" cy="5" r="3" />
-                <circle cx="6" cy="12" r="3" />
-                <circle cx="18" cy="19" r="3" />
-                <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
-              </Icone>
-            </button>
-          )}
-          <button type="button" onClick={() => window.print()} title="Imprimir" aria-label="Imprimir ficha" className={botaoIcone}>
-            <Icone>
-              <path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-              <rect x="6" y="14" width="12" height="8" />
-            </Icone>
-          </button>
-          {podeEditar && (
-            <button
-              type="button"
-              onClick={alternarEdicao}
-              disabled={jogo}
-              aria-pressed={editando}
-              title={jogo ? 'Desligue o modo de jogo para editar' : editando ? 'Terminar a edição dos atributos e perícias' : 'Editar os valores dos atributos e o atributo de cada perícia'}
-              aria-label="Editar atributos e perícias"
-              className={`${botaoIcone} disabled:opacity-40 ${editando ? 'bg-primary text-primary-foreground hover:bg-primary' : ''}`}
-            >
-              <Icone>
-                <path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5z" />
-              </Icone>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setConfigAberta(true)}
-            title="Configurações"
-            aria-label="Abrir configurações da ficha"
-            aria-haspopup="dialog"
-            className={botaoIcone}
-          >
-            <Icone>
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
-            </Icone>
-          </button>
-          {ehDono && (
-            <button type="button" onClick={handleDelete} title="Excluir ficha" aria-label="Excluir ficha" className={`${botaoIcone} ml-3 border-l border-border pl-3 text-red-400`}>
-              <Icone>
-                <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
-              </Icone>
-            </button>
+          {foco ? (
+            <>
+              <button type="button" onClick={alternarFoco} aria-pressed className="mx-1 h-9 rounded border border-primary bg-primary px-3 text-sm font-semibold text-primary-foreground">
+                Sair do foco
+              </button>
+              <div ref={menuRef} className="relative">
+                <button type="button" onClick={() => setMenuAberto((v) => !v)} aria-expanded={menuAberto} aria-label="Mais ações" title="Mais ações" className={botaoIcone}>
+                  <Icone>
+                    <circle cx="5" cy="12" r="1" />
+                    <circle cx="12" cy="12" r="1" />
+                    <circle cx="19" cy="12" r="1" />
+                  </Icone>
+                </button>
+                <div hidden={!menuAberto} className="absolute right-0 top-full z-40 mt-1 w-64 rounded-md border border-border bg-card p-1 shadow-2xl">
+                  {acoes(true)}
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={alternarFoco}
+                aria-pressed={false}
+                title="Mostra menos coisa na tela"
+                className="mx-1 h-9 rounded border border-primary px-3 text-sm font-semibold text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Modo foco
+              </button>
+              {acoes(false)}
+            </>
           )}
         </div>
         </div>
       </div>
       <div className="text-foreground">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-6 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] xl:grid-cols-3 2xl:grid-cols-4">
+        <div className={`grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-6 xl:grid-cols-3 ${foco ? 'lg:grid-cols-2' : 'lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] 2xl:grid-cols-4'}`}>
           {/* Coluna 1: identificação, atributos, recursos e defesa */}
           <div className="min-w-0 space-y-4">
             <h2 className="border-b-2 border-primary px-2 py-1 text-center text-base font-bold uppercase tracking-wider text-foreground">Agente</h2>
@@ -283,6 +384,9 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
             <fieldset disabled={!podeEditar} className={`${travavel} space-y-4`}>
               <AtributosCard />
               <RecursosCard />
+            </fieldset>
+            <fieldset disabled={!podeEditar || jogo} className={travavel}>
+              <DefesaCard />
             </fieldset>
           </div>
 
@@ -298,6 +402,17 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
             {saveStatus === 'error' && erroSalvar && (
               <p role="alert" className="rounded border border-red-900/60 bg-red-950/40 px-2 py-1.5 text-xs text-red-300">
                 Não salvou: {erroSalvar}
+              </p>
+            )}
+            {avisoPdf && (
+              <p
+                role={avisoPdf.erro ? 'alert' : 'status'}
+                className={`flex items-start justify-between gap-2 rounded border px-2 py-1.5 text-xs ${
+                  avisoPdf.erro ? 'border-red-900/60 bg-red-950/40 text-red-300' : 'border-primary/50 bg-primary/10 text-primary'
+                }`}
+              >
+                {avisoPdf.texto}
+                <button type="button" onClick={() => setAvisoPdf(null)} aria-label="Fechar aviso">✕</button>
               </p>
             )}
             {shareUrl && (
@@ -328,9 +443,9 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
             </div>
 
             <div role="tablist" aria-label="Seções da ficha" className="flex flex-wrap gap-x-1 border-b border-border">
-              {TABS.map((t, i) => {
+              {abasDaTela.map((t, i) => {
                 const n = contagem[t.key]
-                const ativa = tab === t.key
+                const ativa = abaAtiva === t.key
                 return (
                   <button
                     key={t.key}
@@ -354,25 +469,26 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
               })}
             </div>
 
-            <fieldset id="painel-aba" role="tabpanel" aria-labelledby={`aba-${tab}`} disabled={!podeEditar} className={`${travavel} space-y-4`}>
-              {tab === 'combate' && (
+            <fieldset id="painel-aba" role="tabpanel" aria-labelledby={`aba-${abaAtiva}`} disabled={!podeEditar} className={`${travavel} space-y-4`}>
+              {abaAtiva === 'combate' && <ArmasSection catalogo={catalogoArmas} />}
+              {abaAtiva === 'habilidades' && <PoderesSection />}
+              {abaAtiva === 'rituais' && <RituaisSection />}
+              {abaAtiva === 'inventario' && <ItensSection catalogoArmas={catalogoArmas} />}
+              {abaAtiva === 'descricao' && (
                 <>
-                  <fieldset disabled={!podeEditar || jogo} className={travavel}>
-                    <DefesaCard />
-                  </fieldset>
-                  <ArmasSection catalogo={catalogoArmas} />
+                  <AparenciaSection ehDono={ehDono} podeEditar={podeEditar} campanhas={campanhas} />
+                  <SanSection />
+                  <NotasCard />
                 </>
               )}
-              {tab === 'habilidades' && <PoderesSection />}
-              {tab === 'rituais' && <RituaisSection />}
             </fieldset>
 
             {/* Até 2xl o inventário fica sob as abas; em telas largas vira a 4ª coluna. */}
-            <div className="2xl:hidden">{abasLaterais('lateral-a')}</div>
+            {!foco && <div className="2xl:hidden">{abasLaterais('lateral-a')}</div>}
           </div>
 
           {/* Coluna 4 (telas largas): inventário e descrição em abas, por último */}
-          <div className="hidden min-w-0 2xl:block">{abasLaterais('lateral-b')}</div>
+          {!foco && <div className="hidden min-w-0 2xl:block">{abasLaterais('lateral-b')}</div>}
         </div>
       </div>
 
@@ -380,7 +496,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
       <DiceTray />
       <RollToast />
       <IniciativaSync />
-      <PainelHistorico aberto={historicoAberto} onFechar={() => setHistoricoAberto(false)} />
+      <PainelHistorico aberto={historicoAberto} onFechar={() => setHistoricoAberto(false)} podeLimpar={ficha.campanhaId === null} />
       {dialogo}
     </main>
   )
@@ -398,6 +514,7 @@ export default function FichaEditor({
   return (
     <FichaProvider initialFicha={initialFicha}>
       <ModoJogoProvider>
+      <ModoFocoProvider>
         <EdicaoProvider>
         <RollProvider>
           <AvatarProvider temAvatarInicial={temAvatar}>
@@ -405,6 +522,7 @@ export default function FichaEditor({
           </AvatarProvider>
         </RollProvider>
         </EdicaoProvider>
+      </ModoFocoProvider>
       </ModoJogoProvider>
     </FichaProvider>
   )

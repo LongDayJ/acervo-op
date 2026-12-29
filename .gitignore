@@ -25,3 +25,6 @@ build/
 Thumbs.db
 *.log
 npm-debug.log*
+
+# arte de terceiros dos retratos do OBS: uso pessoal, não versionar
+/public/retrato/

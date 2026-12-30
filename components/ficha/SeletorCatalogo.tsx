@@ -11,6 +11,7 @@ import { ROMANOS } from '@/components/ritual-detail'
 import { FundoDoElemento, texturaDoElemento } from './texturas-de-ritual'
 import { CabecalhoHabilidade } from './HabilidadeVisual'
 import { comElemento, type ElementoDeComponente } from '@/lib/componentes'
+import { comPericia, lerItemDePericia } from '@/lib/kit'
 import { Icone, iconeDaArmaPorNome, iconeDoEquipamentoPorNome } from './EspacosDeCarga'
 
 interface Props {
@@ -28,6 +29,8 @@ interface Props {
   onRemover?: (i: ItemCatalogo, elemento?: string) => void
   /** Quando informado, dá para adicionar repetido: mostra quantos já há, sem bloquear. */
   quantidade?: (i: ItemCatalogo) => number
+  /** Nome (já com a perícia) que a ficha não pode receber: a opção aparece desligada. */
+  indisponivel?: (nome: string) => boolean
   onEscolher: (i: ItemCatalogo) => void
   onFechar: () => void
   /** Cartões com painel ao lado em vez de lista (rituais já vêm assim). */
@@ -62,7 +65,7 @@ const NOME_SOBRE_FUNDO = 'break-words [overflow-wrap:anywhere] font-serif text-l
  * Modal para escolher itens do acervo do site (poderes). A lista é baixada ao abrir. Dá para
  * adicionar vários sem fechar; o que a ficha já tem aparece marcado.
  */
-export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem, onEscolher, onFechar, indicador, quantidade, elementosNaFicha, onRemover, grade = false }: Props) {
+export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem, onEscolher, onFechar, indicador, quantidade, elementosNaFicha, onRemover, indisponivel, grade = false }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const listaRef = useRef<HTMLDivElement>(null)
   const [lista, setLista] = useState<ItemCatalogo[] | null>(null)
@@ -248,10 +251,10 @@ export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem
         disabled={ja && !podeRemover}
         onClick={() => {
           if (ja) onRemover?.(i)
-          else if (i.elementos) setEscolhendo(escolhendo === onde ? null : onde)
+          else if (i.elementos || lerItemDePericia(i.nome)) setEscolhendo(escolhendo === onde ? null : onde)
           else onEscolher(i)
         }}
-        aria-expanded={i.elementos && !ja ? escolhendo === onde : undefined}
+        aria-expanded={(i.elementos || lerItemDePericia(i.nome)) && !ja ? escolhendo === onde : undefined}
         aria-label={ja ? (podeRemover ? `Remover ${i.nome} da ficha` : `${i.nome}: já está na ficha`) : `Adicionar ${i.nome}`}
         title={ja ? (podeRemover ? 'Remover da ficha' : 'Já está na ficha') : 'Adicionar'}
         className={`group/acao flex h-10 w-10 shrink-0 items-center justify-center rounded-full border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
@@ -329,6 +332,41 @@ export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem
     )
   }
 
+  /** Kit mostra um desenho por perícia; a vestimenta, com muitas, só os nomes. */
+  function escolhaDePericia(i: ItemCatalogo) {
+    const item = lerItemDePericia(i.nome)
+    if (!item) return null
+    const comDesenho = item.pericias.length <= 4
+    return (
+      <div role="group" aria-label="Escolha a perícia" className={`mt-2 grid gap-1.5 ${comDesenho ? 'grid-cols-4' : 'max-h-44 grid-cols-3 overflow-y-auto pr-1'}`}>
+        {item.pericias.map((p, n) => (
+          <button
+            key={p}
+            type="button"
+            autoFocus={n === 0}
+            disabled={indisponivel?.(comPericia(i.nome, p))}
+            title={indisponivel?.(comPericia(i.nome, p)) ? `Já existe ${i.nome.toLowerCase()} de ${p}` : undefined}
+            // O clique não pode abrir o painel do cartão.
+            onClick={(evento) => {
+              evento.stopPropagation()
+              setEscolhendo(null)
+              onEscolher({ ...i, nome: comPericia(i.nome, p) })
+            }}
+            aria-label={`Adicionar ${i.nome} de ${p}`}
+            className="flex min-h-8 min-w-0 flex-col items-center justify-center gap-1 rounded-md border border-primary/50 px-1 py-1.5 text-[11px] font-bold text-foreground hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:border-border disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-foreground"
+          >
+            {comDesenho && (
+              <span className="[&>svg]:h-9 [&>svg]:w-9" aria-hidden="true">
+                <Icone icone={iconeDoEquipamentoPorNome(comPericia(i.nome, p)) ?? 'geral'} />
+              </span>
+            )}
+            <span className="max-w-full truncate">{p}</span>
+          </button>
+        ))}
+      </div>
+    )
+  }
+
   /** Cabeçalho do cartão e do painel: ritual mostra círculo e símbolo; habilidade, tipo e elemento. */
   function cabecalho(i: ItemCatalogo, onde: string, nome: ReactNode, acoes: ReactNode, tamanho: number, naGrade: boolean) {
     if (i.circulo === undefined) {
@@ -372,6 +410,7 @@ export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem
               ))}
             </div>
           )}
+          {escolhendo === onde && escolhaDePericia(i)}
         </CabecalhoHabilidade>
       )
     }

@@ -1,13 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { atualizarCombate, criarCombate, excluirCombate, listarCombates, rolarIniciativa } from '@/actions/combates'
+import { atualizarCombate, criarCombate, excluirCombate, listarCombates, marcarCondicao, rolarIniciativa } from '@/actions/combates'
 import { useConfirmacao } from '@/components/ConfirmDialog'
 import IconeD20 from '@/components/ficha/IconeD20'
 import FichaMiniPainel from './FichaMiniPainel'
 import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, secaoTitulo } from '@/components/ui-classes'
 import type { CondicaoCatalogo, Combate, ParticipanteCombate, RolagemIniciativa } from '@/lib/types'
 import { repetirComAbaVisivel } from '@/lib/repetir-com-aba-visivel'
+import { soDoJogador } from '@/lib/combate-da-ficha'
 
 /** Sugestões quando o catálogo de condições ainda está vazio. O campo é livre: vale qualquer texto. */
 const CONDICOES_PADRAO = [
@@ -20,6 +21,13 @@ const SALVAR_APOS_MS = 700
 const ATUALIZAR_JOGADOR_MS = 8000
 
 /** Maior iniciativa age primeiro. O sort é estável: empate mantém a ordem em que foram inseridos. */
+/** Copia só o que o jogador marcou; o resto continua como está na tela do mestre. */
+function comMarcasDoJogador(combate: Combate, novo: Combate | undefined): Combate {
+  if (!novo) return combate
+  const marcas = new Map(novo.participantes.map((p) => [p.id, p.condicoesJogador]))
+  return { ...combate, participantes: combate.participantes.map((p) => ({ ...p, condicoesJogador: marcas.get(p.id) })) }
+}
+
 function ordenar(lista: ParticipanteCombate[]): ParticipanteCombate[] {
   return [...lista].sort((a, b) => b.iniciativa - a.iniciativa)
 }
@@ -52,6 +60,8 @@ export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoe
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const atual = combates.find((c) => c.id === selecionado) ?? null
+  // Um combate ativo por campanha (a API também recusa).
+  const emAndamento = combates.find((c) => c.ativo) ?? null
 
   const recarregar = useCallback(async () => {
     const r = await listarCombates(campanhaId)
@@ -66,6 +76,17 @@ export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoe
   useEffect(() => {
     void recarregar()
   }, [recarregar])
+
+  // O mestre não recarrega a lista (perderia o que está digitando): só busca o que os jogadores marcaram.
+  useEffect(() => {
+    if (!ehMestre) return
+    return repetirComAbaVisivel(async () => {
+      const res = await fetch(`/api/campanhas/${campanhaId}/combates`, { cache: 'no-store' }).catch(() => null)
+      if (!res?.ok) return
+      const novos = (await res.json()) as Combate[]
+      setCombates((lista) => lista.map((c) => comMarcasDoJogador(c, novos.find((n) => n.id === c.id))))
+    }, ATUALIZAR_JOGADOR_MS)
+  }, [ehMestre, campanhaId])
 
   // Jogadores veem o combate andar: atualiza sozinho.
   useEffect(() => {
@@ -82,11 +103,13 @@ export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoe
     if (!r.ok) {
       setErro(r.error)
       setStatus('idle')
+      // Reabertura recusada: desfaz o que a tela já mostrava.
+      if (p.patch.ativo) void recarregar()
       return
     }
     setErro(null)
     setStatus(pendente.current ? 'salvando' : 'salvo')
-  }, [campanhaId])
+  }, [campanhaId, recarregar])
 
   // Não perde a edição ao sair da aba.
   useEffect(() => {
@@ -116,6 +139,13 @@ export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoe
       turnoAtual = Math.max(0, lista.findIndex((p) => p.id === idDoTurno))
     }
     editar({ participantes: lista, turnoAtual })
+  }
+
+  async function tirarDoJogador(pid: string, nome: string) {
+    if (!atual) return
+    const r = await marcarCondicao(campanhaId, atual.id, pid, nome, false)
+    if (!r.ok) return setErro(r.error)
+    setCombates((lista) => lista.map((c) => (c.id === r.data.id ? comMarcasDoJogador(c, r.data) : c)))
   }
 
   async function rolar(pid: string) {
@@ -232,9 +262,10 @@ export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoe
             <input type="checkbox" checked={incluirAgentes} onChange={(e) => setIncluirAgentes(e.target.checked)} />
             Incluir os agentes da campanha
           </label>
-          <button type="submit" disabled={criando || !novoNome.trim()} className={btnPrimary}>
+          <button type="submit" disabled={criando || !novoNome.trim() || emAndamento !== null} className={btnPrimary}>
             Criar combate
           </button>
+          {emAndamento && <p className="w-full text-xs text-muted-foreground">Encerre o combate “{emAndamento.nome}” para criar outro.</p>}
         </form>
       )}
 
@@ -280,8 +311,10 @@ export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoe
           condicoes={condicoes}
           podeRolar={(p) => p.tipo === 'agente' && p.fichaId !== undefined && (ehMestre || minhasFichaIds.includes(p.fichaId))}
           onRolar={(pid) => void rolar(pid)}
+          onTirarDoJogador={(pid, nome) => void tirarDoJogador(pid, nome)}
           rolando={rolando}
           rolagem={rolagem}
+          podeReabrir={emAndamento === null}
         />
       )}
       {dialogo}
@@ -292,6 +325,9 @@ export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoe
 // ——— Painel de um combate ———
 
 interface PainelProps {
+  /** false quando já há um combate ativo. */
+  podeReabrir: boolean
+  onTirarDoJogador: (participanteId: string, nome: string) => void
   combate: Combate
   ehMestre: boolean
   status: 'idle' | 'salvando' | 'salvo'
@@ -309,7 +345,7 @@ interface PainelProps {
   rolagem: { participanteId: string; r: RolagemIniciativa } | null
 }
 
-function Painel({ combate, ehMestre, status, onEditar, onParticipante, onRemover, onAdicionarInimigo, onProximo, onAnterior, onExcluir, condicoes, podeRolar, onRolar, rolando, rolagem }: PainelProps) {
+function Painel({ combate, ehMestre, status, onEditar, onParticipante, onRemover, onAdicionarInimigo, onProximo, onAnterior, onExcluir, condicoes, podeRolar, onRolar, rolando, rolagem, podeReabrir, onTirarDoJogador }: PainelProps) {
   const [nome, setNome] = useState('')
   const [iniciativa, setIniciativa] = useState('0')
   const [pv, setPv] = useState('10')
@@ -363,7 +399,13 @@ function Painel({ combate, ehMestre, status, onEditar, onParticipante, onRemover
             <button type="button" className={btnPrimary} onClick={onProximo} disabled={!combate.ativo || vivos === 0}>
               Próximo turno →
             </button>
-            <button type="button" className={btnGhost} onClick={() => onEditar({ ativo: !combate.ativo })}>
+            <button
+              type="button"
+              className={btnGhost}
+              onClick={() => onEditar({ ativo: !combate.ativo })}
+              disabled={!combate.ativo && !podeReabrir}
+              title={!combate.ativo && !podeReabrir ? 'Encerre o combate ativo antes de reabrir este' : undefined}
+            >
               {combate.ativo ? 'Encerrar' : 'Reabrir'}
             </button>
             <button type="button" className={btnDanger} onClick={onExcluir}>
@@ -405,6 +447,7 @@ function Painel({ combate, ehMestre, status, onEditar, onParticipante, onRemover
               ativo={combate.ativo && i === combate.turnoAtual}
               ehMestre={ehMestre}
               descricoes={descricoes}
+              onTirarDoJogador={(nome) => onTirarDoJogador(p.id, nome)}
               onEditar={(patch) => onParticipante(p.id, patch)}
               onRemover={() => onRemover(p.id)}
               podeRolar={podeRolar(p)}
@@ -443,7 +486,9 @@ function LinhaParticipante({
   rolagem,
   selecionado,
   onSelecionar,
+  onTirarDoJogador,
 }: {
+  onTirarDoJogador: (nome: string) => void
   p: ParticipanteCombate
   ativo: boolean
   ehMestre: boolean
@@ -568,6 +613,16 @@ function LinhaParticipante({
             {c}
             {ehMestre && (
               <button type="button" onClick={() => onEditar({ condicoes: p.condicoes.filter((x) => x !== c) })} aria-label={`Remover condição ${c} de ${p.nome}`} className="text-muted-foreground hover:text-red-400">
+                ✕
+              </button>
+            )}
+          </span>
+        ))}
+        {soDoJogador(p).map((c) => (
+          <span key={c} title={`Marcada pelo jogador. ${descricoes.get(c.toLowerCase()) ?? ''}`} className="inline-flex items-center gap-1 rounded-full border border-amber-500/60 bg-amber-500/10 px-2 py-0.5 text-xs text-foreground">
+            {c}
+            {ehMestre && (
+              <button type="button" onClick={() => onTirarDoJogador(c)} aria-label={`Remover condição ${c} de ${p.nome}`} className="text-muted-foreground hover:text-red-400">
                 ✕
               </button>
             )}

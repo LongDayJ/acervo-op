@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Resultado } from '@/lib/dice'
 import { useRoll } from './RollContext'
+import Dado3D from './Dado3D'
 
 const TEMPO_DO_TOAST_MS = 6000
-const DURACAO_DA_ROLAGEM_MS = 700
+const DURACAO_DA_ROLAGEM_MS = 1100
 const TROCA_DE_NUMERO_MS = 60
 
 function titulo(r: Resultado): string {
@@ -47,12 +48,16 @@ function critico(r: Resultado): Critico {
 
 const COR_DO_TOTAL = { acerto: 'text-emerald-500', falha: 'text-red-500' } as const
 const BORDA_DO_CRITICO = { acerto: 'border-emerald-500', falha: 'border-red-500' } as const
+const COR_DO_DADO = { acerto: 'border-white text-emerald-600', falha: 'border-white text-red-600' } as const
 
 /** Número só de enfeite enquanto o dado gira; o resultado já foi sorteado em lib/dice. */
 function numeroDeEnfeite(r: Resultado): number {
   const teto = r.tipo === 'pericia' ? 20 : Math.max(20, r.total)
   return Math.floor(Math.random() * teto) + 1
 }
+
+/** Quando cada resultado começou a rolar. */
+const inicios = new WeakMap<Resultado, number>()
 
 /**
  * Devolve o número a mostrar enquanto o dado "rola", ou null quando já parou.
@@ -67,7 +72,10 @@ function useRolagem(r: Resultado, animar: boolean): number | null {
   useEffect(() => {
     if (!rolando) return
     const troca = setInterval(() => setNumero(numeroDeEnfeite(r)), TROCA_DE_NUMERO_MS)
-    const fim = setTimeout(() => setNumero(null), DURACAO_DA_ROLAGEM_MS)
+    // O fim conta do primeiro início: se o efeito rodar de novo, a rolagem não recomeça.
+    const inicio = inicios.get(r) ?? Date.now()
+    inicios.set(r, inicio)
+    const fim = setTimeout(() => setNumero(null), Math.max(0, inicio + DURACAO_DA_ROLAGEM_MS - Date.now()))
     return () => {
       clearInterval(troca)
       clearTimeout(fim)
@@ -79,7 +87,7 @@ function useRolagem(r: Resultado, animar: boolean): number | null {
 
 function Hexagono({ girando }: { girando: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true" className={`shrink-0 text-primary ${girando ? 'animate-dado-girando' : ''}`}>
+    <svg viewBox="0 0 24 24" width="60" height="44" aria-hidden="true" className={`shrink-0 text-primary ${girando ? 'animate-dado-girando' : ''}`}>
       <polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="currentColor" />
     </svg>
   )
@@ -94,7 +102,17 @@ function Cartao({ r, onFechar, animar = false }: { r: Resultado; onFechar?: () =
 
   return (
     <div aria-busy={rolando} className={`relative flex items-center gap-3 border ${borda} bg-card py-3 pl-3 shadow-xl ${onFechar ? 'pr-9' : 'pr-3'}`}>
-      <Hexagono girando={rolando} />
+      {r.tipo === 'pericia' ? (
+        // Teste de d20: o dado mostra o que valeu; os descartados seguem no texto.
+        <Dado3D
+          numero={r.escolhido}
+          rolando={rolando}
+          duracaoMs={DURACAO_DA_ROLAGEM_MS}
+          className={tipoDeCritico ? COR_DO_DADO[tipoDeCritico] : 'border-primary-foreground text-primary'}
+        />
+      ) : (
+        <Hexagono girando={rolando} />
+      )}
       <div className="min-w-0 flex-1">
         <p className="line-clamp-2 break-words text-base font-bold leading-snug text-foreground">{titulo(r)}</p>
         <p className={`mt-1 break-words text-xs font-semibold text-muted-foreground ${rolando ? 'invisible' : ''}`}>{detalhe(r)}</p>

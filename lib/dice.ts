@@ -49,9 +49,18 @@ export function rolarDado(lados: number): number {
  * Teste de perícia: 1d20 por ponto de atributo-base, fica o maior.
  * Atributo 0: rola 2d20 e fica o menor. Soma o bônus da perícia.
  */
-export function rolarPericia(nome: string, atributo: number, bonus: number): ResultadoPericia {
-  const quantidade = atributo > 0 ? Math.min(atributo, 20) : 2
-  const modo: ModoPericia = atributo > 0 ? 'maior' : 'menor'
+/**
+ * Quantos d20 o teste rola. A penalidade tira dados do atributo; sobrando 0, rola como atributo 0
+ * (dois, fica o pior), e cada dado abaixo disso soma mais um. Regra da mesa.
+ */
+export function dadosDoTeste(atributo: number, penalidade = 0): { quantidade: number; modo: ModoPericia } {
+  const dados = atributo - penalidade
+  if (dados >= 1) return { quantidade: Math.min(dados, 20), modo: 'maior' }
+  return { quantidade: Math.min(2 - dados, 20), modo: 'menor' }
+}
+
+export function rolarPericia(nome: string, atributo: number, bonus: number, penalidade = 0): ResultadoPericia {
+  const { quantidade, modo } = dadosDoTeste(atributo, penalidade)
   const dados = Array.from({ length: quantidade }, () => rolarDado(20))
   const escolhido = modo === 'maior' ? Math.max(...dados) : Math.min(...dados)
   return { tipo: 'pericia', nome, dados, modo, escolhido, bonus, total: escolhido + bonus }

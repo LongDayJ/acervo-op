@@ -5,7 +5,7 @@
 import { useState, type FormEvent } from 'react'
 import { ChevronDown, Pencil, Trash2 } from 'lucide-react'
 import { Etiqueta } from '@/components/catalogo/catalogo-base'
-import { CAMPOS, ModificacoesEmTexto, RitualSymbol, ROMANOS } from '@/components/ritual-detail'
+import { CAMPOS, DescricaoSobreFundo, ModificacoesSobreFundo, RitualSymbol, ROMANOS } from '@/components/ritual-detail'
 import type { Ritual, RitualFichaItem } from '@/lib/types'
 import { lerRitual, montarDescricaoDoRitual, type DadoDoRitual } from '@/lib/ritual-da-ficha'
 import { FundoDoElemento, texturaDoElemento } from './texturas-de-ritual'
@@ -87,13 +87,8 @@ export default function CartaoRitual({ ritual, circulo, simbolo, modificacoes, o
               </dl>
             </section>
           )}
-          {descricao && (
-            <section className="border-t border-white/25 pt-3">
-              <Etiqueta>Descrição</Etiqueta>
-              <p className="whitespace-pre-line break-words">{descricao}</p>
-            </section>
-          )}
-          {modificacoes.length > 0 && <ModificacoesEmTexto modificacoes={modificacoes} />}
+          {descricao && <DescricaoSobreFundo texto={descricao} />}
+          {modificacoes.length > 0 && <ModificacoesSobreFundo modificacoes={modificacoes} />}
           <div className="flex justify-between gap-2">
             <button type="button" onClick={onRemover} aria-label={`Remover ${ritual.nome}`} className={`${botaoDiscreto} border-white/70 bg-black/40 text-white hover:bg-black/60`}>
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

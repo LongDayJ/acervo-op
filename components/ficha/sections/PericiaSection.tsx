@@ -8,6 +8,7 @@ import {
   grauDaPericia,
   penalidadeDeCarga,
   totalDaPericia,
+  bonusDeVestimenta,
   valorAtributo,
   type Atributo,
   type Grau,
@@ -16,6 +17,8 @@ import { ORDEM_ATRIBUTOS } from '@/lib/criacao'
 import IconeD20 from '../IconeD20'
 import { useFicha } from '../FichaContext'
 import { useRoll } from '../RollContext'
+import { useCondicoes } from '../CondicoesContext'
+import { dadosDoTeste } from '@/lib/dice'
 import { useModoJogo } from '../JogoContext'
 import { useEdicao } from '../EdicaoContext'
 import { useModoFoco } from '../FocoContext'
@@ -40,6 +43,7 @@ const COR_LINHA: Record<Grau, string> = {
 export default function PericiaSection() {
   const { ficha, update } = useFicha()
   const { rolarPericia } = useRoll()
+  const { efeitos } = useCondicoes()
   const { jogo } = useModoJogo()
   const { editando } = useEdicao()
   const [busca, setBusca] = useState('')
@@ -98,30 +102,35 @@ export default function PericiaSection() {
               const attr = valorAtributo(ficha, atributo)
               const total = totalDaPericia(ficha, nome)
               const penalidade = penalidadeDeCarga(ficha, nome)
-              const bloqueada = somenteTreinada && grau === 0
-              const dados = attr > 0 ? `${attr}d20` : '2d20 (menor)'
+              // Rola mesmo sem treino: quem decide se pode é a mesa. O aviso fica no título.
+              const semTreino = somenteTreinada && grau === 0
+              const condicao = efeitos.dados({ atributo, pericia: nome })
+              const teste = dadosDoTeste(attr, condicao.valor)
+              const dados = `${teste.quantidade}d20${teste.modo === 'menor' ? ' (menor)' : ''}`
+              const avisoDeCondicao = condicao.valor ? ` −${condicao.valor}d20 ${condicao.causa}` : ''
               const sinal = `${total >= 0 ? '+' : '−'}${Math.abs(total)}`
-              const avisoDeCarga = penalidade ? ` (inclui ${penalidade} de carga)` : ''
-              const rolar = () => rolarPericia(nome, attr, total)
+              const vestimenta = bonusDeVestimenta(ficha, nome)
+              const incluidos = [vestimenta ? `+${vestimenta} de vestimenta` : '', penalidade ? `${penalidade} de carga` : ''].filter(Boolean).join(' e ')
+              const avisoDoTotal = incluidos ? `Inclui ${incluidos}` : undefined
+              const rolar = () => rolarPericia(`${nome}${avisoDeCondicao}`, attr, total, condicao.valor)
 
               return (
                 <tr
                   key={nome}
                   // Na visão simples a linha toda rola; o botão do d20 segue sendo o caminho do teclado.
-                  onClick={detalhada || bloqueada ? undefined : rolar}
-                  className={`${COR_LINHA[grau]} ${detalhada || bloqueada ? '' : 'cursor-pointer hover:bg-accent'}`}
+                  onClick={detalhada ? undefined : rolar}
+                  className={`${COR_LINHA[grau]} ${detalhada ? '' : 'cursor-pointer hover:bg-accent'}`}
                 >
                   <td className="py-[2px] pr-1">
                     <button
                       type="button"
-                      disabled={bloqueada}
                       onClick={(e) => {
                         e.stopPropagation()
                         rolar()
                       }}
-                      title={bloqueada ? 'Exige treinamento' : `Rolar ${dados} ${total >= 0 ? '+' : '−'} ${Math.abs(total)}`}
+                      title={`Rolar ${dados} ${total >= 0 ? '+' : '−'} ${Math.abs(total)}${semTreino ? ' (exige treinamento)' : ''}`}
                       aria-label={`Rolar ${nome}`}
-                      className="rounded p-1.5 text-inherit hover:bg-accent disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
+                      className="rounded p-1.5 text-inherit hover:bg-accent"
                     >
                       <IconeD20 size={18} />
                     </button>
@@ -131,6 +140,11 @@ export default function PericiaSection() {
                     {somenteTreinada && <span title="Somente treinada" className="ml-0.5 align-super text-xs">*</span>}
                     {carga && <span title="Sofre penalidade de carga" className="ml-0.5 align-super text-xs">+</span>}
                     {grau > 0 && <span className="sr-only"> (treinada)</span>}
+                    {condicao.valor > 0 && (
+                      <span title={`${condicao.causa}: ${dados}`} className="ml-1 whitespace-nowrap text-xs font-bold text-amber-700 dark:text-amber-400">
+                        −{condicao.valor}d20
+                      </span>
+                    )}
                   </td>
                   <td className="py-[2px] text-center text-sm text-muted-foreground">
                     {editando ? (
@@ -187,7 +201,7 @@ export default function PericiaSection() {
                   </td>
                   <td
                     className={`py-[2px] pl-1 text-center text-base font-bold ${penalidade ? 'text-amber-400' : ''}`}
-                    title={`${dados} ${sinal}${avisoDeCarga}`}
+                    title={`${dados} ${sinal}${avisoDoTotal ? ` (${avisoDoTotal.toLowerCase()})` : ''}`}
                   >
                     {sinal}
                   </td>
@@ -195,15 +209,9 @@ export default function PericiaSection() {
                   ) : (
                     <td
                       className={`whitespace-nowrap py-[2px] pl-1 pr-2 text-right text-base font-bold tabular-nums ${penalidade ? 'text-amber-400' : ''}`}
-                      title={penalidade ? `Inclui ${penalidade} de carga` : undefined}
+                      title={avisoDoTotal}
                     >
-                      {bloqueada ? (
-                        <span className="text-xs font-normal text-muted-foreground">só treinada</span>
-                      ) : (
-                        <>
-                          {attr > 0 ? `${attr}d20` : <>2d20 <span className="text-xs font-normal">menor</span></>} {sinal}
-                        </>
-                      )}
+                        {teste.quantidade}d20{teste.modo === 'menor' && <span className="text-xs font-normal"> menor</span>} {sinal}
                     </td>
                   )}
                 </tr>

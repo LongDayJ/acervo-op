@@ -322,13 +322,22 @@ const VISUAIS: Record<TemaDeRetrato, (cena: Cena) => ReactNode> = {
   },
 }
 
-export function Campanha({ campanha, retrato, foto }: { campanha: TemaDeRetrato; retrato: Retrato; foto: string | null }) {
+interface CampanhaProps {
+  campanha: TemaDeRetrato
+  retrato: Retrato
+  foto: string | null
+  /** Desenhado por cima da área da foto de cada tema (a rolagem de dado). */
+  naFoto?: ReactNode
+}
+
+export function Campanha({ campanha, retrato, foto, naFoto }: CampanhaProps) {
   const { largura, altura } = TEMAS_DE_RETRATO[campanha]
   const nome = retrato.nome?.trim() || 'Sem nome'
   const caido = retrato.pv.max > 0 && retrato.pv.atual <= 0
 
   const desenharFoto: Cena['foto'] = (em, { mascara, filtro, sobre } = {}) => (
     // O brilho fica por fora da máscara, senão ela o cortaria.
+    <>
     <div style={{ ...area(em), zIndex: 3, filter: filtro }}>
       <div className={`relative h-full w-full ${caido ? '' : 'respira'}`} style={{ ...mascara, filter: caido ? 'grayscale(1) brightness(0.3)' : undefined, transition: 'filter 2s' }}>
         {foto ? (
@@ -339,6 +348,8 @@ export function Campanha({ campanha, retrato, foto }: { campanha: TemaDeRetrato;
         {sobre}
       </div>
     </div>
+    {naFoto && <div style={{ ...area(em), zIndex: 20 }}>{naFoto}</div>}
+    </>
   )
 
   return (

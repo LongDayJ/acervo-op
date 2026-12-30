@@ -111,6 +111,8 @@ export async function catalogoItens(): Promise<ActionResult<ItemCatalogo[]>> {
       tipo: i.tipo,
       categoria: i.categoria,
       espacos: i.espacos,
+      // Item amaldiçoado de um elemento: dá o fundo do cabeçalho no catálogo.
+      ...(i.elemento ? { elemento: i.elemento } : {}),
       ...(lerComponente(i.nome)?.elemento === null ? { elementos: [...ELEMENTOS_DE_COMPONENTE] } : {}),
       rotulo: `${i.tipo} · categoria ${i.categoria} · ${i.espacos} esp.`,
       filtros: { Categoria: i.categoria, Espaços: String(i.espacos), ...(i.elemento ? { Elemento: i.elemento } : {}) },

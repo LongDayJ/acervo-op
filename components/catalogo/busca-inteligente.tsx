@@ -20,6 +20,8 @@ export interface GrupoBusca {
   opcoes: OpcaoFiltro[]
   selecionados: string[]
   onAlternar: (v: string) => void
+  /** Só sugestão na busca: o botão é outro, passado como filtro extra. */
+  semBotao?: boolean
 }
 
 interface Sugestao {

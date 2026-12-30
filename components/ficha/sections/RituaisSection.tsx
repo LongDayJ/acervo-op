@@ -2,10 +2,13 @@
 
 import { useConfirmacao } from '@/components/ConfirmDialog'
 import { useEffect, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { Search } from 'lucide-react'
+import { GiSecretBook } from 'react-icons/gi'
+import FiltroDeRituais from '@/components/FiltroDeRituais'
 import { useFicha } from '../FichaContext'
 import type { RituaisData, RitualFichaItem } from '@/lib/types'
 import SeletorCatalogo from '../SeletorCatalogo'
+import { limitePePorRodada } from '@/lib/ficha-rules'
 import { catalogoRituais, type ItemCatalogo } from '@/actions/catalogo'
 import CartaoRitual, { type RitualEditado } from '../CartaoRitual'
 import { lerRitual } from '@/lib/ritual-da-ficha'
@@ -29,6 +32,8 @@ function varianteDaFicha(variantes: string[], elementos: string[]): string | nul
   return elementos.find((e) => variantes.includes(e)) ?? (variantes.includes('') ? '' : variantes[0])
 }
 
+const CIRCULO = 'url(/elementos/circulo.png) center / contain no-repeat'
+
 export default function RituaisSection() {
   const { pedir, dialogo } = useConfirmacao()
   const { ficha, update } = useFicha()
@@ -36,6 +41,14 @@ export default function RituaisSection() {
   const [manual, setManual] = useState(false)
 
   const total = CIRCULOS.reduce((n, c) => n + ficha.rituais[c.key].length, 0)
+
+  const [busca, setBusca] = useState('')
+  // Livro: 10 + limite de PE + Presença. Poderes que aumentam a DT não entram.
+  const dt = 10 + limitePePorRodada(ficha) + ficha.pre
+
+  const [elementos, setElementos] = useState<string[]>([])
+  const [circulos, setCirculos] = useState<number[]>([])
+  const alternarNa = <T,>(lista: T[], v: T): T[] => (lista.includes(v) ? lista.filter((x) => x !== v) : [...lista, v])
 
   // A ficha guarda só nome e texto: símbolo e modificações vêm do acervo, pelo nome do ritual.
   const [acervo, setAcervo] = useState<ReadonlyMap<string, Acervo>>(new Map())
@@ -81,71 +94,129 @@ export default function RituaisSection() {
     setManual(false)
   }
 
+  // O índice é o da lista gravada: editar e remover continuam certos com o filtro ligado.
+  const todos = CIRCULOS.flatMap(({ key }) =>
+    ficha.rituais[key].map((r, i) => ({ key, i, r, elementos: lerRitual(r.descricao ?? '').elementos })),
+  )
+  const termo = busca.trim().toLowerCase()
+  const visiveis = todos.filter(
+    (v) =>
+      (!termo || v.r.nome.toLowerCase().includes(termo)) &&
+      (elementos.length === 0 || v.elementos.some((e) => elementos.includes(e))) &&
+      (circulos.length === 0 || circulos.includes(Number(v.key.slice(1)))),
+  )
+  type Entrada = (typeof todos)[number]
+  function cartao({ key, i, r, elementos: doRitual }: Entrada) {
+    const doAcervo = acervo.get(r.nome.trim().toLowerCase())
+    const variante = doAcervo ? varianteDaFicha(doAcervo.variantes, doRitual) : null
+    return (
+      // O nome entra na chave para o "aberto" não passar ao vizinho quando um é removido.
+      <CartaoRitual
+        key={`${key}-${i}-${r.nome}`}
+        ritual={r}
+        circulo={Number(key.slice(1))}
+        simbolo={doAcervo && variante !== null ? { slug: doAcervo.slug, variante } : null}
+        modificacoes={doAcervo?.modificacoes ?? []}
+        onSalvar={(editado) => salvarRitual(key, i, editado)}
+        onRemover={() => pedir({ titulo: `Remover o ritual ${r.nome}?`, confirmar: 'Remover', perigo: true, aoConfirmar: () => removeRitual(key, i) })}
+      />
+    )
+  }
+
+  // Os botões ficam na linha do primeiro círculo à vista; sem nenhum, numa linha própria.
+  const primeiro = CIRCULOS.find((c) => visiveis.some((v) => v.key === c.key))?.key
+
+  const acoes = (
+    <div className="flex shrink-0 items-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => setManual((v) => !v)}
+        aria-expanded={manual}
+        className="min-h-10 rounded px-3 text-sm font-semibold text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        Criar ritual
+      </button>
+      <button
+        type="button"
+        onClick={() => setCatalogo(true)}
+        className="flex min-h-10 items-center gap-2 rounded border border-primary px-3 text-sm font-semibold text-foreground hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <GiSecretBook className="h-6 w-6 text-primary" aria-hidden="true" />
+        Catálogo
+      </button>
+    </div>
+  )
+
+  const formulario = manual && (
+    <form onSubmit={criarRitual} className="grid gap-2 rounded border border-dashed border-border p-3">
+      <input name="nome" placeholder="Nome do ritual" aria-label="Nome do ritual" required autoFocus className={campo} />
+      <select name="circulo" aria-label="Círculo" className={campo}>
+        {CIRCULOS.map((c) => (
+          <option key={c.key} value={c.key}>{c.label}</option>
+        ))}
+      </select>
+      <textarea name="descricao" placeholder="Descrição (opcional)" aria-label="Descrição" rows={3} className={campo} />
+      <button type="submit" className="min-h-9 rounded bg-muted text-xs font-semibold text-foreground hover:bg-accent">
+        Adicionar ritual
+      </button>
+    </form>
+  )
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-end gap-1.5">
-        <button
-          type="button"
-          onClick={() => setManual((v) => !v)}
-          aria-expanded={manual}
-          className="min-h-8 rounded-full px-3 text-xs font-semibold text-muted-foreground hover:bg-accent hover:text-foreground"
-        >
-          Criar ritual
-        </button>
-        <button
-          type="button"
-          onClick={() => setCatalogo(true)}
-          className="flex min-h-8 items-center gap-1 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90"
-        >
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          Catálogo
-        </button>
-      </div>
-
-      {manual && (
-        <form onSubmit={criarRitual} className="grid gap-2 rounded border border-dashed border-border p-3">
-          <input name="nome" placeholder="Nome do ritual" aria-label="Nome do ritual" required autoFocus className={campo} />
-          <select name="circulo" aria-label="Círculo" className={campo}>
-            {CIRCULOS.map((c) => (
-              <option key={c.key} value={c.key}>{c.label}</option>
-            ))}
-          </select>
-          <textarea name="descricao" placeholder="Descrição (opcional)" aria-label="Descrição" rows={3} className={campo} />
-          <button type="submit" className="min-h-9 rounded bg-muted text-xs font-semibold text-foreground hover:bg-accent">
-            Adicionar ritual
-          </button>
-        </form>
-      )}
-
+    <div className="-mt-2 space-y-4">
       {total === 0 && (
         <p className="rounded-lg border border-dashed border-border py-6 text-center text-sm text-muted-foreground">Nenhum ritual aprendido.</p>
       )}
 
-      {CIRCULOS.filter((c) => ficha.rituais[c.key].length > 0).map(({ key, label }) => (
-        <section key={key} aria-label={label}>
-          <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            {label} <span className="tabular-nums">({ficha.rituais[key].length})</span>
-          </h2>
-          <ul className="space-y-2">
-            {ficha.rituais[key].map((r, i) => {
-              const doAcervo = acervo.get(r.nome.trim().toLowerCase())
-              const variante = doAcervo ? varianteDaFicha(doAcervo.variantes, lerRitual(r.descricao ?? '').elementos) : null
-              return (
-                // O nome entra na chave para o "aberto" não passar ao vizinho quando um é removido.
-                <CartaoRitual
-                  key={`${i}-${r.nome}`}
-                  ritual={r}
-                  circulo={Number(key.slice(1))}
-                  simbolo={doAcervo && variante !== null ? { slug: doAcervo.slug, variante } : null}
-                  modificacoes={doAcervo?.modificacoes ?? []}
-                  onSalvar={(editado) => salvarRitual(key, i, editado)}
-                  onRemover={() => pedir({ titulo: `Remover o ritual ${r.nome}?`, confirmar: 'Remover', perigo: true, aoConfirmar: () => removeRitual(key, i) })}
-                />
-              )
-            })}
-          </ul>
-        </section>
-      ))}
+      {total > 0 && (
+        <div className="space-y-2">
+          <p title="10 + limite de PE + Presença" className="relative flex h-28 items-center gap-4 overflow-hidden rounded-lg border border-border px-4 text-foreground">
+            {/* O desenho vira máscara: a cor acompanha o tema. */}
+            <span aria-hidden="true" className="absolute -right-8 -top-12 h-52 w-52 bg-current opacity-25" style={{ mask: CIRCULO, WebkitMask: CIRCULO }} />
+            <span className="relative text-6xl font-black leading-none tabular-nums">{dt}</span>
+            <span className="relative text-sm font-extrabold uppercase tracking-[0.18em]">DT de ritual</span>
+          </p>
+          <label className="flex min-h-12 items-center gap-2 rounded border border-border bg-background px-2 focus-within:ring-1 focus-within:ring-ring">
+            <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar ritual" aria-label="Buscar ritual" className="min-w-0 flex-1 bg-transparent text-xs text-foreground focus:outline-none" />
+          </label>
+          <FiltroDeRituais
+            cheio
+            elementos={elementos}
+            onElemento={(v) => setElementos((l) => alternarNa(l, v))}
+            circulos={circulos}
+            onCirculo={(v) => setCirculos((l) => alternarNa(l, v))}
+          />
+        </div>
+      )}
+
+      {!primeiro && (
+        <>
+          <div className="flex justify-end">{acoes}</div>
+          {formulario}
+        </>
+      )}
+
+      {total > 0 && visiveis.length === 0 && (
+        <p className="rounded-lg border border-dashed border-border py-6 text-center text-sm text-muted-foreground">Nenhum ritual com esse filtro.</p>
+      )}
+
+      {CIRCULOS.map(({ key, label }) => {
+          const doCirculo = visiveis.filter((v) => v.key === key)
+          if (doCirculo.length === 0) return null
+          return (
+            <section key={key} aria-label={label}>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  {label} <span className="tabular-nums">({doCirculo.length})</span>
+                </h2>
+                {key === primeiro && acoes}
+              </div>
+              {key === primeiro && manual && <div className="mb-2">{formulario}</div>}
+              <ul className="space-y-2">{doCirculo.map(cartao)}</ul>
+            </section>
+          )
+        })}
 
       {catalogo && (
         <SeletorCatalogo

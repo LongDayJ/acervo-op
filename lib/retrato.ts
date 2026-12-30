@@ -15,6 +15,8 @@ export interface Retrato {
   temAvatar: boolean
   /** Nulo quando a ficha não está em campanha. */
   emCombate: boolean | null
+  /** Último teste recente com d20; `id` muda a cada rolagem. */
+  rolagem?: { id: string; dado: number; bonus: number } | null
 }
 
 export const TOKEN_DO_RETRATO = /^[a-f0-9]{64}$/

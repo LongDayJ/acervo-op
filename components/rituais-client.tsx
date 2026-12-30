@@ -4,11 +4,12 @@ import { useMemo, useState } from 'react'
 import { cn, getElementStyle } from '@/lib/utils'
 import { CatalogoBase, ordenacaoDe, type ColunaCatalogo } from '@/components/catalogo/catalogo-base'
 import { RitualDetail } from '@/components/ritual-detail'
+import FiltroDeRituais from '@/components/FiltroDeRituais'
 import { alternar, lista, soValidos, type ParamsIniciais } from '@/lib/catalogo-url'
 import type { Ritual } from '@/lib/types'
 
 // 'livro' é a ordem de publicação: aparece como a ordenação da coluna Fonte.
-const ORDENS = ['livro', 'livro-desc', 'nome', 'nome-desc', 'circulo-asc', 'circulo-desc'] as const
+const ORDENS = ['livro', 'livro-desc', 'nome', 'nome-desc', 'circulo-asc', 'circulo-desc', 'elemento', 'elemento-desc'] as const
 type Ordem = (typeof ORDENS)[number]
 
 interface Props {
@@ -41,6 +42,9 @@ export function RituaisClient({ rituais, circles, elementos, inicial }: Props) {
       if (ordem === 'nome-desc') return nome(b, a)
       if (ordem === 'circulo-asc') return a.circulo - b.circulo || nome(a, b)
       if (ordem === 'circulo-desc') return b.circulo - a.circulo || nome(a, b)
+      const elemento = () => a.elementos.join().localeCompare(b.elementos.join(), 'pt-BR')
+      if (ordem === 'elemento') return elemento() || nome(a, b)
+      if (ordem === 'elemento-desc') return -elemento() || nome(a, b)
       const livro = (a.fonte?.id ?? 0) - (b.fonte?.id ?? 0) || a.id - b.id
       return ordem === 'livro-desc' ? -livro : livro
     })
@@ -53,6 +57,7 @@ export function RituaisClient({ rituais, circles, elementos, inicial }: Props) {
     {
       rotulo: 'Elemento',
       className: 'w-24 sm:w-64 lg:w-24 xl:w-64',
+      ordenacao: ordenacaoDe(ordem, setOrdem, 'elemento', 'elemento-desc'),
       celula: (r) => (
         <span className="flex flex-wrap gap-1 py-1" title={r.elementos.join(', ')}>
           {r.elementos.map((e) => (
@@ -88,12 +93,14 @@ export function RituaisClient({ rituais, circles, elementos, inicial }: Props) {
       grupos={[
         {
           rotulo: 'Círculo',
+          semBotao: true,
           opcoes: circles.map((c) => ({ valor: c, rotulo: `${c}º`, contagem: rituais.filter((r) => String(r.circulo) === c).length })),
           selecionados: circulos,
           onAlternar: (v) => setCirculos((l) => alternar(l, v)),
         },
         {
           rotulo: 'Elemento',
+          semBotao: true,
           opcoes: elementos.map((e) => ({ valor: e, contagem: rituais.filter((r) => r.elementos.includes(e)).length, classeInativa: getElementStyle(e).filter, classeAtiva: getElementStyle(e).active })),
           selecionados: els,
           onAlternar: (v) => setEls((l) => alternar(l, v)),
@@ -105,6 +112,14 @@ export function RituaisClient({ rituais, circles, elementos, inicial }: Props) {
           onAlternar: (v) => setFontes((l) => alternar(l, v)),
         },
       ]}
+      filtrosExtras={
+        <FiltroDeRituais
+          elementos={els}
+          onElemento={(v) => setEls((l) => alternar(l, v))}
+          circulos={circulos.map(Number)}
+          onCirculo={(v) => setCirculos((l) => alternar(l, String(v)))}
+        />
+      }
       renderFicha={(r) => <RitualDetail ritual={r} />}
     />
   )

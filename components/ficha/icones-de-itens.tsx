@@ -67,6 +67,9 @@ import {
   GiLandMine,
   GiLantern,
   GiLaptop,
+  GiLockpicks,
+  GiSewingString,
+  GiFirstAidKit,
   GiLeatherArmor,
   GiLighter,
   GiLinkedRings,
@@ -163,6 +166,14 @@ const CENAS = {
   ),
 }
 
+/** Desenho próprio (a biblioteca não tem): notebook com um terminal aberto. */
+const NOTEBOOK_COM_TERMINAL = (
+  <svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true" className="h-6 w-6">
+    <path fillRule="evenodd" d="M8 8h48a3 3 0 0 1 3 3v35H5V11a3 3 0 0 1 3-3zm6 10-3 3 7 6-7 6 3 3 11-9zm14 16v4h18v-4z" />
+    <path d="M2 50h60l-3 6a3 3 0 0 1-2.7 2H7.7A3 3 0 0 1 5 56z" />
+  </svg>
+)
+
 export const DE_ITEM = {
   'catalisador de sangue': <GiTentacleHeart className="h-6 w-6" />,
   'catalisador de conhecimento': <GiGems className="h-6 w-6" />,
@@ -173,6 +184,10 @@ export const DE_ITEM = {
   'componentes ritualisticos de conhecimento': CENAS.conhecimento,
   'componentes ritualisticos de energia': CENAS.energia,
   'kit de pericia': <GiToolbox className="h-6 w-6" />,
+  'kit de pericia (crime)': <GiLockpicks className="h-6 w-6" />,
+  'kit de pericia (enganacao)': <GiSewingString className="h-6 w-6" />,
+  'kit de pericia (medicina)': <GiFirstAidKit className="h-6 w-6" />,
+  'kit de pericia (tecnologia)': NOTEBOOK_COM_TERMINAL,
   utensilio: <GiSpoon className="h-6 w-6" />,
   vestimenta: <GiTShirt className="h-6 w-6" />,
   'amuleto sagrado': <GiPrayerBeads className="h-6 w-6" />,

@@ -422,7 +422,10 @@ export interface ParticipanteCombate {
   pvAtual: number
   pvMax: number
   defesa?: number
+  /** Marcadas pelo mestre. */
   condicoes: string[]
+  /** Marcadas pelo jogador na ficha; só mudam pela rota própria. */
+  condicoesJogador?: string[]
   notas?: string
   /** Última rolagem de iniciativa (feita pelo servidor); alimenta o histórico da ficha. */
   rolagemIniciativa?: RolagemIniciativa & { em: string }

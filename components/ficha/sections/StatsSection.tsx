@@ -30,6 +30,8 @@ import {
 import type { FichaPersonagem } from '@/lib/types'
 import { useFicha } from '../FichaContext'
 import { useRoll } from '../RollContext'
+import { useCondicoes } from '../CondicoesContext'
+import { deslocamentoComCondicao } from '@/lib/condicoes-efeitos'
 
 const CAMPO_ATRIBUTO: Record<Atributo, 'agi' | 'forAttr' | 'intAttr' | 'pre' | 'vig'> = {
   agi: 'agi',
@@ -100,6 +102,7 @@ export function AtributosCard() {
   const { ficha, update } = useFicha()
   const { jogo } = useModoJogo()
   const { rolarPericia } = useRoll()
+  const { efeitos } = useCondicoes()
 
   return (
     <section className={painel} aria-label="Atributos">
@@ -113,7 +116,11 @@ export function AtributosCard() {
               atributo={a}
               valor={valor}
               travado={jogo}
-              onRolar={() => rolarPericia(`Teste de ${ATRIBUTO_NOME[a]}`, valor, 0)}
+              onRolar={() => {
+                const condicao = efeitos.dados({ atributo: a })
+                const aviso = condicao.valor ? ` −${condicao.valor}d20 ${condicao.causa}` : ''
+                rolarPericia(`Teste de ${ATRIBUTO_NOME[a]}${aviso}`, valor, 0, condicao.valor)
+              }}
               onValor={(novo) =>
                 update({
                   [campo]: novo,
@@ -433,8 +440,10 @@ export function RecursosCard() {
   // Fora da edição o campo mostra o valor já com a carga; ao digitar, volta o valor gravado.
   const [editandoDeslocamento, setEditandoDeslocamento] = useState(false)
   const deslocamento = deslocamentoAtual(ficha)
-  const textoDeslocamento = editandoDeslocamento ? ficha.deslocamento : deslocamento.texto
-  const metros = /(\d+(?:[.,]\d+)?)\s*m/i.exec(deslocamento.texto)
+  const condicaoDoPasso = useCondicoes().efeitos.deslocamento
+  const naMesa = condicaoDoPasso ? deslocamentoComCondicao(deslocamento.texto, condicaoDoPasso.tipo) : deslocamento.texto
+  const textoDeslocamento = editandoDeslocamento ? ficha.deslocamento : naMesa
+  const metros = /(\d+(?:[.,]\d+)?)\s*m/i.exec(naMesa)
   const quadrados = metros ? Math.round(Number(metros[1].replace(',', '.')) / 1.5) : null
 
   const pvAtual = ficha.pvAtual ?? ficha.pvMax
@@ -553,6 +562,9 @@ export function RecursosCard() {
                 <span title="Quadrados do mapa (1,5 m cada)">{quadrados}q</span>
               </>
             )}
+            {condicaoDoPasso && (
+              <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400">{condicaoDoPasso.causa}</span>
+            )}
             {deslocamento.penalidade !== 0 && (
               <span className="text-[10px] font-bold text-amber-500" title="Carga acima do limite: −3 m">
                 −3 carga
@@ -660,10 +672,12 @@ function Proficiencias() {
 export function DefesaCard() {
   const { ficha, update } = useFicha()
   const { editando } = useEdicao()
-  const total = defesaAtual(ficha)
+  const condicao = useCondicoes().efeitos.defesa
+  const total = defesaAtual(ficha) - condicao.valor
   const penalidade = penalidadeDeDefesa(ficha)
   const bloqueio = valorBloqueio(ficha)
-  const esquiva = valorEsquiva(ficha)
+  const semCondicao = valorEsquiva(ficha)
+  const esquiva = semCondicao === null ? null : semCondicao - condicao.valor
 
   /** Grava o bônus e o total juntos, para a coluna "defesa" da API acompanhar. */
   function setBonus(campo: 'defesaEquip' | 'defesaOutros', valor: number) {
@@ -713,6 +727,11 @@ export function DefesaCard() {
           <span>+</span>
           {bonusInput('defesaOutros', 'Outros')}
           {penalidade !== 0 && <span className="font-bold text-amber-400">− {-penalidade} carga</span>}
+          {condicao.valor !== 0 && (
+            <span className="font-bold text-amber-700 dark:text-amber-400">
+              − {condicao.valor} {condicao.causa}
+            </span>
+          )}
         </div>
       </div>
 

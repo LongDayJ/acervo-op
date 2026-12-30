@@ -5,10 +5,11 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { deleteFicha, shareFicha, unshareFicha } from '@/actions/fichas'
 import { useConfirmacao } from '@/components/ConfirmDialog'
-import type { ArmaCatalogo, CampanhaResumo, FichaPersonagem } from '@/lib/types'
+import type { ArmaCatalogo, CampanhaResumo, CondicaoCatalogo, FichaPersonagem } from '@/lib/types'
 import { AvatarProvider } from './AvatarContext'
 import { FichaProvider, useFicha } from './FichaContext'
 import { RollProvider } from './RollContext'
+import { enviarRolagemAoRetrato } from '@/actions/fichas'
 import IniciativaSync from './IniciativaSync'
 import { ModoJogoProvider, useModoJogo } from './JogoContext'
 import { ModoFocoProvider, useModoFoco } from './FocoContext'
@@ -19,6 +20,7 @@ import RetratoObs from './RetratoObs'
 import HeaderSection from './sections/HeaderSection'
 import { AtributosCard, DefesaCard, NotasCard, RecursosCard } from './sections/StatsSection'
 import CondicoesCard from './CondicoesCard'
+import { CondicoesProvider, useCondicoes } from './CondicoesContext'
 import PericiaSection from './sections/PericiaSection'
 import PoderesSection from './sections/PoderesSection'
 import RituaisSection from './sections/RituaisSection'
@@ -75,6 +77,8 @@ interface Acesso {
   donoNome: string | null
   campanhas: CampanhaResumo[]
   catalogoArmas?: ArmaCatalogo[]
+  elementosDosItens?: Record<string, string>
+  condicoes?: CondicaoCatalogo[]
 }
 
 /** fieldset disabled trava de uma vez todos os campos nativos (leitura do mestre). */
@@ -87,7 +91,7 @@ const botaoIcone =
 const itemDoMenu =
   'flex min-h-10 w-full items-center gap-3 rounded px-2 text-left text-sm text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }: Omit<Acesso, 'temAvatar'>) {
+function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas, elementosDosItens, condicoes = [] }: Omit<Acesso, 'temAvatar'>) {
   const { ficha, saveStatus, erroSalvar } = useFicha()
   const { jogo } = useModoJogo()
   const { foco, alternar: alternarFoco, colunas } = useModoFoco()
@@ -101,6 +105,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
   const [configAberta, setConfigAberta] = useState(false)
   const [historicoAberto, setHistoricoAberto] = useState(false)
   const [avisoPdf, setAvisoPdf] = useState<AvisoDeExportacao | null>(null)
+  const { receberDoCombate } = useCondicoes()
   const [shareUrl, setShareUrl] = useState<string | null>(
     ficha.shareToken ? `${window.location.origin}/fichas/public/${ficha.shareToken}` : null,
   )
@@ -213,7 +218,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
         {listaDeAbas('Inventário e descrição', idBase, abas, abaLateral, setAbaLateral)}
         <fieldset id={`${idBase}-painel`} role="tabpanel" aria-labelledby={`${idBase}-aba-${abaLateral}`} disabled={!podeEditar} className={`${travavel} mt-2 space-y-4`}>
           {abaLateral === 'inventario' ? (
-            <ItensSection catalogoArmas={catalogoArmas} />
+            <ItensSection catalogoArmas={catalogoArmas} elementosDosItens={elementosDosItens} />
           ) : (
             <>
               <AparenciaSection ehDono={ehDono} podeEditar={podeEditar} campanhas={campanhas} />
@@ -471,7 +476,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
             </div>
 
             <fieldset disabled={!podeEditar} className={travavel}>
-              <CondicoesCard fichaId={ficha.id} />
+              <CondicoesCard catalogo={condicoes} />
             </fieldset>
 
             <div role="tablist" aria-label="Seções da ficha" className="flex flex-wrap gap-x-1 border-b border-border">
@@ -501,7 +506,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
               {abaAtiva === 'combate' && <ArmasSection catalogo={catalogoArmas} />}
               {abaAtiva === 'habilidades' && <PoderesSection />}
               {abaAtiva === 'rituais' && <RituaisSection />}
-              {abaAtiva === 'inventario' && <ItensSection catalogoArmas={catalogoArmas} />}
+              {abaAtiva === 'inventario' && <ItensSection catalogoArmas={catalogoArmas} elementosDosItens={elementosDosItens} />}
               {abaAtiva === 'descricao' && (
                 <>
                   <AparenciaSection ehDono={ehDono} podeEditar={podeEditar} campanhas={campanhas} />
@@ -524,7 +529,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
       <ConfiguracaoFicha aberto={configAberta} onFechar={() => setConfigAberta(false)} podeEditar={podeEditar} regrasDaCampanha={campanha?.regras ?? null} />
       <DiceTray />
       <RollToast />
-      <IniciativaSync />
+      <IniciativaSync onCombate={receberDoCombate} />
       <PainelHistorico aberto={historicoAberto} onFechar={() => setHistoricoAberto(false)} podeLimpar={ficha.campanhaId === null} />
       {dialogo}
     </main>
@@ -539,15 +544,19 @@ export default function FichaEditor({
   donoNome,
   campanhas,
   catalogoArmas,
+  elementosDosItens,
+  condicoes,
 }: { initialFicha: FichaPersonagem } & Acesso) {
   return (
     <FichaProvider initialFicha={initialFicha}>
       <ModoJogoProvider>
       <ModoFocoProvider>
         <EdicaoProvider>
-        <RollProvider>
+        <RollProvider aoTestar={ehDono ? (r) => void enviarRolagemAoRetrato(initialFicha.id, r.escolhido, r.bonus) : undefined}>
           <AvatarProvider temAvatarInicial={temAvatar}>
-            <EditorInner ehDono={ehDono} podeEditar={podeEditar} donoNome={donoNome} campanhas={campanhas} catalogoArmas={catalogoArmas} />
+          <CondicoesProvider fichaId={initialFicha.id}>
+            <EditorInner ehDono={ehDono} podeEditar={podeEditar} donoNome={donoNome} campanhas={campanhas} catalogoArmas={catalogoArmas} elementosDosItens={elementosDosItens} condicoes={condicoes} />
+          </CondicoesProvider>
           </AvatarProvider>
         </RollProvider>
         </EdicaoProvider>

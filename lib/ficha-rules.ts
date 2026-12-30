@@ -3,6 +3,7 @@
  * Fonte: vault de regras (personagem/caracteristicas-derivadas, pericias, equipamento, combate).
  */
 
+import { lerItemDePericia } from './kit'
 import { defesaDoInventario } from './protecao'
 import { espacosDoItem } from './efeitos-modificacao'
 import type {
@@ -367,9 +368,9 @@ export function defesaAtual(ficha: CamposDaDefesa): number {
 }
 
 /** Bloqueio: RD igual ao bônus de Fortitude. Só para treinados em Fortitude. */
-export function valorBloqueio(ficha: Pick<FichaPersonagem, 'pericias'>): number | null {
+export function valorBloqueio(ficha: Pick<FichaPersonagem, 'pericias' | 'itens'>): number | null {
   const e = ficha.pericias['Fortitude']
-  return grauDaPericia(e) > 0 ? bonusDaPericia(e) : null
+  return grauDaPericia(e) > 0 ? bonusDaPericia(e) + bonusDeVestimenta(ficha, 'Fortitude') : null
 }
 
 /** Esquiva: Defesa + bônus de Reflexos. Só para treinados em Reflexos. */
@@ -377,7 +378,7 @@ export function valorEsquiva(
   ficha: CamposDaDefesa & Pick<FichaPersonagem, 'pericias'>,
 ): number | null {
   const e = ficha.pericias['Reflexos']
-  return grauDaPericia(e) > 0 ? defesaAtual(ficha) + bonusDaPericia(e) : null
+  return grauDaPericia(e) > 0 ? defesaAtual(ficha) + bonusDaPericia(e) + bonusDeVestimenta(ficha, 'Reflexos') : null
 }
 
 /** Campos que, ao mudar, pedem o recálculo de PV, PE e SAN máximos. */
@@ -508,9 +509,24 @@ export function deslocamentoAtual(
   return { texto, penalidade: -3 }
 }
 
-/** Bônus que de fato entra na rolagem: treino + outros + penalidade de carga. */
+/**
+ * +2 da vestimenta (+5 com Aprimorado). Bônus de item não acumula na mesma perícia e só duas
+ * vestimentas valem ao mesmo tempo: contam as duas primeiras perícias na ordem do inventário.
+ */
+export function bonusDeVestimenta(ficha: Pick<FichaPersonagem, 'itens'>, pericia: string): number {
+  const porPericia = new Map<string, number>()
+  for (const item of ficha.itens) {
+    const lido = lerItemDePericia(item.nome)
+    if (!lido?.pericia || lido.noCatalogo.toLowerCase() !== 'vestimenta' || item.equipado === false) continue
+    const aprimorado = item.modificacoes?.some((m) => m.nome.trim().toLowerCase() === 'aprimorado')
+    porPericia.set(lido.pericia, Math.max(porPericia.get(lido.pericia) ?? 0, aprimorado ? 5 : 2))
+  }
+  return [...porPericia].slice(0, 2).find(([nome]) => nome === pericia)?.[1] ?? 0
+}
+
+/** Bônus que de fato entra na rolagem: treino + outros + vestimenta + penalidade de carga. */
 export function totalDaPericia(ficha: Pick<FichaPersonagem, 'forAttr' | 'armas' | 'itens' | 'pericias'>, pericia: string): number {
-  return bonusDaPericia(ficha.pericias[pericia]) + penalidadeDeCarga(ficha, pericia)
+  return bonusDaPericia(ficha.pericias[pericia]) + bonusDeVestimenta(ficha, pericia) + penalidadeDeCarga(ficha, pericia)
 }
 
 // ——— Contagem de munição (OPRPG, p. 174) ———

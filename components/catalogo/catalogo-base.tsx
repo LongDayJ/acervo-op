@@ -72,7 +72,7 @@ export function BarraFiltros({ busca, grupos, temFiltro, onLimpar, className, ch
   return (
     <div role="search" className={cn('relative flex flex-wrap items-center gap-2', className)}>
       <BuscaInteligente {...busca} grupos={grupos} />
-      {grupos.map((g) => (
+      {grupos.filter((g) => !g.semBotao).map((g) => (
         <FiltroBarra key={g.rotulo} {...g} />
       ))}
       {children}

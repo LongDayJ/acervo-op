@@ -115,3 +115,12 @@ export async function criarFichaGuiada(
   }
   return { ok: true, data: { id: criada.data.id } }
 }
+
+/** Manda um teste com d20 para o retrato do OBS. Falha é silenciosa: a rolagem na ficha já valeu. */
+export async function enviarRolagemAoRetrato(fichaId: number, dado: number, bonus: number): Promise<void> {
+  try {
+    await authFetch(`/fichas/${fichaId}/retrato/rolagem`, 'POST', { dado, bonus })
+  } catch (erro) {
+    console.error('[enviarRolagemAoRetrato]', erro)
+  }
+}

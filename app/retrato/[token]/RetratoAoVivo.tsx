@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import type { Retrato } from '@/lib/retrato'
 import type { TemaDeRetrato } from '@/lib/retrato-temas'
 import { Campanha } from './campanhas'
+import RolagemNoRetrato from './RolagemNoRetrato'
 
 const INTERVALO_MS = 3_000
 
@@ -41,7 +42,14 @@ export default function RetratoAoVivo({ token, inicial, tema }: { token: string;
   return (
     <main id="retrato">
       <style>{SO_O_RETRATO}</style>
-      {retrato && <Campanha campanha={tema} retrato={retrato} foto={retrato.temAvatar ? `/api/retrato/${token}/avatar` : null} />}
+      {retrato && (
+        <Campanha
+          campanha={tema}
+          retrato={retrato}
+          foto={retrato.temAvatar ? `/api/retrato/${token}/avatar` : null}
+          naFoto={<RolagemNoRetrato rolagem={retrato.rolagem ?? null} />}
+        />
+      )}
     </main>
   )
 }

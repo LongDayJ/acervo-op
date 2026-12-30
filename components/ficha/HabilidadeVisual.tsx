@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react'
 import { getElementStyle } from '@/lib/utils'
+import { FundoDoElemento, temTextura, texturaDoElemento } from './texturas-de-ritual'
 
 export const TARJA = 'rounded px-2 py-[3px] text-[10px] font-extrabold uppercase leading-none tracking-[0.14em]'
 
@@ -22,9 +23,14 @@ interface Props {
 }
 
 export function CabecalhoHabilidade({ elemento, marcas, extras, children, acoes, alturaFixa = false, simples = false }: Props) {
-  const cor = elemento ? getElementStyle(elemento).pill : 'border border-border bg-muted/40'
+  // Com elemento, o cabeçalho ganha o mesmo fundo do cartão de ritual.
+  const comTextura = temTextura(elemento)
+  const cor = comTextura
+    ? 'dark relative isolate overflow-hidden text-white'
+    : elemento ? getElementStyle(elemento).pill : 'border border-border bg-muted/40'
   return (
-    <div className={`flex items-center gap-2 rounded-t-lg p-3 ${alturaFixa ? 'min-h-24' : ''} ${cor}`}>
+    <div className={`flex items-center gap-2 rounded-t-lg p-3 ${alturaFixa ? 'min-h-24' : ''} ${cor}`} style={comTextura ? texturaDoElemento(elemento) : undefined}>
+      {comTextura && <FundoDoElemento elemento={elemento} />}
       <div className={`min-w-0 flex-1 ${simples ? '' : 'space-y-2'}`}>
         {!simples && (
         <div className="flex flex-wrap gap-1">

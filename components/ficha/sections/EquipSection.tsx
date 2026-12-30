@@ -2,7 +2,7 @@
 
 import { useConfirmacao } from '@/components/ConfirmDialog'
 import { useState } from 'react'
-import { ATRIBUTO_NOME, PERICIAS, calcularCarga, capacidadeSugerida, patenteDaFicha, PATENTES, type Atributo, categoriaEfetiva } from '@/lib/ficha-rules'
+import { ATRIBUTO_NOME, PERICIAS, calcularCarga, capacidadeSugerida, patenteDaFicha, PATENTES, type Atributo, categoriaEfetiva, atributoDaPericia } from '@/lib/ficha-rules'
 import { ataqueEquipado, ataqueADistancia, criticoDoAtaque, danoDoAtaque, itemDoAtaque, periciaDoAtaque, testeDeAtaque, rajadaDoAtaque } from '@/lib/ataque'
 import { catalogoItens } from '@/actions/catalogo'
 import type { ArmaFichaItem, CategoriaItem, EquipItem, LimiteItens } from '@/lib/types'
@@ -14,8 +14,10 @@ import BuscaComSugestoes from '../BuscaComSugestoes'
 import Cartuchos from '../Cartuchos'
 import { TIPO_PROTECAO } from '@/lib/protecao'
 import { comElemento, lerComponente, type ElementoDeComponente } from '@/lib/componentes'
+import { lerItemDePericia, vestimentaRepetida } from '@/lib/kit'
 import EspacosDeCarga, { Icone, iconeDaArmaPorNome, iconeDoEquipamentoPorNome, type IconeDeItem, type Ocupante } from '../EspacosDeCarga'
 import { Check, ChevronDown, Plus, Trash2, Pencil } from 'lucide-react'
+import { GiKnapsack } from 'react-icons/gi'
 import SeletorCatalogo from '../SeletorCatalogo'
 import { CabecalhoHabilidade, TARJA } from '../HabilidadeVisual'
 import { nomeDoRitual } from '../RitualVisual'
@@ -24,6 +26,7 @@ import { danoCritico, danoCriticoBrutal, espacosDoItem, lerCritico } from '@/lib
 import EditorDeItem from '../EditorDeItem'
 import { useFicha } from '../FichaContext'
 import { useRoll } from '../RollContext'
+import { useCondicoes } from '../CondicoesContext'
 import { useModoJogo } from '../JogoContext'
 import { useModoFoco } from '../FocoContext'
 import { useEdicao } from '../EdicaoContext'
@@ -57,6 +60,7 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
   const { foco } = useModoFoco()
   const [rascunho, setRascunho] = useState({ nome: '', dano: '', critico: '', alcance: '', tipo: '', pericia: '', bonusAtaque: '0', atributoDano: '' })
   const { rolarPericia, rolarFormula: rolarLivre } = useRoll()
+  const { efeitos } = useCondicoes()
   const [filtro, setFiltro] = useState('')
   const [periciaFiltrada, setPericiaFiltrada] = useState<string | null>(null)
   const [tipoFiltrado, setTipoFiltrado] = useState<string | null>(null)
@@ -161,7 +165,13 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
     else if (direto) update({ itens: gastarTiros(ficha.itens, direto, gasto).itens })
     const teste = testeDeAtaque(ficha, a)
     const nome = rajada ? `${a.nome} em rajada` : a.nome
-    const ataque = rolarPericia(`Ataque: ${nome} (${teste.pericia})`, teste.atributo - (rajada?.penalidade ?? 0), teste.bonus)
+    const condicao = efeitos.dados({
+      atributo: atributoDaPericia(ficha, teste.pericia),
+      pericia: teste.pericia,
+      ataque: teste.pericia === 'Luta' ? 'corpo-a-corpo' : 'distancia',
+    })
+    const aviso = condicao.valor ? ` −${condicao.valor}d20 ${condicao.causa}` : ''
+    const ataque = rolarPericia(`Ataque: ${nome} (${teste.pericia})${aviso}`, teste.atributo, teste.bonus, (rajada?.penalidade ?? 0) + condicao.valor)
     const dano = danoDoAtaque(ficha, a, rajada?.dados)
     // Crítico é o d20 escolhido dentro da margem da arma. O dano sai junto; sem fórmula válida, não sai.
     const { margem, multiplicador } = lerCritico(criticoDoAtaque(ficha, a))
@@ -276,37 +286,44 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
           <div className="col-span-2">
             <Etiqueta>Novo ataque</Etiqueta>
           </div>
-          <label className={`${rotuloDeCampo} col-span-2`}>
-            Nome
-            <input
-              name="nome"
-              required
-              autoFocus
-              list="catalogo-armas"
-              value={rascunho.nome}
-              onChange={(e) => mudarNome(e.target.value)}
-              placeholder="Escolha do catálogo ou digite"
-              autoComplete="off"
-              className={campoCheio}
-            />
+          <div className={`${rotuloDeCampo} col-span-2`}>
+            <span aria-hidden="true">Nome</span>
+            {/* A lista fica fora do rótulo: caixa e tipografia voltam ao normal aqui. */}
+            <div className="font-medium normal-case tracking-normal">
+              <BuscaComSugestoes
+                rotulo="Nome do ataque"
+                exemplo="Escolha do catálogo ou digite"
+                valor={rascunho.nome}
+                onMudar={mudarNome}
+                sugestoes={catalogo.flatMap((arma, id) =>
+                  combina([arma.nome], rascunho.nome)
+                    ? [{ id, titulo: arma.nome, detalhe: [arma.dano, arma.critico, arma.alcance || 'Corpo a corpo'].filter(Boolean).join(' · ') }]
+                    : [],
+                )}
+                onEscolher={(id) => mudarNome(catalogo[id].nome)}
+                abreVazio
+                focarAoMontar
+                obrigatorio
+              />
+            </div>
+          </div>
+          <label className={rotuloDeCampo}>
+            Dano
+            <input name="dano" required value={rascunho.dano} onChange={(e) => setRascunho({ ...rascunho, dano: e.target.value })} placeholder="1d6" className={campoCheio} />
           </label>
-          <datalist id="catalogo-armas">
-            {catalogo.map((c) => (
-              <option key={c.nome} value={c.nome} />
-            ))}
-          </datalist>
-          {(
-            [
-              ['dano', 'Dano', '1d6'],
-              ['critico', 'Crítico', '19/x2'],
-              ['alcance', 'Alcance', 'Vazio = corpo a corpo'],
-            ] as const
-          ).map(([k, rotulo, exemplo]) => (
-            <label key={k} className={rotuloDeCampo}>
-              {rotulo}
-              <input name={k} value={rascunho[k]} onChange={(e) => setRascunho({ ...rascunho, [k]: e.target.value })} placeholder={exemplo} className={campoCheio} />
-            </label>
-          ))}
+          <label className={rotuloDeCampo}>
+            Atributo somado ao dano
+            <select value={rascunho.atributoDano} onChange={(e) => setRascunho({ ...rascunho, atributoDano: e.target.value })} className={campoCheio}>
+              <option value="">Nenhum</option>
+              {ATRIBUTOS.map((k) => (
+                <option key={k} value={k}>{ATRIBUTO_NOME[k]}</option>
+              ))}
+            </select>
+          </label>
+          <label className={rotuloDeCampo}>
+            Crítico
+            <input name="critico" value={rascunho.critico} onChange={(e) => setRascunho({ ...rascunho, critico: e.target.value })} placeholder="19/x2" className={campoCheio} />
+          </label>
           <label className={rotuloDeCampo}>
             Tipo de dano
             <select value={rascunho.tipo} onChange={(e) => setRascunho({ ...rascunho, tipo: e.target.value })} className={campoCheio}>
@@ -330,13 +347,8 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
             <input type="number" value={rascunho.bonusAtaque} onChange={(e) => setRascunho({ ...rascunho, bonusAtaque: e.target.value })} className={campoCheio} />
           </label>
           <label className={`${rotuloDeCampo} col-span-2`}>
-            Atributo somado ao dano
-            <select value={rascunho.atributoDano} onChange={(e) => setRascunho({ ...rascunho, atributoDano: e.target.value })} className={campoCheio}>
-              <option value="">Nenhum</option>
-              {ATRIBUTOS.map((k) => (
-                <option key={k} value={k}>{ATRIBUTO_NOME[k]}</option>
-              ))}
-            </select>
+            Alcance
+            <input name="alcance" value={rascunho.alcance} onChange={(e) => setRascunho({ ...rascunho, alcance: e.target.value })} placeholder="Vazio = corpo a corpo" className={campoCheio} />
           </label>
           <div className="col-span-2 flex justify-end gap-2 pt-1">
             <button type="button" onClick={() => setNovo(false)} className="min-h-9 rounded border border-border px-3 text-sm text-foreground hover:bg-accent">
@@ -649,7 +661,14 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
 const CATEGORIAS: CategoriaItem[] = ['0', 'I', 'II', 'III', 'IV']
 const CHAVE_LIMITE: Record<Exclude<CategoriaItem, '0'>, keyof LimiteItens> = { I: 'i', II: 'ii', III: 'iii', IV: 'iv' }
 
-export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatalogo[] }) {
+export function ItensSection({
+  catalogoArmas = [],
+  elementosDosItens = {},
+}: {
+  catalogoArmas?: ArmaCatalogo[]
+  /** Elemento dos itens amaldiçoados, pelo nome em minúsculas. */
+  elementosDosItens?: Record<string, string>
+}) {
   const { pedir, dialogo } = useConfirmacao()
   const { ficha, update } = useFicha()
   const [catalogoAberto, setCatalogoAberto] = useState(false)
@@ -711,6 +730,8 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
     limite: patente.itens[CHAVE_LIMITE[cat]],
   }))
 
+  const jaTemVestimenta = (nome: string) => vestimentaRepetida(ficha.itens.map((x) => x.nome), nome)
+
   function addItem(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = e.currentTarget
@@ -722,6 +743,13 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
       categoria: (fd.get('categoria')?.toString() ?? '0') as CategoriaItem,
     }
     if (!item.nome) return
+    if (jaTemVestimenta(item.nome)) {
+      const campo = form.elements.namedItem('nome') as HTMLInputElement
+      campo.setCustomValidity('Já existe uma vestimenta para essa perícia')
+      campo.reportValidity()
+      campo.addEventListener('input', () => campo.setCustomValidity(''), { once: true })
+      return
+    }
     update({ itens: [...ficha.itens, item] })
     form.reset()
     setManual(false)
@@ -883,16 +911,16 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
               type="button"
               onClick={() => setManual((v) => !v)}
               aria-expanded={manual}
-              className="min-h-8 rounded-full px-3 text-xs font-semibold text-foreground hover:bg-accent"
+              className="min-h-10 rounded px-3 text-sm font-semibold text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Criar item
             </button>
             <button
               type="button"
               onClick={() => setCatalogoAberto(true)}
-              className="flex min-h-8 items-center gap-1 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90"
+              className="flex min-h-10 items-center gap-2 rounded border border-primary px-3 text-sm font-semibold text-foreground hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <GiKnapsack className="h-6 w-6 text-primary" aria-hidden="true" />
               Catálogo
             </button>
           </div>
@@ -952,12 +980,13 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
             const modelo = semAtaque ? catalogoArmas.find((c) => c.nome.toLowerCase() === item.nome.toLowerCase()) : undefined
             const podeEquipar = item.tipo === 'Arma' || item.tipo === TIPO_PROTECAO || temAtaque
             const equipado = item.equipado !== false && !semAtaque
+            const elemento = lerComponente(item.nome)?.elemento ?? elementosDosItens[item.nome.trim().toLowerCase()]
             return (
               <li key={i} className="overflow-hidden rounded-lg border border-border bg-muted/20">
                 <CabecalhoHabilidade
                   simples
                   // Item de um elemento pega a cor dele, como rituais e poderes paranormais.
-                  elemento={lerComponente(item.nome)?.elemento ?? undefined}
+                  elemento={elemento}
                   marcas={[item.tipo, `Cat. ${categoriaEfetiva(item)}`].filter((m): m is string => Boolean(m))}
                   acoes={
                     <div className="flex shrink-0 items-center gap-0.5 self-start">
@@ -1006,7 +1035,7 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
                     {(item.tipo === 'Arma' || iconeDoEquipamentoPorNome(item.nome) || item.tipo === TIPO_PROTECAO) && (
                       <span
                         // Componentes e catalisadores são desenhos detalhados: maiores, para os detalhes aparecerem. Com elemento, herdam a cor do cabeçalho.
-                        className={`shrink-0 ${temCena(item.nome) ? '[&>svg]:h-12 [&>svg]:w-12' : '[&>svg]:h-8 [&>svg]:w-8'} ${lerComponente(item.nome)?.elemento ? '' : 'text-primary'}`}
+                        className={`shrink-0 ${temCena(item.nome) ? '[&>svg]:h-12 [&>svg]:w-12' : '[&>svg]:h-8 [&>svg]:w-8'} ${elemento ? '' : 'text-primary'}`}
                         aria-hidden="true"
                       >
                         <Icone icone={iconeDoCartao(item)} />
@@ -1097,7 +1126,7 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
 
       {/* Crédito exigido pela licença dos desenhos das armas. */}
       <p className="text-center text-[10px] text-muted-foreground">
-        Ícones de armas:{' '}
+        Ícones:{' '}
         <a href="https://game-icons.net" target="_blank" rel="noreferrer" className="underline">
           game-icons.net
         </a>{' '}
@@ -1120,8 +1149,9 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
           filtro={() => true}
           grupo={(i) => i.tipo ?? 'geral'}
           jaTem={() => false}
-          // Um item de qualquer elemento conta como o mesmo item do catálogo.
-          quantidade={(i) => ficha.itens.filter((x) => (lerComponente(x.nome)?.noCatalogo ?? x.nome) === i.nome).length}
+          // Um item de qualquer elemento (ou um kit de qualquer perícia) conta como o mesmo item do catálogo.
+          quantidade={(i) => ficha.itens.filter((x) => (lerComponente(x.nome)?.noCatalogo ?? lerItemDePericia(x.nome)?.noCatalogo ?? x.nome) === i.nome).length}
+          indisponivel={jaTemVestimenta}
           onEscolher={addDoCatalogo}
           onFechar={() => setCatalogoAberto(false)}
           indicador={

@@ -20,9 +20,21 @@ export async function atualizarCombate(
   id: number,
   patch: { nome?: string; rodada?: number; turnoAtual?: number; ativo?: boolean; participantes?: ParticipanteCombate[] },
 ): Promise<ActionResult<Combate>> {
-  // pvOculto e rolagemIniciativa nao sao enviados (o servidor rejeita campos desconhecidos e guarda a rolagem).
-  const participantes = patch.participantes?.map(({ pvOculto: _oculto, rolagemIniciativa: _rolagem, ...p }) => p)
+  // O servidor rejeita campos desconhecidos; a rolagem e as condicoes do jogador ele mesmo guarda.
+  const participantes = patch.participantes?.map(
+    ({ pvOculto: _oculto, rolagemIniciativa: _rolagem, condicoesJogador: _doJogador, ...p }) => p,
+  )
   return apiRequest(`/campanhas/${campanhaId}/combates/${id}`, 'PATCH', { ...patch, ...(participantes ? { participantes } : {}) })
+}
+
+export async function marcarCondicao(
+  campanhaId: number,
+  combateId: number,
+  participanteId: string,
+  nome: string,
+  marcada: boolean,
+): Promise<ActionResult<Combate>> {
+  return apiRequest(`/campanhas/${campanhaId}/combates/${combateId}/participantes/${encodeURIComponent(participanteId)}/condicoes`, 'PATCH', { nome, marcada })
 }
 
 export async function excluirCombate(campanhaId: number, id: number): Promise<ActionResult> {

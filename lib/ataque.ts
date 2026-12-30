@@ -1,7 +1,7 @@
 /** Cálculos de um ataque da ficha, usados na tela e na exportação em PDF. */
 
 import { comBonus, comDadosExtras, criticoComMargem, efeitosDeArma } from '@/lib/efeitos-modificacao'
-import { atributoDaPericia, bonusDaPericia, valorAtributo } from '@/lib/ficha-rules'
+import { atributoDaPericia, bonusDaPericia, bonusDeVestimenta, valorAtributo } from '@/lib/ficha-rules'
 import type { ArmaFichaItem, EquipItem, FichaPersonagem } from '@/lib/types'
 
 /** Corpo a corpo usa Luta; alcance em metros/curto/médio/longo/extremo usa Pontaria. */
@@ -38,7 +38,7 @@ export function testeDeAtaque(ficha: FichaPersonagem, a: ArmaFichaItem): { peric
     pericia,
     // Usa o atributo da perícia nesta ficha, que o jogador pode ter trocado no lápis de edição.
     atributo: valorAtributo(ficha, atributoDaPericia(ficha, pericia)),
-    bonus: bonusDaPericia(ficha.pericias[pericia]) + (a.bonusAtaque ?? 0) + efeitosDeArma(itemDoAtaque(ficha, a)).ataque,
+    bonus: bonusDaPericia(ficha.pericias[pericia]) + bonusDeVestimenta(ficha, pericia) + (a.bonusAtaque ?? 0) + efeitosDeArma(itemDoAtaque(ficha, a)).ataque,
   }
 }
 

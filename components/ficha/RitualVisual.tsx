@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react'
 import { CircleDot } from 'lucide-react'
 import { Etiqueta } from '@/components/catalogo/catalogo-base'
-import { CAMPOS, ModificacoesEmTexto, ModificacoesRitual } from '@/components/ritual-detail'
+import { CAMPOS, DescricaoSobreFundo, ModificacoesRitual, ModificacoesSobreFundo } from '@/components/ritual-detail'
 import type { Ritual } from '@/lib/types'
 import { getElementStyle } from '@/lib/utils'
 
@@ -39,7 +39,7 @@ interface CorpoProps {
   resumido?: boolean
   /** Itens: os dados em caixinhas, como no cartão de ataque, em vez da lista de conjuração. */
   emBlocos?: boolean
-  /** Sobre a textura do elemento: seções separadas por linha e modificações em texto. */
+  /** Sobre a textura do elemento: descrição e modificações em caixas. */
   sobreFundo?: boolean
 }
 
@@ -76,15 +76,16 @@ export function CorpoRitual({ dados, descricao, modificacoes, resumido = false, 
           </dl>
         </section>
       )}
-      {descricao && (
-        <section className={divisa}>
+      {descricao && sobreFundo && <DescricaoSobreFundo texto={descricao} resumida={resumido} />}
+      {descricao && !sobreFundo && (
+        <section>
           <Etiqueta>Descrição</Etiqueta>
           <p className={`text-[13px] leading-relaxed text-foreground dark:text-slate-100 ${resumido ? 'line-clamp-3' : 'whitespace-pre-line'}`}>{descricao}</p>
         </section>
       )}
       {modificacoes.length > 0 &&
         (sobreFundo ? (
-          <ModificacoesEmTexto modificacoes={modificacoes} />
+          <ModificacoesSobreFundo modificacoes={modificacoes} />
         ) : (
           <section>
             <Etiqueta>Modificações</Etiqueta>

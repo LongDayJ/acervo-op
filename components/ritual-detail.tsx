@@ -1,6 +1,6 @@
 'use client'
 
-import { Crosshair, Hourglass, type LucideIcon, Ruler, Scan, Shield, Sparkles, Zap } from 'lucide-react'
+import { Crosshair, Hourglass, type LucideIcon, Ruler, Scan, Shield, Sparkles, Zap, Lock } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { cn, getElementStyle } from '@/lib/utils'
 import { Etiqueta } from '@/components/catalogo/catalogo-base'
@@ -155,19 +155,44 @@ export function ModificacoesRitual({ modificacoes }: { modificacoes: NonNullable
   )
 }
 
-/** Discente e Verdadeiro em texto corrido, para ler sobre a textura do elemento. */
-export function ModificacoesEmTexto({ modificacoes }: { modificacoes: NonNullable<Ritual['modificacoes']> }) {
+/** Caixa escura que separa o texto da textura do elemento. 60% mantém o branco legível até no Medo. */
+const CAIXA_SOBRE_FUNDO = 'rounded-md border border-white/20 bg-black/60'
+
+export function DescricaoSobreFundo({ texto, resumida = false }: { texto: string; resumida?: boolean }) {
   return (
-    <section className="space-y-2 border-t border-white/25 pt-3 text-[13px] leading-relaxed">
+    <section>
+      <Etiqueta>Descrição</Etiqueta>
+      {/* A margem interna fica na caixa: no parágrafo cortado, ela deixaria vazar a linha seguinte. */}
+      <div className={`${CAIXA_SOBRE_FUNDO} p-2.5`}>
+        <p className={`break-words text-sm leading-relaxed text-white ${resumida ? 'line-clamp-3' : 'whitespace-pre-line'}`}>{texto}</p>
+      </div>
+    </section>
+  )
+}
+
+/** Discente e Verdadeiro, uma caixa cada, para ler sobre a textura do elemento. */
+export function ModificacoesSobreFundo({ modificacoes }: { modificacoes: NonNullable<Ritual['modificacoes']> }) {
+  return (
+    <section className="space-y-2">
       <Etiqueta>Modificações</Etiqueta>
       {[...modificacoes]
         .sort((a, b) => Number(a.tipo === 'verdadeiro') - Number(b.tipo === 'verdadeiro'))
         .map((m) => (
-          <p key={m.tipo}>
-            <strong className="capitalize">{m.tipo}</strong>
-            <strong>{m.custo_pe > 0 && ` (+${m.custo_pe} PE)`}:</strong> {m.descricao}
-            {m.requisitos && m.requisitos.length > 0 && ` Requer ${m.requisitos.join(', ')}.`}
-          </p>
+          <div key={m.tipo} className={`${CAIXA_SOBRE_FUNDO} overflow-hidden text-white`}>
+            <p className="flex items-center justify-between gap-2 bg-white/15 px-2.5 py-1.5">
+              <strong className="text-xs uppercase tracking-[0.12em]">{m.tipo}</strong>
+              {m.custo_pe > 0 && <span className="shrink-0 rounded bg-white px-1.5 text-xs font-extrabold text-black">+{m.custo_pe} PE</span>}
+            </p>
+            <div className="px-2.5 py-2">
+              <p className="break-words text-sm leading-relaxed">{m.descricao}</p>
+              {m.requisitos && m.requisitos.length > 0 && (
+                <p className="mt-1.5 flex items-start gap-1 text-xs font-bold uppercase tracking-wide">
+                  <Lock className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+                  Requer {m.requisitos.join(', ')}
+                </p>
+              )}
+            </div>
+          </div>
         ))}
     </section>
   )
@@ -242,12 +267,9 @@ export function RitualDetail({ ritual }: { ritual: Ritual }) {
         </section>
 
         <div className="space-y-4">
-          <section className="border-t border-white/25 pt-3">
-            <Etiqueta>Descrição</Etiqueta>
-            <p className="whitespace-pre-line text-[14px] leading-relaxed">{ritual.descricao}</p>
-          </section>
+          <DescricaoSobreFundo texto={ritual.descricao} />
 
-          {mods.length > 0 && <ModificacoesEmTexto modificacoes={mods} />}
+          {mods.length > 0 && <ModificacoesSobreFundo modificacoes={mods} />}
         </div>
       </div>
     </article>

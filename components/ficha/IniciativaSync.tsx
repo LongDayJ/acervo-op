@@ -3,23 +3,28 @@
 import { useEffect } from 'react'
 import { repetirComAbaVisivel } from '@/lib/repetir-com-aba-visivel'
 import type { Combate, RolagemIniciativa } from '@/lib/types'
+import { combateDaFicha, SEM_COMBATE, type CombateDaFicha } from '@/lib/combate-da-ficha'
 import { useFicha } from './FichaContext'
 import { useRoll } from './RollContext'
 
 const INTERVALO_MS = 10_000
 
+interface Props {
+  onCombate: (combate: CombateDaFicha) => void
+}
+
 /**
- * Traz para o historico da ficha as iniciativas roladas no combate da campanha.
+ * Traz do combate da campanha as condições da ficha e, para o histórico, as iniciativas roladas.
  * Cada rolagem entra uma unica vez (marcada no localStorage pelo combate, participante e momento).
  */
-export default function IniciativaSync() {
+export default function IniciativaSync({ onCombate }: Props) {
   const { ficha } = useFicha()
   const { registrarPericia } = useRoll()
   const fichaId = ficha.id
   const campanhaId = ficha.campanhaId
 
   useEffect(() => {
-    if (campanhaId === null) return
+    if (campanhaId === null) return onCombate(SEM_COMBATE)
     let vivo = true
     const chave = `ficha:${fichaId}:iniciativas-vistas`
 
@@ -38,6 +43,7 @@ export default function IniciativaSync() {
       if (!res?.ok) return
       const combates = (await res.json()) as Combate[]
       if (!vivo) return
+      onCombate(combateDaFicha(combates, campanhaId!, fichaId))
       const vistas = lerVistas()
       const novas: { id: string; hora: string; r: RolagemIniciativa & { em: string } }[] = []
       for (const c of combates) {
@@ -70,7 +76,7 @@ export default function IniciativaSync() {
       vivo = false
       parar()
     }
-  }, [fichaId, campanhaId, registrarPericia])
+  }, [fichaId, campanhaId, registrarPericia, onCombate])
 
   return null
 }

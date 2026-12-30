@@ -8,7 +8,7 @@ const MAX_HISTORICO = 20
 interface RollContextValue {
   historico: Resultado[]
   /** Devolve o resultado, para quem precisa saber o dado (crítico de ataque). */
-  rolarPericia: (nome: string, atributo: number, bonus: number) => ResultadoPericia
+  rolarPericia: (nome: string, atributo: number, bonus: number, penalidade?: number) => ResultadoPericia
   /** Retorna false se a fórmula for inválida. */
   rolarFormula: (texto: string, rotulo?: string) => boolean
   /** Rola dados montados por botões. Retorna false se o monte estiver vazio. */
@@ -30,7 +30,13 @@ function agora(): string {
   return new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 }
 
-export function RollProvider({ children }: { children: React.ReactNode }) {
+interface RollProviderProps {
+  children: React.ReactNode
+  /** Chamado a cada teste com d20 feito aqui. */
+  aoTestar?: (r: ResultadoPericia) => void
+}
+
+export function RollProvider({ children, aoTestar }: RollProviderProps) {
   const [historico, setHistorico] = useState<Resultado[]>([])
   const proximoId = useRef(1)
 
@@ -40,12 +46,13 @@ export function RollProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   const rolarPericiaCb = useCallback(
-    (nome: string, atributo: number, bonus: number) => {
-      const r = rolarPericia(nome, atributo, bonus)
+    (nome: string, atributo: number, bonus: number, penalidade?: number) => {
+      const r = rolarPericia(nome, atributo, bonus, penalidade)
       adicionar(r)
+      aoTestar?.(r)
       return r
     },
-    [adicionar],
+    [adicionar, aoTestar],
   )
 
   const rolarFormulaCb = useCallback(

@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/session'
-import { getArmas, getCampanhas, getFichaById } from '@/lib/data'
+import { getArmas, getCampanhas, getCondicoes, getFichaById, getItens } from '@/lib/data'
 import { armaParaFicha } from '@/lib/ficha-rules'
 import FichaEditor from '@/components/ficha/FichaEditor'
 import FichaReduzidaView from '@/components/ficha/FichaReduzidaView'
@@ -30,6 +30,11 @@ export default async function FichaPage({ params }: Props) {
   // Catálogo só para preencher "Novo ataque"; se falhar, o formulário segue manual.
   const armas = await getArmas().catch(() => [])
   const catalogoArmas = armas.map(armaParaFicha)
+  // A ficha não guarda o elemento do item amaldiçoado: vem do acervo, pelo nome. Sem ele, o cabeçalho fica neutro.
+  const itens = await getItens().catch(() => [])
+  const elementosDosItens = Object.fromEntries(itens.flatMap((i) => (i.elemento ? [[i.nome.toLowerCase(), i.elemento]] : [])))
+  // Texto das regras; sem ele as condições do combate aparecem só pelo nome.
+  const condicoes = await getCondicoes().catch(() => [])
 
   return (
     <FichaEditor
@@ -40,6 +45,8 @@ export default async function FichaPage({ params }: Props) {
       donoNome={ficha.donoNome}
       campanhas={campanhas}
       catalogoArmas={catalogoArmas}
+      elementosDosItens={elementosDosItens}
+      condicoes={condicoes}
     />
   )
 }

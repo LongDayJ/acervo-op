@@ -9,6 +9,7 @@ import { RollProvider } from '@/components/ficha/RollContext'
 import { BotaoHistorico, PainelHistorico, RollToast } from '@/components/ficha/RollToast'
 import { badgeCls, btnGhost, btnPrimary, cardCls, inputCls, secaoTitulo } from '@/components/ui-classes'
 import type { CondicaoCatalogo, Combate, FichaCampanhaItem, RegrasCampanha, ResumoFicha } from '@/lib/types'
+import { soDoJogador } from '@/lib/combate-da-ficha'
 import { repetirComAbaVisivel } from '@/lib/repetir-com-aba-visivel'
 
 const REFERENCIAS = [
@@ -245,11 +246,11 @@ function CombateCompacto({ campanhaId, onAbrirCombates }: { campanhaId: number; 
                 className={`rounded border px-2 py-1 text-xs ${
                   i === combate.turnoAtual ? 'border-primary bg-primary/15 text-foreground' : 'border-border text-muted-foreground'
                 } ${p.pvMax > 0 && p.pvAtual <= 0 ? 'line-through opacity-60' : ''}`}
-                title={p.condicoes.length ? p.condicoes.join(', ') : undefined}
+                title={[...p.condicoes, ...soDoJogador(p)].join(', ') || undefined}
               >
                 {p.iniciativa} · {p.nome}
                 {p.pvMax > 0 && <span className="ml-1">({p.pvAtual}/{p.pvMax})</span>}
-                {p.condicoes.length > 0 && <span className="ml-1 text-amber-400">●{p.condicoes.length}</span>}
+                {p.condicoes.length + soDoJogador(p).length > 0 && <span className="ml-1 text-amber-400">●{p.condicoes.length + soDoJogador(p).length}</span>}
               </li>
             ))}
           </ol>

@@ -1,4 +1,4 @@
-/** Fundo do cartão de ritual por elemento. Tudo desenhado aqui: CSS e SVG em data URI. */
+/** Fundo por elemento do cartão de ritual e dos cabeçalhos paranormais. Tudo desenhado aqui: CSS e SVG em data URI. */
 
 import type { CSSProperties } from 'react'
 
@@ -112,6 +112,8 @@ const TEXTURAS: Record<string, CSSProperties> = {
 }
 
 const NEUTRO: CSSProperties = { backgroundColor: '#23272f' }
+
+export const temTextura = (elemento: string | undefined): boolean => Boolean(elemento && TEXTURAS[elemento])
 
 export function texturaDoElemento(elemento: string | undefined): CSSProperties {
   return (elemento && TEXTURAS[elemento]) || NEUTRO

@@ -59,6 +59,7 @@ import {
   GiIncomingRocket,
 } from 'react-icons/gi'
 import { DE_ITEM } from './icones-de-itens'
+import { lerItemDePericia } from '@/lib/kit'
 import { lerComponente } from '@/lib/componentes'
 
 export type IconeDeItem = keyof typeof ICONES
@@ -210,6 +211,9 @@ export function iconeDoEquipamentoPorNome(nome: string): IconeDeItem | null {
   const limpo = semAcento(nome).replace(/’/g, "'")
   if (eEquipamento(limpo)) return limpo
   if (eItem(limpo)) return limpo
+  // Item de uma perícia sem desenho próprio (vestimenta) usa o do item.
+  const dePericia = lerItemDePericia(nome)
+  if (dePericia?.pericia) return iconeDoEquipamentoPorNome(dePericia.noCatalogo)
   const lido = lerComponente(nome)
   // Catalisador: o desenho é do elemento, o mesmo para os quatro efeitos.
   if (lido?.tipo === 'catalisador' && lido.elemento) {

@@ -1,14 +1,14 @@
 'use client'
 
+import { useConfirmacao } from '@/components/ConfirmDialog'
 import { useEffect, useState } from 'react'
-import { ChevronDown, Plus, Trash2 } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useFicha } from '../FichaContext'
 import type { RituaisData, RitualFichaItem } from '@/lib/types'
 import SeletorCatalogo from '../SeletorCatalogo'
 import { catalogoRituais, type ItemCatalogo } from '@/actions/catalogo'
-import { RitualSymbol } from '@/components/ritual-detail'
-import { CabecalhoRitual, CorpoRitual, nomeDoRitual } from '../RitualVisual'
-import { getElementStyle } from '@/lib/utils'
+import CartaoRitual, { type RitualEditado } from '../CartaoRitual'
+import { lerRitual } from '@/lib/ritual-da-ficha'
 
 type Circulo = 'c1' | 'c2' | 'c3' | 'c4'
 const CIRCULOS: { key: Circulo; label: string }[] = [
@@ -21,23 +21,6 @@ const CIRCULOS: { key: Circulo; label: string }[] = [
 const campo =
   'min-h-9 rounded border border-border bg-background px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring'
 
-/**
- * A ficha guarda o ritual como texto: "[Elemento] Execução: X · Alcance: Y — descrição".
- * Separa as partes para exibir; texto escrito à mão fica inteiro na descrição.
- */
-function lerRitual(texto: string) {
-  // Vale o primeiro "[...]"; repetições logo depois são descartadas.
-  const [, elementos = '', resto = ''] = texto.match(/^(?:\[([^\]]*)\]\s*(?:\[[^\]]*\]\s*)*)?([\s\S]*)$/) ?? []
-  const corte = resto.indexOf(' — ')
-  const dados = corte < 0 ? [] : resto.slice(0, corte).split(' · ').map((p) => p.match(/^([^:]{3,20}): (.+)$/))
-  const completo = dados.length > 0 && dados.every((d) => d !== null)
-  return {
-    elementos: elementos ? elementos.split(',').map((e) => e.trim()) : [],
-    dados: completo ? dados.map((d) => ({ rotulo: d![1], valor: d![2] })) : [],
-    descricao: completo ? resto.slice(corte + 3) : resto,
-  }
-}
-
 type Acervo = NonNullable<ItemCatalogo['acervo']>
 
 /** Variante do elemento escolhido na ficha; sem ela, a padrão ou a primeira cadastrada. */
@@ -46,55 +29,8 @@ function varianteDaFicha(variantes: string[], elementos: string[]): string | nul
   return elementos.find((e) => variantes.includes(e)) ?? (variantes.includes('') ? '' : variantes[0])
 }
 
-/** Mesmo desenho do ritual na página de Rituais, apertado para a coluna da ficha. */
-function RitualCard({ ritual, circulo, acervo, onRemove }: { ritual: RitualFichaItem; circulo: number; acervo?: Acervo; onRemove: () => void }) {
-  const [aberto, setAberto] = useState(false)
-  const { elementos, dados, descricao } = lerRitual(ritual.descricao ?? '')
-  const mods = acervo?.modificacoes ?? []
-  const temDetalhes = dados.length > 0 || !!descricao || mods.length > 0
-  const variante = acervo ? varianteDaFicha(acervo.variantes, elementos) : null
-
-  return (
-    <li className="overflow-hidden rounded-lg border border-border bg-muted/20">
-      <CabecalhoRitual
-        elemento={elementos[0]}
-        circulo={circulo}
-        simbolo={acervo && variante !== null && <RitualSymbol slug={acervo.slug} variante={variante} size={72} />}
-        acoes={
-          <button
-            type="button"
-            onClick={onRemove}
-            aria-label={`Remover ${ritual.nome}`}
-            className="-mr-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-red-500/10 hover:text-red-400"
-          >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-          </button>
-        }
-      >
-        <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} disabled={!temDetalhes} className="h-full w-full space-y-2 text-left">
-          {elementos.length > 0 && (
-            <span className="flex flex-wrap gap-1">
-              {elementos.map((e) => (
-                <span key={e} className={`rounded px-2 py-[3px] text-[10px] font-extrabold uppercase leading-none tracking-[0.14em] ${getElementStyle(e).pill}`}>
-                  {e}
-                </span>
-              ))}
-            </span>
-          )}
-          <span className="flex items-center gap-1.5">
-            <span className={nomeDoRitual}>{ritual.nome}</span>
-            {temDetalhes && (
-              <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${aberto ? 'rotate-180' : ''}`} aria-hidden="true" />
-            )}
-          </span>
-        </button>
-      </CabecalhoRitual>
-      {aberto && <CorpoRitual dados={dados} descricao={descricao} modificacoes={mods} />}
-    </li>
-  )
-}
-
 export default function RituaisSection() {
+  const { pedir, dialogo } = useConfirmacao()
   const { ficha, update } = useFicha()
   const [catalogo, setCatalogo] = useState(false)
   const [manual, setManual] = useState(false)
@@ -123,6 +59,17 @@ export default function RituaisSection() {
 
   function removeRitual(circulo: Circulo, i: number) {
     update({ rituais: { ...ficha.rituais, [circulo]: ficha.rituais[circulo].filter((_, idx) => idx !== i) } as RituaisData })
+  }
+
+  /** Edição feita no cartão; se o círculo mudou, o ritual muda de lista. */
+  function salvarRitual(origem: Circulo, i: number, { circulo, ...ritual }: RitualEditado) {
+    const destino = `c${circulo}` as Circulo
+    const lista = ficha.rituais[origem]
+    const rituais =
+      destino === origem
+        ? { ...ficha.rituais, [origem]: lista.map((r, idx) => (idx === i ? ritual : r)) }
+        : { ...ficha.rituais, [origem]: lista.filter((_, idx) => idx !== i), [destino]: [...ficha.rituais[destino], ritual] }
+    update({ rituais: rituais as RituaisData })
   }
 
   function criarRitual(e: React.FormEvent<HTMLFormElement>) {
@@ -180,10 +127,22 @@ export default function RituaisSection() {
             {label} <span className="tabular-nums">({ficha.rituais[key].length})</span>
           </h2>
           <ul className="space-y-2">
-            {ficha.rituais[key].map((r, i) => (
-              // O nome entra na chave para o "aberto" não passar ao vizinho quando um é removido.
-              <RitualCard key={`${i}-${r.nome}`} ritual={r} circulo={Number(key.slice(1))} acervo={acervo.get(r.nome.trim().toLowerCase())} onRemove={() => removeRitual(key, i)} />
-            ))}
+            {ficha.rituais[key].map((r, i) => {
+              const doAcervo = acervo.get(r.nome.trim().toLowerCase())
+              const variante = doAcervo ? varianteDaFicha(doAcervo.variantes, lerRitual(r.descricao ?? '').elementos) : null
+              return (
+                // O nome entra na chave para o "aberto" não passar ao vizinho quando um é removido.
+                <CartaoRitual
+                  key={`${i}-${r.nome}`}
+                  ritual={r}
+                  circulo={Number(key.slice(1))}
+                  simbolo={doAcervo && variante !== null ? { slug: doAcervo.slug, variante } : null}
+                  modificacoes={doAcervo?.modificacoes ?? []}
+                  onSalvar={(editado) => salvarRitual(key, i, editado)}
+                  onRemover={() => pedir({ titulo: `Remover o ritual ${r.nome}?`, confirmar: 'Remover', perigo: true, aoConfirmar: () => removeRitual(key, i) })}
+                />
+              )
+            })}
           </ul>
         </section>
       ))}
@@ -211,11 +170,12 @@ export default function RituaisSection() {
               const doRitual = lerRitual(r.descricao ?? '').elementos
               return !(doRitual.length === 1 && doRitual[0] === elemento)
             })
-            update({ rituais: { ...ficha.rituais, [circulo]: restantes } as RituaisData })
+            pedir({ titulo: `Remover o ritual ${i.nome}?`, confirmar: 'Remover', perigo: true, aoConfirmar: () => update({ rituais: { ...ficha.rituais, [circulo]: restantes } as RituaisData }) })
           }}
           onFechar={() => setCatalogo(false)}
         />
       )}
+      {dialogo}
     </div>
   )
 }

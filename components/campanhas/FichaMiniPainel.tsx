@@ -1,12 +1,13 @@
 'use client'
 
+import { ataqueEquipado } from '@/lib/ataque'
 import { MarkdownText } from '@/components/markdown-text'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { carregarFichaVisao } from '@/actions/fichas'
 import FichaAvatarImg from '@/components/ficha/FichaAvatarImg'
 import { badgeCls, cardCls } from '@/components/ui-classes'
-import { bonusDaPericia, calcularDefesa, grauDaPericia, usaDeterminacao } from '@/lib/ficha-rules'
+import { defesaAtual, grauDaPericia, totalDaPericia, usaDeterminacao } from '@/lib/ficha-rules'
 import type { FichaVisao } from '@/lib/types'
 
 const ATRIBUTOS = [
@@ -78,7 +79,7 @@ export default function FichaMiniPainel({ fichaId }: { fichaId: number | null })
   const habilidades = (ficha.poderesClasse?.length ?? 0) + (ficha.poderesParanormais?.length ?? 0)
   const treinadas = Object.entries(ficha.pericias ?? {})
     .filter(([, e]) => grauDaPericia(e) > 0)
-    .map(([nome, e]) => ({ nome, bonus: bonusDaPericia(e) }))
+    .map(([nome]) => ({ nome, bonus: totalDaPericia(ficha, nome) }))
     .sort((a, b) => b.bonus - a.bonus || a.nome.localeCompare(b.nome))
 
   return (
@@ -92,7 +93,7 @@ export default function FichaMiniPainel({ fichaId }: { fichaId: number | null })
           </p>
         </div>
         <span className={`${badgeCls} ml-auto shrink-0`} title="Defesa">
-          DEF {calcularDefesa(ficha)}
+          DEF {defesaAtual(ficha)}
         </span>
       </div>
 
@@ -142,11 +143,11 @@ export default function FichaMiniPainel({ fichaId }: { fichaId: number | null })
         </div>
       )}
 
-      {ficha.armas.length > 0 && (
+      {ficha.armas.some((a) => ataqueEquipado(ficha, a)) && (
         <div>
           <p className="mb-1 text-[11px] uppercase tracking-wider text-muted-foreground">Ataques</p>
           <ul className="space-y-0.5 text-sm text-foreground">
-            {ficha.armas.slice(0, 6).map((a, i) => (
+            {ficha.armas.filter((a) => ataqueEquipado(ficha, a)).slice(0, 6).map((a, i) => (
               <li key={`${a.nome}-${i}`} className="flex justify-between gap-2">
                 <span className="truncate">{a.nome}</span>
                 <span className="shrink-0 text-muted-foreground">

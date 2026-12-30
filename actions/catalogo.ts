@@ -5,6 +5,7 @@ import { armaParaFicha } from '@/lib/ficha-rules'
 import { ALCANCE, EMPUNHADURA, PROFICIENCIA, SUBTIPO, TIPO_DANO } from '@/lib/arma-rotulos'
 import type { AplicaA, ArmaCatalogo, ModificacaoCatalogo, Ritual } from '@/lib/types'
 import { TIPO_PROTECAO } from '@/lib/protecao'
+import { ELEMENTOS_DE_COMPONENTE, lerComponente } from '@/lib/componentes'
 import { descreverRitual } from '@/lib/criacao'
 import type { ActionResult } from '@/lib/api'
 
@@ -110,6 +111,7 @@ export async function catalogoItens(): Promise<ActionResult<ItemCatalogo[]>> {
       tipo: i.tipo,
       categoria: i.categoria,
       espacos: i.espacos,
+      ...(lerComponente(i.nome)?.elemento === null ? { elementos: [...ELEMENTOS_DE_COMPONENTE] } : {}),
       rotulo: `${i.tipo} · categoria ${i.categoria} · ${i.espacos} esp.`,
       filtros: { Categoria: i.categoria, Espaços: String(i.espacos), ...(i.elemento ? { Elemento: i.elemento } : {}) },
     }))

@@ -1,15 +1,18 @@
 'use client'
 
-import { Shield, Footprints, Hand, type LucideIcon } from 'lucide-react'
+import { Shield } from 'lucide-react'
+import { PiHandPalm, PiSneakerMove } from 'react-icons/pi'
 import { useModoJogo } from '../JogoContext'
 import { useEdicao } from '../EdicaoContext'
 import SimboloAtributos from '../SimboloAtributos'
-import CondicoesCard from '../CondicoesCard'
 import CampoTexto from '../CampoTexto'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ElementType } from 'react'
 import {
   ATRIBUTO_NOME,
   calcularDefesa,
+  defesaAtual,
+  penalidadeDeDefesa,
+  deslocamentoAtual,
   estadoDaFicha,
   PATENTES,
   indiceDaPatente,
@@ -427,7 +430,11 @@ export function RecursosCard() {
   }, [estado, ficha.id])
 
   // Cada quadrado do mapa tem 1,5 m: "9m" vira "6q".
-  const metros = /(\d+(?:[.,]\d+)?)\s*m/i.exec(ficha.deslocamento)
+  // Fora da edição o campo mostra o valor já com a carga; ao digitar, volta o valor gravado.
+  const [editandoDeslocamento, setEditandoDeslocamento] = useState(false)
+  const deslocamento = deslocamentoAtual(ficha)
+  const textoDeslocamento = editandoDeslocamento ? ficha.deslocamento : deslocamento.texto
+  const metros = /(\d+(?:[.,]\d+)?)\s*m/i.exec(deslocamento.texto)
   const quadrados = metros ? Math.round(Number(metros[1].replace(',', '.')) / 1.5) : null
 
   const pvAtual = ficha.pvAtual ?? ficha.pvMax
@@ -531,11 +538,13 @@ export function RecursosCard() {
           <span className="flex items-center gap-1.5 whitespace-nowrap">
             <input
               type="text"
-              value={ficha.deslocamento}
+              value={textoDeslocamento}
               onChange={(e) => update({ deslocamento: e.target.value })}
+              onFocus={() => setEditandoDeslocamento(!jogo)}
+              onBlur={() => setEditandoDeslocamento(false)}
               readOnly={jogo}
               aria-label="Deslocamento"
-              style={{ width: `${Math.max(3, ficha.deslocamento.length + 1)}ch` }}
+              style={{ width: `${Math.max(3, textoDeslocamento.length + 1)}ch` }}
               className="bg-transparent text-center focus:outline-none"
             />
             {quadrados !== null && (
@@ -543,6 +552,11 @@ export function RecursosCard() {
                 <span aria-hidden="true" className="text-muted-foreground">/</span>
                 <span title="Quadrados do mapa (1,5 m cada)">{quadrados}q</span>
               </>
+            )}
+            {deslocamento.penalidade !== 0 && (
+              <span className="text-[10px] font-bold text-amber-500" title="Carga acima do limite: −3 m">
+                −3 carga
+              </span>
             )}
           </span>
         </Caixa>
@@ -580,8 +594,6 @@ export function RecursosCard() {
       />
 
       {patente && <PainelPatente />}
-
-      <CondicoesCard fichaId={ficha.id} />
 
     </section>
   )
@@ -648,7 +660,8 @@ function Proficiencias() {
 export function DefesaCard() {
   const { ficha, update } = useFicha()
   const { editando } = useEdicao()
-  const total = calcularDefesa(ficha)
+  const total = defesaAtual(ficha)
+  const penalidade = penalidadeDeDefesa(ficha)
   const bloqueio = valorBloqueio(ficha)
   const esquiva = valorEsquiva(ficha)
 
@@ -676,9 +689,9 @@ export function DefesaCard() {
   )
 
   /** Ícone grande: dá para achar a defesa sem ler o rótulo. */
-  const bloco = (rotulo: string, Icone: LucideIcon, valor: number | string, dica: string, destaque = false) => (
-    <div title={dica} className={`flex min-w-0 items-center justify-center gap-2.5 rounded-md border px-2 py-2 ${destaque ? 'border-primary/60 bg-primary/10' : 'border-border bg-muted/40'}`}>
-      <Icone className="h-8 w-8 shrink-0 text-primary" strokeWidth={2.25} aria-hidden="true" />
+  const bloco = (rotulo: string, Icone: ElementType, valor: number | string, dica: string) => (
+    <div title={dica} className="flex min-w-0 items-center justify-center gap-2.5 rounded-md border border-border bg-muted/40 px-2 py-2">
+      <Icone className="h-8 w-8 shrink-0 text-primary" aria-hidden="true" {...(Icone === Shield ? { strokeWidth: 2.25 } : {})} />
       <div className="min-w-0 space-y-1">
         <p className="text-[10px] font-extrabold uppercase leading-none tracking-wider text-foreground dark:text-slate-100">{rotulo}</p>
         <p className="text-2xl font-extrabold leading-none tabular-nums text-foreground dark:text-slate-100">{valor}</p>
@@ -690,15 +703,16 @@ export function DefesaCard() {
     <section className={`${painel} space-y-2`} aria-label="Defesa">
       <div>
         <div className="grid grid-cols-3 gap-2">
-          {bloco('Defesa', Shield, total, '10 + Agilidade + equipamento + outros', true)}
-          {bloco('Bloqueio', Hand, bloqueio ?? 0, 'RD igual ao bônus de Fortitude. Sem treino em Fortitude não há bloqueio (0).')}
-          {bloco('Esquiva', Footprints, esquiva ?? '—', 'Defesa + bônus de Reflexos (exige treino em Reflexos)')}
+          {bloco('Defesa', Shield, total, `10 + Agilidade + equipamento + outros${penalidade ? ` ${penalidade} de carga` : ''}`)}
+          {bloco('Bloqueio', PiHandPalm, bloqueio ?? 0, 'RD igual ao bônus de Fortitude. Sem treino em Fortitude não há bloqueio (0).')}
+          {bloco('Esquiva', PiSneakerMove, esquiva ?? '—', 'Defesa + bônus de Reflexos (exige treino em Reflexos)')}
         </div>
         <div className="mt-1.5 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-xs font-medium text-foreground dark:text-slate-100">
           <span>10 + AGI ({ficha.agi}) +</span>
           {bonusInput('defesaEquip', 'Equip.')}
           <span>+</span>
           {bonusInput('defesaOutros', 'Outros')}
+          {penalidade !== 0 && <span className="font-bold text-amber-400">− {-penalidade} carga</span>}
         </div>
       </div>
 

@@ -5,6 +5,7 @@ import type { FichaPersonagem, RegrasCampanha } from '@/lib/types'
 import { nivelDeExposicao, semTreinamento } from '@/lib/ficha-rules'
 import { useFicha } from './FichaContext'
 import { useModoJogo } from './JogoContext'
+import { useModoFoco } from './FocoContext'
 import { SugestaoDeRecursos } from './sections/StatsSection'
 
 type CampoRegra = 'regraNexExperiencia' | 'regraMunicao' | 'regraSemSanidade' | 'regraPatente' | 'regraCriticoBrutal'
@@ -79,6 +80,7 @@ export default function ConfiguracaoFicha({
 }) {
   const { ficha, update } = useFicha()
   const { jogo, alternar: alternarJogo } = useModoJogo()
+  const { colunas, mudarColunas } = useModoFoco()
   const ref = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -160,6 +162,27 @@ export default function ConfiguracaoFicha({
           As regras opcionais desta ficha são definidas pela campanha. Só o mestre as altera.
         </p>
       )}
+
+      {/* Preferência de tela: vale também para quem só está lendo a ficha. */}
+      <fieldset className="mb-4 rounded border border-border p-3">
+        <legend className="px-1 text-sm font-semibold">Visualização</legend>
+        <div className="flex gap-2">
+          {([3, 4] as const).map((n) => (
+            <label
+              key={n}
+              className={`flex min-h-9 flex-1 cursor-pointer items-center justify-center rounded border text-sm font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${
+                colunas === n ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:bg-accent'
+              }`}
+            >
+              <input type="radio" name="config-colunas" checked={colunas === n} onChange={() => mudarColunas(n)} className="sr-only" />
+              {n} colunas
+            </label>
+          ))}
+        </div>
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          Em 3 colunas, o inventário vira uma aba e a descrição vira uma aba ao lado do agente. Não vale no modo foco. Vale neste navegador.
+        </p>
+      </fieldset>
 
       {podeEditar && (
         <div className="mb-4 rounded border border-border p-3">

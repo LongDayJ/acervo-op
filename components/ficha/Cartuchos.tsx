@@ -4,6 +4,7 @@
  */
 
 import type { ReactNode } from 'react'
+import { GiRocket } from 'react-icons/gi'
 
 /** Formas em uma caixa de 10 x 24, uma por tipo de munição. */
 const FORMAS: Record<string, ReactNode> = {
@@ -31,14 +32,12 @@ const FORMAS: Record<string, ReactNode> = {
       <path d="M1 22h8v1.3H1z" />
     </>
   ),
-  // Em pé como as balas: ponta larga, haste e duas penas em V.
-  Flechas: <path d="M5 .8 9 8H5.9v9.5L9 20v3.3L5 20.5l-4 2.8V20l3.1-2.5V8H1z" />,
-  // Granada de bazuca: ogiva bojuda, corpo fino e aletas.
-  Foguete: (
+  // Flecha: ponta em cunha, haste fina e duas penas inclinadas atrás.
+  Flechas: (
     <>
-      <path d="M5 .8C7.4 3 9 5.6 9 8.3L6.5 12h-3L1 8.3C1 5.6 2.6 3 5 .8z" />
-      <path d="M3.8 13h2.4v4H3.8z" />
-      <path d="M3.8 17.8h2.4L9 23.2H1z" />
+      <path d="M5 .8 8.5 7 5 5.6 1.5 7z" />
+      <path d="M4.6 6h.8v16.5h-.8z" />
+      <path d="M4.6 14.5 1.2 18v4.5l3.4-3.3zM5.4 14.5 8.8 18v4.5l-3.4-3.3z" />
     </>
   ),
 }
@@ -56,6 +55,17 @@ export default function Cartuchos({ tipo, restantes, total }: Props) {
     return (
       <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full border border-slate-500 bg-slate-500/50" aria-hidden="true">
         <div className="h-full rounded-full bg-primary" style={{ width: `${total > 0 ? Math.min(100, (restantes / total) * 100) : 0}%` }} />
+      </div>
+    )
+  }
+
+  // Foguete não se reconhece na caixa estreita das balas: usa um desenho largo.
+  if (tipo === 'Foguete') {
+    return (
+      <div className="flex min-w-0 flex-1 flex-wrap gap-1" aria-hidden="true">
+        {Array.from({ length: total }, (_, i) => (
+          <GiRocket key={i} className={`h-6 w-6 ${i < restantes ? 'text-primary' : 'text-slate-500'}`} />
+        ))}
       </div>
     )
   }

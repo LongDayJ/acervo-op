@@ -1,5 +1,6 @@
 'use client'
 
+import { useConfirmacao } from '@/components/ConfirmDialog'
 import { useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -34,6 +35,7 @@ async function mensagemDeErro(res: Response): Promise<string> {
 }
 
 export default function AparenciaSection({ ehDono, podeEditar, campanhas }: Props) {
+  const { pedir, dialogo } = useConfirmacao()
   const { ficha, update } = useFicha()
   const router = useRouter()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -143,7 +145,7 @@ export default function AparenciaSection({ ehDono, podeEditar, campanhas }: Prop
             <FichaAvatarImg fichaId={ficha.id} temAvatar={temAvatar} nome={ficha.nome} size={128} version={versao} estado={estadoDaFicha(ficha)} />
           )}
           {podeEditar && temAvatar && (
-            <button type="button" disabled={ocupado} onClick={remover} className={`${btnDanger} text-xs`}>
+            <button type="button" disabled={ocupado} onClick={() => pedir({ titulo: 'Remover a imagem do personagem?', confirmar: 'Remover', perigo: true, aoConfirmar: () => void remover() })} className={`${btnDanger} text-xs`}>
               Remover
             </button>
           )}
@@ -235,6 +237,7 @@ export default function AparenciaSection({ ehDono, podeEditar, campanhas }: Prop
           </div>
         )}
       </div>
+      {dialogo}
     </section>
   )
 }

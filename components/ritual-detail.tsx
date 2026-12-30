@@ -1,10 +1,11 @@
 'use client'
 
 import { Crosshair, Hourglass, type LucideIcon, Ruler, Scan, Shield, Sparkles, Zap } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cn, getElementStyle } from '@/lib/utils'
 import { Etiqueta } from '@/components/catalogo/catalogo-base'
 import type { Ritual } from '@/lib/types'
+import { FundoDoElemento, texturaDoElemento } from '@/components/ficha/texturas-de-ritual'
 
 // ── Pentagrama (fallback quando o ritual não tem símbolo oficial) ──────────────
 
@@ -32,14 +33,77 @@ function PentagramSymbol({ color, size }: { color: string; size: number }) {
   )
 }
 
-/** Símbolo oficial em branco (imagem usada como máscara) sobre o fundo escuro. */
-export function RitualSymbol({ slug, variante, size }: { slug: string; variante: string; size: number }) {
+/** Fica verdadeiro quando o elemento chega perto da tela. Imagem de máscara não tem loading="lazy". */
+function useJaApareceu<T extends Element>() {
+  const ref = useRef<T>(null)
+  const [visivel, setVisivel] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const observador = new IntersectionObserver(
+      ([entrada]) => {
+        if (!entrada.isIntersecting) return
+        setVisivel(true)
+        observador.disconnect()
+      },
+      { rootMargin: '200px' },
+    )
+    observador.observe(el)
+    return () => observador.disconnect()
+  }, [])
+  return { ref, visivel }
+}
+
+/** Símbolo oficial (imagem usada como máscara) na cor do texto, sem caixa. Clicar abre ampliado, em branco no preto. */
+export function RitualSymbol({ slug, variante, size, className }: { slug: string; variante: string; size: number; className?: string }) {
+  const [ampliado, setAmpliado] = useState(false)
+  const { ref, visivel } = useJaApareceu<HTMLButtonElement>()
   const url = `/api/rituais/${slug}/simbolo${variante ? `?variante=${encodeURIComponent(variante)}` : ''}`
   const mask = `url("${url}") center / contain no-repeat`
+  const desenho = { background: '#fafafa', mask, WebkitMask: mask }
   return (
-    <div className="flex flex-shrink-0 items-center justify-center rounded-xl border border-white/10 bg-black/80 dark:bg-black/25" style={{ width: size, height: size }} role="img" aria-label="Símbolo do ritual">
-      <div style={{ width: size * 0.8, height: size * 0.8, background: '#fafafa', mask, WebkitMask: mask }} />
-    </div>
+    <>
+      <button
+        ref={ref}
+        type="button"
+        // O símbolo pode estar sobre uma área que também reage ao clique (cartão do catálogo).
+        onClick={(e) => {
+          e.stopPropagation()
+          setAmpliado(true)
+        }}
+        aria-label="Ampliar o símbolo do ritual"
+        aria-haspopup="dialog"
+        className={cn(
+          'flex flex-shrink-0 cursor-zoom-in items-center justify-center rounded-xl text-foreground transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-slate-100',
+          className,
+        )}
+        style={{ width: size, height: size }}
+      >
+        <span className="block" style={{ width: size * 0.8, height: size * 0.8, ...(visivel ? { ...desenho, background: 'currentColor' } : undefined) }} />
+      </button>
+      {ampliado && (
+        <dialog
+          // showModal deixa acima até do modal do catálogo; Esc fecha só este.
+          ref={(el) => {
+            if (el && !el.open) el.showModal()
+          }}
+          // O React propaga close/cancel pela árvore: sem parar aqui, o modal de fora fecharia junto.
+          onClose={(e) => {
+            e.stopPropagation()
+            setAmpliado(false)
+          }}
+          onCancel={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation()
+            e.currentTarget.close()
+          }}
+          aria-label="Símbolo do ritual ampliado"
+          className="m-auto cursor-zoom-out rounded-2xl border border-white/10 bg-black p-6 backdrop:bg-black/80 backdrop:backdrop-blur-sm"
+        >
+          <div role="img" aria-label="Símbolo do ritual" className="h-[min(70vw,70dvh,32rem)] w-[min(70vw,70dvh,32rem)]" style={desenho} />
+        </dialog>
+      )}
+    </>
   )
 }
 
@@ -91,6 +155,26 @@ export function ModificacoesRitual({ modificacoes }: { modificacoes: NonNullable
   )
 }
 
+/** Discente e Verdadeiro em texto corrido, para ler sobre a textura do elemento. */
+export function ModificacoesEmTexto({ modificacoes }: { modificacoes: NonNullable<Ritual['modificacoes']> }) {
+  return (
+    <section className="space-y-2 border-t border-white/25 pt-3 text-[13px] leading-relaxed">
+      <Etiqueta>Modificações</Etiqueta>
+      {[...modificacoes]
+        .sort((a, b) => Number(a.tipo === 'verdadeiro') - Number(b.tipo === 'verdadeiro'))
+        .map((m) => (
+          <p key={m.tipo}>
+            <strong className="capitalize">{m.tipo}</strong>
+            <strong>{m.custo_pe > 0 && ` (+${m.custo_pe} PE)`}:</strong> {m.descricao}
+            {m.requisitos && m.requisitos.length > 0 && ` Requer ${m.requisitos.join(', ')}.`}
+          </p>
+        ))}
+    </section>
+  )
+}
+
+export const ROMANOS = ['I', 'II', 'III', 'IV']
+
 export function RitualDetail({ ritual }: { ritual: Ritual }) {
   const primario = ritual.elementos[0] ?? ''
   const variantes = (ritual.simbolos ?? []).map((s) => s.variante).filter(Boolean)
@@ -105,8 +189,15 @@ export function RitualDetail({ ritual }: { ritual: Ritual }) {
   const mods = ritual.modificacoes ?? []
 
   return (
-    <article className="space-y-5">
-      <header className={cn('flex flex-wrap items-stretch gap-4 rounded-lg border p-4 transition-colors', destaque ? getElementStyle(destaque).pill : 'border-border bg-white/5')}>
+    <article className="dark relative isolate overflow-hidden rounded-lg border border-white/20 text-white transition-colors" style={texturaDoElemento(destaque)}>
+      <FundoDoElemento elemento={destaque} />
+
+      <header className="flex flex-wrap items-center gap-4 p-4">
+        {variante !== null ? (
+          <RitualSymbol slug={ritual.slug} variante={variante} size={120} className="text-white dark:text-white" />
+        ) : (
+          <PentagramSymbol color="#ffffff" size={120} />
+        )}
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {ritual.elementos.map((el) => {
@@ -120,50 +211,43 @@ export function RitualDetail({ ritual }: { ritual: Ritual }) {
               )
             })}
           </div>
-          <h2 className="text-3xl font-extrabold uppercase tracking-wide text-foreground dark:text-slate-100">{ritual.nome}</h2>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground dark:text-slate-100">{ritual.fonte.abreviacao ?? ritual.fonte.nome}</p>
-        </div>
-        <div className="flex w-full shrink-0 items-center justify-between gap-4 sm:w-auto sm:justify-start">
-          <div className="rounded bg-black/70 px-4 py-2 text-center text-white">
-            <p className="text-[10px] font-bold uppercase tracking-widest opacity-70">Círculo</p>
-            <p className="text-3xl font-extrabold leading-none">{ritual.circulo}º</p>
+          <div className="flex items-center gap-3">
+            <span className="shrink-0 rounded bg-black/40 px-2.5 py-1 font-serif text-lg font-bold" aria-label={`${ritual.circulo}º círculo`}>
+              {ROMANOS[ritual.circulo - 1] ?? ritual.circulo}
+            </span>
+            <h2 className="min-w-0 break-words font-serif text-3xl font-bold">{ritual.nome}</h2>
           </div>
-          {variante !== null ? <RitualSymbol slug={ritual.slug} variante={variante} size={120} /> : <PentagramSymbol color={COR_ELEMENTO[primario] ?? '#52525b'} size={120} />}
+          <p className="text-[11px] uppercase tracking-wider text-white/80">{ritual.fonte.abreviacao ?? ritual.fonte.nome}</p>
         </div>
       </header>
 
-      <div className="grid gap-x-8 gap-y-5 2xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-        <section>
+      <div className="grid gap-x-8 gap-y-4 px-4 pb-4 2xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+        <section className="border-t border-white/25 pt-3">
           <Etiqueta>Conjuração</Etiqueta>
           {campos.length === 0 ? (
-            <p className="text-sm text-foreground dark:text-slate-100">Sem dados de conjuração.</p>
+            <p className="text-sm">Sem dados de conjuração.</p>
           ) : (
             <dl>
               {campos.map(({ rotulo, chave, Icone }) => (
                 <div key={chave} className="flex gap-3 py-[3px] text-[13px]">
-                  <dt className="flex h-5 w-28 shrink-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-foreground dark:text-slate-100">
+                  <dt className="flex h-5 w-28 shrink-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide">
                     <Icone className="h-3.5 w-3.5 shrink-0" aria-hidden />
                     {rotulo}
                   </dt>
-                  <dd className="min-w-0 flex-1 font-medium leading-5 text-foreground dark:text-slate-100">{String(ritual[chave])}</dd>
+                  <dd className="min-w-0 flex-1 font-medium leading-5 first-letter:uppercase">{String(ritual[chave])}</dd>
                 </div>
               ))}
             </dl>
           )}
         </section>
 
-        <div className="space-y-5">
-          <section>
+        <div className="space-y-4">
+          <section className="border-t border-white/25 pt-3">
             <Etiqueta>Descrição</Etiqueta>
-            <p className="whitespace-pre-line text-[14px] leading-relaxed text-foreground dark:text-slate-100">{ritual.descricao}</p>
+            <p className="whitespace-pre-line text-[14px] leading-relaxed">{ritual.descricao}</p>
           </section>
 
-          {mods.length > 0 && (
-            <section>
-              <Etiqueta>Modificações</Etiqueta>
-              <ModificacoesRitual modificacoes={mods} />
-            </section>
-          )}
+          {mods.length > 0 && <ModificacoesEmTexto modificacoes={mods} />}
         </div>
       </div>
     </article>

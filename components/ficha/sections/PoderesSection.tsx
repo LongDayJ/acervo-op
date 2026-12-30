@@ -1,5 +1,6 @@
 'use client'
 
+import { useConfirmacao } from '@/components/ConfirmDialog'
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, Plus, Trash2 } from 'lucide-react'
 import { useFicha } from '../FichaContext'
@@ -33,6 +34,7 @@ const FILTROS_DE_TIPO: { valor: Origem | null; rotulo: string }[] = [
  * "Adicionar" abre o acervo do site; "Nova habilidade" cadastra uma à mão.
  */
 export default function PoderesSection() {
+  const { pedir, dialogo } = useConfirmacao()
   const { ficha, update } = useFicha()
   const [filtro, setFiltro] = useState('')
   const [acervo, setAcervo] = useState(false)
@@ -208,7 +210,7 @@ export default function PoderesSection() {
                 acoes={
                   <button
                     type="button"
-                    onClick={() => remover(h)}
+                    onClick={() => pedir({ titulo: `Remover ${h.nome}?`, confirmar: 'Remover', perigo: true, aoConfirmar: () => remover(h) })}
                     aria-label={`Remover ${h.nome}`}
                     title="Remover"
                     className="flex h-8 w-8 shrink-0 items-center justify-center self-start rounded text-muted-foreground hover:bg-red-500/10 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -248,6 +250,7 @@ export default function PoderesSection() {
           onFechar={() => setAcervo(false)}
         />
       )}
+      {dialogo}
     </section>
   )
 }

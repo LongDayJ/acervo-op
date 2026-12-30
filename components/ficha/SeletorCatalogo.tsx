@@ -7,7 +7,11 @@ import type { ItemCatalogo } from '@/actions/catalogo'
 import { getElementStyle } from '@/lib/utils'
 import { RitualSymbol } from '@/components/ritual-detail'
 import { CabecalhoRitual, CorpoRitual, nomeDoRitual } from './RitualVisual'
+import { ROMANOS } from '@/components/ritual-detail'
+import { FundoDoElemento, texturaDoElemento } from './texturas-de-ritual'
 import { CabecalhoHabilidade } from './HabilidadeVisual'
+import { comElemento, type ElementoDeComponente } from '@/lib/componentes'
+import { Icone, iconeDaArmaPorNome, iconeDoEquipamentoPorNome } from './EspacosDeCarga'
 
 interface Props {
   titulo: string
@@ -51,6 +55,8 @@ function rotuloDaAba(grupo: string): string {
   const curto = grupo.replace(/^itens\s+/i, '')
   return curto.charAt(0).toUpperCase() + curto.slice(1)
 }
+
+const NOME_SOBRE_FUNDO = 'break-words [overflow-wrap:anywhere] font-serif text-lg font-bold leading-tight text-white'
 
 /**
  * Modal para escolher itens do acervo do site (poderes). A lista é baixada ao abrir. Dá para
@@ -159,10 +165,18 @@ export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem
     }
   }
 
+  /** Elemento que o cartão mostra, no fundo e no símbolo: o da tarja sob o ponteiro, senão o primeiro que falta. */
+  function elementoEmDestaque(i: ItemCatalogo, onde: string): string | undefined {
+    if (previa?.chave === onde) return previa.elemento
+    const meus = i.elementos ? (elementosNaFicha?.(i) ?? []) : []
+    return i.elementos?.find((e) => !meus.includes(e)) ?? i.elementos?.[0] ?? i.elemento
+  }
+
   /** `onde` separa o mesmo ritual no cartão e no painel: cada um tem sua escolha de elemento. */
   function simbolo(i: ItemCatalogo, onde: string, tamanho: number) {
-    const emPrevia = previa?.chave === onde && i.acervo?.variantes.includes(previa.elemento) ? previa.elemento : null
-    const variante = emPrevia ?? (i.acervo?.variantes.includes('') ? '' : i.acervo?.variantes[0])
+    const destaque = elementoEmDestaque(i, onde)
+    const doElemento = destaque && i.acervo?.variantes.includes(destaque) ? destaque : null
+    const variante = doElemento ?? (i.acervo?.variantes.includes('') ? '' : i.acervo?.variantes[0])
     if (i.acervo && variante !== undefined) return <RitualSymbol slug={i.acervo.slug} variante={variante} size={tamanho} />
     // Sem imagem cadastrada: a caixa vazia mantém os nomes alinhados.
     return <div aria-hidden="true" className="shrink-0 rounded-xl border border-dashed border-border" style={{ width: tamanho, height: tamanho }} />
@@ -241,7 +255,9 @@ export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem
         aria-label={ja ? (podeRemover ? `Remover ${i.nome} da ficha` : `${i.nome}: já está na ficha`) : `Adicionar ${i.nome}`}
         title={ja ? (podeRemover ? 'Remover da ficha' : 'Já está na ficha') : 'Adicionar'}
         className={`group/acao flex h-10 w-10 shrink-0 items-center justify-center rounded-full border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-          ja ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'border-primary/50 text-primary hover:bg-primary hover:text-primary-foreground'
+          ja
+            ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+            : 'border-primary/50 text-primary hover:bg-primary hover:text-primary-foreground'
         }`}
       >
         {!ja ? (
@@ -253,6 +269,47 @@ export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem
           </>
         ) : (
           <Check className="h-5 w-5" aria-hidden="true" />
+        )}
+      </button>
+    )
+  }
+
+  /** Nos rituais a ação é uma faixa na base do cartão e do painel. */
+  function faixaDeAcao(i: ItemCatalogo, onde: string, classe = '') {
+    const { ja } = ler(i)
+    const podeRemover = !!onRemover && !i.elementos
+    const escolha = !!i.elementos && !ja && escolhendo === onde
+    return (
+      <button
+        type="button"
+        disabled={ja && !podeRemover}
+        onClick={() => {
+          if (ja) onRemover?.(i)
+          else if (i.elementos) setEscolhendo(escolha ? null : onde)
+          else onEscolher(i)
+        }}
+        aria-expanded={i.elementos && !ja ? escolha : undefined}
+        aria-label={ja ? (podeRemover ? `Remover ${i.nome} da ficha` : `${i.nome}: já está na ficha`) : `Adicionar ${i.nome}`}
+        className={`group/acao flex min-h-10 w-full shrink-0 items-center justify-center gap-1.5 border-t border-white/30 text-xs font-semibold uppercase tracking-wider focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+          ja ? 'bg-white/90 text-black enabled:hover:bg-white' : 'bg-black/50 text-white hover:bg-black/70'
+        } ${classe}`}
+      >
+        {!ja ? (
+          <>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            {escolha ? 'Escolha o elemento acima' : 'Adicionar'}
+          </>
+        ) : (
+          <>
+            <Check className={`h-4 w-4 ${podeRemover ? 'group-hover/acao:hidden' : ''}`} aria-hidden="true" />
+            <span className={podeRemover ? 'group-hover/acao:hidden' : ''}>Na ficha</span>
+            {podeRemover && (
+              <>
+                <X className="hidden h-4 w-4 group-hover/acao:block" aria-hidden="true" />
+                <span className="hidden group-hover/acao:block">Remover</span>
+              </>
+            )}
+          </>
         )}
       </button>
     )
@@ -275,19 +332,59 @@ export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem
   /** Cabeçalho do cartão e do painel: ritual mostra círculo e símbolo; habilidade, tipo e elemento. */
   function cabecalho(i: ItemCatalogo, onde: string, nome: ReactNode, acoes: ReactNode, tamanho: number, naGrade: boolean) {
     if (i.circulo === undefined) {
+      const icone = i.arma
+        ? (iconeDaArmaPorNome(i.nome) ?? (i.arma.pericia === 'Pontaria' ? 'arma-de-fogo' : 'corpo-a-corpo'))
+        : iconeDoEquipamentoPorNome(i.nome)
       return (
         <CabecalhoHabilidade alturaFixa={naGrade} elemento={i.elemento} marcas={i.rotulo.split(' · ').filter(Boolean)} acoes={acoes}>
-          {nome}
+          {icone ? (
+            <div className="flex items-center gap-2">
+              <span className="shrink-0 text-primary [&>svg]:h-8 [&>svg]:w-8" aria-hidden="true">
+                <Icone icone={icone} />
+              </span>
+              {nome}
+            </div>
+          ) : (
+            nome
+          )}
           {quantidade && ler(i).total > 0 && <p className="text-[11px] font-semibold">{ler(i).total} no inventário</p>}
+          {/* Item de um elemento entre vários (componentes, amarras...): o "+" abre a escolha. */}
+          {i.elementos && escolhendo === onde && (
+            <div role="group" aria-label="Escolha o elemento" className="mt-2 grid grid-cols-4 gap-1.5">
+              {i.elementos.map((e, n) => (
+                <button
+                  key={e}
+                  type="button"
+                  autoFocus={n === 0}
+                  // O clique não pode abrir o painel do cartão.
+                  onClick={(evento) => {
+                    evento.stopPropagation()
+                    escolherElemento(i, e)
+                  }}
+                  aria-label={`Adicionar ${i.nome} como ${e}`}
+                  className={`flex min-w-0 flex-col items-center gap-1 rounded-md border px-1 py-1.5 text-[10px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${getElementStyle(e).active}`}
+                >
+                  <span className="[&>svg]:h-10 [&>svg]:w-10" aria-hidden="true">
+                    <Icone icone={iconeDoEquipamentoPorNome(comElemento(i.nome, e as ElementoDeComponente)) ?? 'geral'} />
+                  </span>
+                  <span className="max-w-full truncate">{e}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </CabecalhoHabilidade>
       )
     }
-    // A cor acompanha a tarja sob o ponteiro (ritual de vários elementos).
-    const elemento = previa?.chave === onde ? previa.elemento : (i.elementos?.[0] ?? i.elemento)
+    const elemento = elementoEmDestaque(i, onde)
     return (
-      <CabecalhoRitual alturaFixa={naGrade} elemento={elemento} circulo={i.circulo} simbolo={simbolo(i, onde, tamanho)} acoes={acoes}>
+      <CabecalhoRitual alturaFixa={naGrade} simbolo={simbolo(i, onde, tamanho)} acoes={acoes}>
         {tarjas(i, onde)}
-        <div className="mt-2">{nome}</div>
+        <div className="mt-2 flex w-full items-center gap-2">
+          <span className="shrink-0 rounded bg-black/40 px-2 py-0.5 font-serif text-sm font-bold" aria-label={`${i.circulo}º círculo`}>
+            {ROMANOS[i.circulo - 1] ?? i.circulo}
+          </span>
+          {nome}
+        </div>
       </CabecalhoRitual>
     )
   }
@@ -298,24 +395,33 @@ export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem
     const onde = `lista:${chave}`
     const selecionado = aberto === chave
     const alternar = () => setAberto(selecionado ? null : chave)
+    const ritual = i.circulo !== undefined
     const nome = (
-      <button type="button" onClick={alternar} aria-expanded={selecionado} className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <span className={nomeDoRitual}>{i.nome}</span>
+      <button type="button" onClick={alternar} aria-expanded={selecionado} className="min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <span className={ritual ? NOME_SOBRE_FUNDO : nomeDoRitual}>{i.nome}</span>
       </button>
     )
+    const elemento = ritual ? elementoEmDestaque(i, onde) : undefined
     return (
-      <li key={chave} className={`flex flex-col overflow-hidden rounded-lg border ${selecionado ? 'border-primary ring-1 ring-primary' : 'border-border'} bg-muted/20`}>
-        {cabecalho(i, onde, nome, <div className="self-center">{botaoDeAcao(i, onde)}</div>, 56, true)}
+      <li
+        key={chave}
+        className={`relative isolate flex flex-col overflow-hidden rounded-lg border ${selecionado ? 'border-primary ring-1 ring-primary' : 'border-border'} ${ritual ? 'dark text-white' : 'bg-muted/20'}`}
+        style={ritual ? texturaDoElemento(elemento) : undefined}
+      >
+        {ritual && <FundoDoElemento elemento={elemento} />}
+        {cabecalho(i, onde, nome, ritual ? null : <div className="self-center">{botaoDeAcao(i, onde)}</div>, 56, true)}
         {/* Clicar no corpo também abre; o teclado usa o nome. */}
-        <div onClick={alternar} className="flex-1 cursor-pointer hover:bg-background/60">
+        <div onClick={alternar} className={`flex-1 cursor-pointer ${ritual ? 'hover:bg-black/20' : 'hover:bg-background/60'}`}>
           <CorpoRitual
             dados={i.circulo === undefined ? dadosDoCartao(i.atributos ?? []) : (i.atributos ?? [])}
             descricao={texto}
             modificacoes={[]}
             resumido
-            emBlocos={i.circulo === undefined}
+            sobreFundo={ritual}
+            emBlocos={!ritual}
           />
         </div>
+        {ritual && faixaDeAcao(i, onde)}
       </li>
     )
   }
@@ -367,6 +473,8 @@ export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem
   function painel(i: ItemCatalogo) {
     const { chave, texto } = ler(i)
     const onde = `painel:${chave}`
+    const ritual = i.circulo !== undefined
+    const elemento = ritual ? elementoEmDestaque(i, onde) : undefined
     const acoes = (
         <div className="flex shrink-0 flex-col items-center gap-1">
           <button
@@ -377,13 +485,20 @@ export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
-          {botaoDeAcao(i, onde)}
+          {!ritual && botaoDeAcao(i, onde)}
         </div>
     )
     return (
-      <aside key={chave} aria-label={i.nome} className="absolute inset-0 overflow-y-auto bg-card lg:static lg:w-[30rem] lg:shrink-0 lg:border-l lg:border-border">
-        {cabecalho(i, onde, <h3 className={nomeDoRitual}>{i.nome}</h3>, acoes, 72, false)}
-        <CorpoRitual dados={i.atributos ?? []} descricao={texto} modificacoes={i.acervo?.modificacoes ?? []} emBlocos={i.circulo === undefined} />
+      <aside key={chave} aria-label={i.nome} className={`absolute inset-0 overflow-y-auto bg-card lg:static lg:shrink-0 lg:border-l lg:border-border ${ritual ? 'lg:w-[22rem]' : 'lg:w-[30rem]'}`}>
+        <div
+          className={`min-h-full ${ritual ? 'dark relative isolate flex flex-col overflow-clip text-white' : ''}`}
+          style={ritual ? texturaDoElemento(elemento) : undefined}
+        >
+          {ritual && <FundoDoElemento elemento={elemento} />}
+          {cabecalho(i, onde, <h3 className={ritual ? NOME_SOBRE_FUNDO : nomeDoRitual}>{i.nome}</h3>, acoes, 72, false)}
+          <CorpoRitual dados={i.atributos ?? []} descricao={texto} modificacoes={i.acervo?.modificacoes ?? []} sobreFundo={ritual} emBlocos={!ritual} />
+          {ritual && faixaDeAcao(i, onde, 'sticky bottom-0 mt-auto backdrop-blur-md')}
+        </div>
       </aside>
     )
   }

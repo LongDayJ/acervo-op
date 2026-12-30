@@ -193,3 +193,90 @@ export function EsqueletoFichaPersonagem() {
     </div>
   )
 }
+
+/** Mesma largura e espaçamento do <main> da página, para o conteúdo não pular ao chegar. */
+function Pagina({ className, children }: { className: string; children: React.ReactNode }) {
+  return (
+    <div className={cn('mx-auto px-4 py-8', className)} role="status" aria-live="polite">
+      <span className="sr-only">Carregando…</span>
+      <div className="animate-pulse space-y-6 motion-reduce:animate-none" aria-hidden="true">
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function Abas({ total }: { total: number }) {
+  return (
+    <div className="flex gap-6 overflow-hidden border-b border-border pb-3">
+      {Array.from({ length: total }, (_, i) => (
+        <Osso key={i} className="h-4 w-20 shrink-0" />
+      ))}
+    </div>
+  )
+}
+
+function Cartoes({ total, className }: { total: number; className: string }) {
+  return (
+    <>
+      {Array.from({ length: total }, (_, i) => (
+        <Osso key={i} className={cn('rounded-lg', className)} />
+      ))}
+    </>
+  )
+}
+
+/** Lista de campanhas: título, botão e um cartão por linha. */
+export function EsqueletoCampanhas() {
+  return (
+    <Pagina className="max-w-4xl">
+      <div className="flex items-center justify-between gap-3">
+        <Osso className="h-8 w-40" />
+        <Osso className="h-10 w-36" />
+      </div>
+      <div className="grid gap-3">
+        <Cartoes total={3} className="h-16" />
+      </div>
+    </Pagina>
+  )
+}
+
+/** Campanha aberta: capa, título, abas e conteúdo. */
+export function EsqueletoCampanha() {
+  return (
+    <Pagina className="max-w-5xl">
+      <Osso className="h-48 w-full rounded-lg" />
+      <Osso className="h-8 w-64 max-w-full" />
+      <Abas total={4} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Cartoes total={4} className="h-28" />
+      </div>
+    </Pagina>
+  )
+}
+
+/** Painel admin: título, abas e tabela. */
+export function EsqueletoMestre() {
+  return (
+    <Pagina className="max-w-[1200px]">
+      <div className="space-y-2">
+        <Osso className="h-6 w-40" />
+        <Osso className="h-4 w-64 max-w-full" />
+      </div>
+      <Abas total={8} />
+      <Tabela linhas={12} />
+    </Pagina>
+  )
+}
+
+/** Perfil: dados da conta e três colunas. */
+export function EsqueletoPerfil() {
+  return (
+    <Pagina className="max-w-[112rem]">
+      <Osso className="h-24 w-full rounded-lg" />
+      <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <Cartoes total={3} className="h-96" />
+      </div>
+    </Pagina>
+  )
+}

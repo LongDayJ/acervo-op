@@ -354,6 +354,18 @@ export function calcularDefesa(ficha: Pick<FichaPersonagem, 'agi' | 'defesaEquip
   return 10 + ficha.agi + ficha.defesaEquip + ficha.defesaOutros
 }
 
+/** −5 na Defesa com a carga acima do limite. */
+export function penalidadeDeDefesa(ficha: Pick<FichaPersonagem, 'forAttr' | 'armas' | 'itens'>): number {
+  return calcularCarga(ficha).situacao === 'normal' ? 0 : -5
+}
+
+type CamposDaDefesa = Pick<FichaPersonagem, 'agi' | 'defesaEquip' | 'defesaOutros' | 'forAttr' | 'armas' | 'itens'>
+
+/** Defesa que vale na mesa. A coluna "defesa" gravada segue sem a penalidade, que muda com o inventário. */
+export function defesaAtual(ficha: CamposDaDefesa): number {
+  return calcularDefesa(ficha) + penalidadeDeDefesa(ficha)
+}
+
 /** Bloqueio: RD igual ao bônus de Fortitude. Só para treinados em Fortitude. */
 export function valorBloqueio(ficha: Pick<FichaPersonagem, 'pericias'>): number | null {
   const e = ficha.pericias['Fortitude']
@@ -362,10 +374,10 @@ export function valorBloqueio(ficha: Pick<FichaPersonagem, 'pericias'>): number 
 
 /** Esquiva: Defesa + bônus de Reflexos. Só para treinados em Reflexos. */
 export function valorEsquiva(
-  ficha: Pick<FichaPersonagem, 'pericias' | 'agi' | 'defesaEquip' | 'defesaOutros'>,
+  ficha: CamposDaDefesa & Pick<FichaPersonagem, 'pericias'>,
 ): number | null {
   const e = ficha.pericias['Reflexos']
-  return grauDaPericia(e) > 0 ? calcularDefesa(ficha) + bonusDaPericia(e) : null
+  return grauDaPericia(e) > 0 ? defesaAtual(ficha) + bonusDaPericia(e) : null
 }
 
 /** Campos que, ao mudar, pedem o recálculo de PV, PE e SAN máximos. */
@@ -472,6 +484,33 @@ export function calcularCarga(
   const situacao = usados > maximo ? 'excedido' : usados > limite ? 'sobrecarregado' : 'normal'
 
   return { usados, limite, maximo, situacao, bonus }
+}
+
+/** −5 em Acrobacia, Crime e Furtividade com a carga acima do limite. */
+export function penalidadeDeCarga(ficha: Pick<FichaPersonagem, 'forAttr' | 'armas' | 'itens'>, pericia: string): number {
+  return COM_CARGA.has(pericia) && calcularCarga(ficha).situacao !== 'normal' ? -5 : 0
+}
+
+/**
+ * Deslocamento que vale na mesa: −3 m com a carga acima do limite. O campo gravado segue sem a
+ * penalidade. Texto sem um valor em metros volta como está, com penalidade 0.
+ */
+export function deslocamentoAtual(
+  ficha: Pick<FichaPersonagem, 'deslocamento' | 'forAttr' | 'armas' | 'itens'>,
+): { texto: string; penalidade: 0 | -3 } {
+  const valor = /(\d+(?:[.,]\d+)?)(?=\s*m)/i
+  if (calcularCarga(ficha).situacao === 'normal' || !valor.test(ficha.deslocamento)) {
+    return { texto: ficha.deslocamento, penalidade: 0 }
+  }
+  const texto = ficha.deslocamento.replace(valor, (metros) =>
+    String(Math.max(0, Number(metros.replace(',', '.')) - 3)).replace('.', ','),
+  )
+  return { texto, penalidade: -3 }
+}
+
+/** Bônus que de fato entra na rolagem: treino + outros + penalidade de carga. */
+export function totalDaPericia(ficha: Pick<FichaPersonagem, 'forAttr' | 'armas' | 'itens' | 'pericias'>, pericia: string): number {
+  return bonusDaPericia(ficha.pericias[pericia]) + penalidadeDeCarga(ficha, pericia)
 }
 
 // ——— Contagem de munição (OPRPG, p. 174) ———

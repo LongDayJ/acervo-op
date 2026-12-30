@@ -217,6 +217,10 @@ export interface EquipItem {
   categoria?: CategoriaItem
   /** Grupo do livro (acessórios, itens operacionais...). Vem do catálogo. */
   tipo?: string
+  /** Desmarcado: proteção não soma e o ataque da arma fica escondido. Ausente = equipado. */
+  equipado?: boolean
+  /** Arma: balas que ficaram no pente quando o ataque saiu; voltam quando ele é recriado. */
+  municao?: number
   /** Proteção: bônus na Defesa que vem do catálogo. */
   defesa?: number
   /** Pacote de munição: ataques que restam (contagem de munição). Ausente = cheio. */

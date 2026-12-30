@@ -28,6 +28,9 @@ export function itemDoAtaque(ficha: Pick<FichaPersonagem, 'itens'>, a: ArmaFicha
   return a.itemId ? ficha.itens.find((x) => x.id === a.itemId) : undefined
 }
 
+/** Ataque sem item ligado sempre aparece; o de arma desequipada, não. */
+export const ataqueEquipado = (ficha: Pick<FichaPersonagem, 'itens'>, a: ArmaFichaItem): boolean => itemDoAtaque(ficha, a)?.equipado !== false
+
 /** Atributo e bônus do teste de ataque, já com as modificações da arma. */
 export function testeDeAtaque(ficha: FichaPersonagem, a: ArmaFichaItem): { pericia: string; atributo: number; bonus: number } {
   const pericia = periciaDoAtaque(a)

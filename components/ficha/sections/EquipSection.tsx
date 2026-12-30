@@ -1,8 +1,9 @@
 'use client'
 
+import { useConfirmacao } from '@/components/ConfirmDialog'
 import { useState } from 'react'
 import { ATRIBUTO_NOME, PERICIAS, calcularCarga, capacidadeSugerida, patenteDaFicha, PATENTES, type Atributo, categoriaEfetiva } from '@/lib/ficha-rules'
-import { ataqueADistancia, criticoDoAtaque, danoDoAtaque, itemDoAtaque, periciaDoAtaque, testeDeAtaque, rajadaDoAtaque } from '@/lib/ataque'
+import { ataqueEquipado, ataqueADistancia, criticoDoAtaque, danoDoAtaque, itemDoAtaque, periciaDoAtaque, testeDeAtaque, rajadaDoAtaque } from '@/lib/ataque'
 import { catalogoItens } from '@/actions/catalogo'
 import type { ArmaFichaItem, CategoriaItem, EquipItem, LimiteItens } from '@/lib/types'
 import IconeD20 from '../IconeD20'
@@ -12,8 +13,9 @@ import { empilharItens, gastarTiros, restanteDoPacote, municaoDaArma, municaoDoI
 import BuscaComSugestoes from '../BuscaComSugestoes'
 import Cartuchos from '../Cartuchos'
 import { TIPO_PROTECAO } from '@/lib/protecao'
-import EspacosDeCarga, { type IconeDeItem, type Ocupante } from '../EspacosDeCarga'
-import { ChevronDown, Plus, Trash2, Pencil, Medal } from 'lucide-react'
+import { comElemento, lerComponente, type ElementoDeComponente } from '@/lib/componentes'
+import EspacosDeCarga, { Icone, iconeDaArmaPorNome, iconeDoEquipamentoPorNome, type IconeDeItem, type Ocupante } from '../EspacosDeCarga'
+import { Check, ChevronDown, Plus, Trash2, Pencil } from 'lucide-react'
 import SeletorCatalogo from '../SeletorCatalogo'
 import { CabecalhoHabilidade, TARJA } from '../HabilidadeVisual'
 import { nomeDoRitual } from '../RitualVisual'
@@ -49,6 +51,7 @@ const novoId = () => `${Date.now().toString(36)}${Math.random().toString(36).sli
 // ——— Ataques (aba Combate) ———
 
 export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
+  const { pedir, dialogo } = useConfirmacao()
   const { ficha, update } = useFicha()
   const { jogo } = useModoJogo()
   const { foco } = useModoFoco()
@@ -78,7 +81,17 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
     if (!arma.nome) return
     const capacidade = catalogo.find((c) => c.nome.toLowerCase() === arma.nome.toLowerCase())?.capacidade ?? capacidadeSugerida(arma.nome)
     if (capacidade !== null) arma.capacidade = capacidade
-    update({ armas: [...ficha.armas, arma] })
+    // Arma do inventário sem ataque: o novo se liga a ela e herda o pente como estava.
+    const indice = ficha.itens.findIndex((x) => x.tipo === 'Arma' && x.nome === arma.nome && !ficha.armas.some((a) => itemDoAtaque(ficha, a) === x))
+    if (indice < 0) update({ armas: [...ficha.armas, arma] })
+    else {
+      const item = ficha.itens[indice]
+      const id = item.id ?? novoId()
+      update({
+        ...(item.id ? {} : { itens: ficha.itens.map((x, idx) => (idx === indice ? { ...x, id } : x)) }),
+        armas: [...ficha.armas, { ...arma, itemId: id, municao: item.municao }],
+      })
+    }
     setRascunho({ nome: '', dano: '', critico: '', alcance: '', tipo: '', pericia: '', bonusAtaque: '0', atributoDano: '' })
     setNovo(false)
   }
@@ -90,7 +103,12 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
   }
 
   function removeArma(i: number) {
-    update({ armas: ficha.armas.filter((_, idx) => idx !== i) })
+    const item = itemDoAtaque(ficha, ficha.armas[i])
+    update({
+      // Sem isto, apagar e recriar o ataque encheria o pente de graça.
+      ...(item ? { itens: ficha.itens.map((x) => (x === item ? { ...x, municao: ficha.armas[i].municao } : x)) } : {}),
+      armas: ficha.armas.filter((_, idx) => idx !== i),
+    })
     setAberta(null)
   }
 
@@ -114,9 +132,16 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
   function ligarArma(i: number, indice: number | null) {
     const item = indice === null ? undefined : ficha.itens[indice]
     const id = item ? (item.id ?? novoId()) : ''
+    const atual = ficha.armas[i]
+    const anterior = itemDoAtaque(ficha, atual)
+    // As balas ficam na arma que sai; a que entra traz as dela, sem nunca somar.
+    const municao = item?.municao === undefined ? atual.municao : Math.min(item.municao, atual.municao ?? item.municao)
     update({
-      ...(item && !item.id ? { itens: ficha.itens.map((x, idx) => (idx === indice ? { ...x, id } : x)) } : {}),
-      armas: ficha.armas.map((x, idx) => (idx === i ? { ...x, itemId: id } : x)),
+      itens: ficha.itens.map((x, idx) => {
+        if (idx === indice) return { ...x, id }
+        return x === anterior ? { ...x, municao: atual.municao } : x
+      }),
+      armas: ficha.armas.map((x, idx) => (idx === i ? { ...x, itemId: id, municao } : x)),
     })
   }
 
@@ -154,8 +179,9 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
   const nomeDoAlcance = (a: ArmaFichaItem) => ALCANCE[a.alcance] ?? (a.alcance || (ataqueADistancia(a) ? '' : 'Corpo a corpo'))
 
   // Botões rápidos: só quando há mais de um valor para escolher.
-  const pericias = [...new Set(ficha.armas.map(periciaDoAtaque))].sort()
-  const tipos = [...new Set(ficha.armas.map(nomeDoTipo).filter(Boolean))].sort()
+  const equipadas = ficha.armas.filter((a) => ataqueEquipado(ficha, a))
+  const pericias = [...new Set(equipadas.map(periciaDoAtaque))].sort()
+  const tipos = [...new Set(equipadas.map(nomeDoTipo).filter(Boolean))].sort()
   // Valor que sumiu da ficha (ataque removido) deixa de filtrar.
   const pericia = pericias.length > 1 && periciaFiltrada && pericias.includes(periciaFiltrada) ? periciaFiltrada : null
   const tipo = tipos.length > 1 && tipoFiltrado && tipos.includes(tipoFiltrado) ? tipoFiltrado : null
@@ -163,6 +189,7 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
   // Mantém o índice original para editar e remover a arma certa mesmo com o filtro ligado.
   const visiveis = ficha.armas
     .map((a, i) => ({ a, i }))
+    .filter(({ a }) => ataqueEquipado(ficha, a))
     .filter(({ a }) => (!pericia || periciaDoAtaque(a) === pericia) && (!tipo || nomeDoTipo(a) === tipo))
     .filter(({ a }) =>
       combina([a.nome, nomeDoTipo(a), nomeDoAlcance(a), periciaDoAtaque(a), ...(itemDoAtaque(ficha, a)?.modificacoes?.map((m) => m.nome) ?? [])], filtro),
@@ -322,8 +349,10 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
         </form>
       )}
 
-      {ficha.armas.length === 0 && !novo && <p className="text-sm text-muted-foreground">Nenhum ataque cadastrado.</p>}
-      {ficha.armas.length > 0 && visiveis.length === 0 && <p className="text-sm text-muted-foreground">Nenhum ataque corresponde ao filtro.</p>}
+      {equipadas.length === 0 && !novo && (
+        <p className="text-sm text-muted-foreground">{ficha.armas.length > 0 ? 'Nenhuma arma equipada.' : 'Nenhum ataque cadastrado.'}</p>
+      )}
+      {equipadas.length > 0 && visiveis.length === 0 && <p className="text-sm text-muted-foreground">Nenhum ataque corresponde ao filtro.</p>}
 
       <ul className="space-y-2">
         {visiveis.map(({ a, i }) => {
@@ -384,6 +413,11 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
                 {semPacote ? `Sem ${tipoDoPacote.nome.toLowerCase()}` : tipoDoPacote ? `Recarregar (${reserva})` : 'Recarregar'}
               </button>
           )
+          const iconeDoAtaque = (
+              <span className="shrink-0 text-primary [&>svg]:h-9 [&>svg]:w-9" aria-hidden="true">
+                <Icone icone={iconeDaArmaPorNome(a.nome) ?? (periciaDoAtaque(a) === 'Pontaria' ? 'arma-de-fogo' : 'corpo-a-corpo')} />
+              </span>
+          )
           return (
             <li key={i} id={`ataque-${i}`} className="overflow-hidden rounded-lg border border-border bg-muted/20">
               {foco ? (
@@ -393,13 +427,16 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
                     type="button"
                     onClick={() => setAberta(expandida ? null : i)}
                     aria-expanded={expandida}
-                    className="min-h-10 min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex min-h-10 min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <span className="flex items-center gap-1.5">
-                      <span className={nomeDoRitual}>{a.nome}</span>
-                      <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${expandida ? 'rotate-180' : ''}`} aria-hidden="true" />
+                    {iconeDoAtaque}
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-1.5">
+                        <span className={nomeDoRitual}>{a.nome}</span>
+                        <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${expandida ? 'rotate-180' : ''}`} aria-hidden="true" />
+                      </span>
+                      <span className="block text-sm text-muted-foreground">{resumo}</span>
                     </span>
-                    <span className="block text-sm text-muted-foreground">{resumo}</span>
                   </button>
                   {botaoRajada('shrink-0 px-3')}
                   {botaoAtacar('shrink-0 px-4')}
@@ -423,18 +460,21 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
                       type="button"
                       onClick={() => setAberta(expandida ? null : i)}
                       aria-expanded={expandida}
-                      className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <span className="flex items-center gap-1.5">
-                        <span className={nomeDoRitual}>{a.nome}</span>
-                        <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${expandida ? 'rotate-180' : ''}`} aria-hidden="true" />
+                      {iconeDoAtaque}
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-1.5">
+                          <span className={nomeDoRitual}>{a.nome}</span>
+                          <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${expandida ? 'rotate-180' : ''}`} aria-hidden="true" />
+                        </span>
+                        <span className="block text-xs text-muted-foreground">{[a.tipo && nomeDoTipo(a), periciaComBonus(a)].filter(Boolean).join(' · ')}</span>
                       </span>
-                      <span className="block text-xs text-muted-foreground">{[a.tipo && nomeDoTipo(a), periciaComBonus(a)].filter(Boolean).join(' · ')}</span>
                     </button>
                     {!jogo && (
                       <button
                         type="button"
-                        onClick={() => removeArma(i)}
+                        onClick={() => pedir({ titulo: `Remover o ataque ${a.nome}?`, confirmar: 'Remover', perigo: true, aoConfirmar: () => removeArma(i) })}
                         aria-label={`Remover ${a.nome}`}
                         title="Remover"
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-red-500/10 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -479,7 +519,7 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
                       {!jogo && (
                         <button
                           type="button"
-                          onClick={() => removeArma(i)}
+                          onClick={() => pedir({ titulo: `Remover o ataque ${a.nome}?`, confirmar: 'Remover', perigo: true, aoConfirmar: () => removeArma(i) })}
                           className="ml-auto flex min-h-8 items-center gap-1.5 rounded border border-border px-2 text-xs font-semibold text-red-400 hover:bg-red-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -599,6 +639,7 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
           )
         })}
       </ul>
+      {dialogo}
     </section>
   )
 }
@@ -609,21 +650,22 @@ const CATEGORIAS: CategoriaItem[] = ['0', 'I', 'II', 'III', 'IV']
 const CHAVE_LIMITE: Record<Exclude<CategoriaItem, '0'>, keyof LimiteItens> = { I: 'i', II: 'ii', III: 'iii', IV: 'iv' }
 
 export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatalogo[] }) {
+  const { pedir, dialogo } = useConfirmacao()
   const { ficha, update } = useFicha()
   const [catalogoAberto, setCatalogoAberto] = useState(false)
   const [manual, setManual] = useState(false)
   const [itemAberto, setItemAberto] = useState<number | null>(null)
   const [editandoItem, setEditandoItem] = useState<number | null>(null)
   const carga = calcularCarga(ficha)
-  /** Corpo a corpo, fogo ou arco, pela arma do ataque ou pela de mesmo nome no catálogo. */
-  const iconeDaArma = (nome: string, itemId?: string): IconeDeItem => {
+  /** Corpo a corpo, fogo ou disparo, pela arma do ataque ou pela de mesmo nome no catálogo. */
+  const tipoDaArma = (nome: string, itemId?: string): IconeDeItem => {
     const arma = ficha.armas.find((a) => itemId && a.itemId === itemId) ?? ficha.armas.find((a) => a.nome === nome) ?? catalogoArmas.find((a) => a.nome === nome)
-    if (/\b(arco|besta|balestra)\b/i.test(nome)) return 'arco'
+    if (/\b(arco|besta|balestra)\b/i.test(nome)) return 'arma-de-disparo'
     return arma && periciaDoAtaque({ ...arma, espacos: 0 }) === 'Pontaria' ? 'arma-de-fogo' : 'corpo-a-corpo'
   }
 
   const iconeDoItem = (item: EquipItem): IconeDeItem => {
-    if (item.tipo === 'Arma') return iconeDaArma(item.nome, item.id)
+    if (item.tipo === 'Arma') return tipoDaArma(item.nome, item.id)
     if (municaoDoItem(item.nome)) return 'municao'
     if (item.tipo === TIPO_PROTECAO || /prote[cç][aã]o|escudo/i.test(item.nome)) return 'protecao'
     const porGrupo: Record<string, IconeDeItem> = {
@@ -637,9 +679,19 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
     return porGrupo[item.tipo ?? ''] ?? 'geral'
   }
 
+  /** No cartão, o desenho do próprio item; a barra de carga mostra só o tipo (iconeDoItem). */
+  const iconeDoCartao = (item: EquipItem): IconeDeItem =>
+    (item.tipo === 'Arma' ? iconeDaArmaPorNome(item.nome) : iconeDoEquipamentoPorNome(item.nome)) ?? iconeDoItem(item)
+
+  /** Componente ou catalisador com elemento escolhido: tem desenho próprio do elemento. */
+  const temCena = (nome: string): boolean => {
+    const lido = lerComponente(nome)
+    return !!lido?.elemento && (lido.tipo === 'componente' || lido.tipo === 'catalisador')
+  }
+
   // Na ordem da conta da carga: ataques antigos que ainda pesam e depois o inventário.
   const ocupantes: Ocupante[] = [
-    ...ficha.armas.filter((a) => a.espacos > 0).map((a) => ({ nome: a.nome, icone: iconeDaArma(a.nome, a.itemId), espacos: a.espacos })),
+    ...ficha.armas.filter((a) => a.espacos > 0).map((a) => ({ nome: a.nome, icone: tipoDaArma(a.nome, a.itemId), espacos: a.espacos })),
     ...ficha.itens.map((i) => ({ nome: i.nome, icone: iconeDoItem(i), espacos: espacosDoItem(i) })).filter((o) => o.espacos > 0),
   ]
   // Limites e crédito vêm da patente, que vem do prestígio (Tabela 3.1); não são editados à mão.
@@ -677,7 +729,8 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
 
   function addDoCatalogo(i: ItemCatalogo) {
     const item: EquipItem = {
-      nome: i.nome,
+      // O elemento é escolhido no catálogo, ao adicionar.
+      nome: lerComponente(i.nome) && i.elemento ? comElemento(i.nome, i.elemento as ElementoDeComponente) : i.nome,
       descricao: i.descricao,
       espacos: i.espacos ?? 1,
       categoria: (CATEGORIAS as string[]).includes(i.categoria ?? '') ? (i.categoria as CategoriaItem) : '0',
@@ -690,11 +743,27 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
       return
     }
     // Arma entra no inventário e ganha um ataque em Combate; depois cada um é removido por si.
-    const iguais = ficha.armas.filter((a) => a.nome === i.nome || a.nome.startsWith(`${i.nome} (`)).length
-    const nome = iguais > 0 ? `${i.nome} (${iguais + 1})` : i.nome
-    const capacidade = i.arma.capacidade ?? capacidadeSugerida(i.arma.nome)
-    const { categoria: _categoria, ...ataque } = i.arma
-    update({ itens, armas: [...ficha.armas, { ...ataque, nome, itemId: item.id, espacos: 0, ...(capacidade !== null ? { capacidade } : {}) }] })
+    update({ itens, armas: [...ficha.armas, novoAtaque(i.arma, item.id)] })
+  }
+
+  function novoAtaque(arma: ArmaCatalogo, itemId?: string): ArmaFichaItem {
+    const iguais = ficha.armas.filter((a) => a.nome === arma.nome || a.nome.startsWith(`${arma.nome} (`)).length
+    const capacidade = arma.capacidade ?? capacidadeSugerida(arma.nome)
+    const { categoria: _categoria, ...ataque } = arma
+    return {
+      ...ataque,
+      nome: iguais > 0 ? `${arma.nome} (${iguais + 1})` : arma.nome,
+      itemId,
+      espacos: 0,
+      ...(capacidade !== null ? { capacidade } : {}),
+    }
+  }
+
+  /** Marcar uma arma sem ataque (nunca criado ou apagado) cria o ataque pelo catálogo. */
+  function equipar(i: number, equipado: boolean, modelo: ArmaCatalogo | undefined) {
+    const id = ficha.itens[i].id ?? novoId()
+    const itens = ficha.itens.map((x, idx) => (idx === i ? { ...x, id, equipado } : x))
+    update({ itens, ...(equipado && modelo ? { armas: [...ficha.armas, { ...novoAtaque(modelo, id), municao: ficha.itens[i].municao }] } : {}) })
   }
 
   /** Fichas antigas guardavam a arma só como ataque, com peso. Passa essas armas para o inventário. */
@@ -717,7 +786,13 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
 
   function removeItem(i: number) {
     setItemAberto(null)
-    update({ itens: ficha.itens.filter((_, idx) => idx !== i) })
+    const item = ficha.itens[i]
+    const itens = ficha.itens.filter((_, idx) => idx !== i)
+    // Os ataques da arma saem junto. Ataque antigo, ligado só pelo nome, fica se sobrar outra arma igual.
+    const armas = ficha.armas.filter(
+      (a) => itemDoAtaque(ficha, a) !== item || (a.itemId === undefined && itemDoAtaque({ itens }, a) !== undefined),
+    )
+    update({ itens, ...(armas.length < ficha.armas.length ? { armas } : {}) })
   }
 
   return (
@@ -747,8 +822,9 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
         )}
 
         <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
-          <Medal className="h-7 w-7 shrink-0 text-primary" aria-hidden="true" />
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100">Patente</p>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             {!automatica && editando ? (
               <select
                 value={patente.nome}
@@ -767,6 +843,7 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
             <p className="text-xs text-foreground dark:text-slate-100">
               Crédito <strong>{patente.credito}</strong>
             </p>
+            </div>
           </div>
           {automatica && (
             <label className="flex items-center gap-2 text-xs text-foreground dark:text-slate-100">
@@ -870,13 +947,35 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
             const unidade = ficha.regraMunicao
               ? ({ Flechas: 'flecha', Foguete: 'foguete', Combustível: 'carga' }[municao?.nome ?? ''] ?? 'bala')
               : (municao?.duracao?.unidade ?? '')
-            const temDetalhes = !!item.descricao || !!item.modificacoes?.length
+            const temAtaque = ficha.armas.some((a) => itemDoAtaque(ficha, a) === item)
+            const semAtaque = item.tipo === 'Arma' && !temAtaque
+            const modelo = semAtaque ? catalogoArmas.find((c) => c.nome.toLowerCase() === item.nome.toLowerCase()) : undefined
+            const podeEquipar = item.tipo === 'Arma' || item.tipo === TIPO_PROTECAO || temAtaque
+            const equipado = item.equipado !== false && !semAtaque
             return (
               <li key={i} className="overflow-hidden rounded-lg border border-border bg-muted/20">
                 <CabecalhoHabilidade
-                  marcas={[item.tipo, `Cat. ${categoriaEfetiva(item)}`, `${espacos} esp.`].filter((m): m is string => Boolean(m))}
+                  simples
+                  // Item de um elemento pega a cor dele, como rituais e poderes paranormais.
+                  elemento={lerComponente(item.nome)?.elemento ?? undefined}
+                  marcas={[item.tipo, `Cat. ${categoriaEfetiva(item)}`].filter((m): m is string => Boolean(m))}
                   acoes={
-                    <div className="flex shrink-0 gap-0.5 self-start">
+                    <div className="flex shrink-0 items-center gap-0.5 self-start">
+                      {podeEquipar && (
+                        <button
+                          type="button"
+                          aria-pressed={equipado}
+                          disabled={semAtaque && !modelo}
+                          onClick={() => equipar(i, !equipado, modelo)}
+                          title={semAtaque && !modelo ? 'Arma fora do catálogo: crie o ataque pelo botão Novo, no Combate.' : equipado ? 'Desequipar' : 'Equipar'}
+                          className={`mr-1 flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${
+                            equipado ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:bg-accent hover:text-foreground'
+                          }`}
+                        >
+                          {equipado && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                          {equipado ? 'Equipado' : 'Equipar'}
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => setEditandoItem(i)}
@@ -888,7 +987,7 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
                       </button>
                       <button
                         type="button"
-                        onClick={() => removeItem(i)}
+                        onClick={() => pedir({ titulo: quantidade > 1 ? `Remover um pacote de ${item.nome}?` : `Remover ${item.nome}?`, confirmar: 'Remover', perigo: true, aoConfirmar: () => removeItem(i) })}
                         className="flex h-8 w-8 items-center justify-center rounded text-muted-foreground hover:bg-red-500/10 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         aria-label={quantidade > 1 ? `Remover um pacote de ${item.nome}` : `Remover ${item.nome}`}
                         title={quantidade > 1 ? 'Remover um pacote' : 'Remover'}
@@ -902,16 +1001,22 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
                     type="button"
                     onClick={() => setItemAberto(expandido ? null : i)}
                     aria-expanded={expandido}
-                    disabled={!temDetalhes}
                     className="flex items-center gap-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
+                    {(item.tipo === 'Arma' || iconeDoEquipamentoPorNome(item.nome) || item.tipo === TIPO_PROTECAO) && (
+                      <span
+                        // Componentes e catalisadores são desenhos detalhados: maiores, para os detalhes aparecerem. Com elemento, herdam a cor do cabeçalho.
+                        className={`shrink-0 ${temCena(item.nome) ? '[&>svg]:h-12 [&>svg]:w-12' : '[&>svg]:h-8 [&>svg]:w-8'} ${lerComponente(item.nome)?.elemento ? '' : 'text-primary'}`}
+                        aria-hidden="true"
+                      >
+                        <Icone icone={iconeDoCartao(item)} />
+                      </span>
+                    )}
                     <span className={nomeDoRitual}>
                       {item.nome}
                       {quantidade > 1 && ` ×${quantidade}`}
                     </span>
-                    {temDetalhes && (
-                      <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${expandido ? 'rotate-180' : ''}`} aria-hidden="true" />
-                    )}
+                    <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${expandido ? 'rotate-180' : ''}`} aria-hidden="true" />
                   </button>
                 </CabecalhoHabilidade>
 
@@ -948,6 +1053,21 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
 
                 {expandido && (
                   <div className="space-y-3 border-t border-border p-3 text-[13px] leading-relaxed text-foreground dark:text-slate-100">
+                    <section>
+                      <Etiqueta>Espaços</Etiqueta>
+                      {espacos > 0 ? (
+                        // Um ícone por espaço, como na barra de carga; meio espaço mostra meio ícone.
+                        <p className="flex flex-wrap gap-1 text-primary" role="img" aria-label={`${espacos} espaços`}>
+                          {Array.from({ length: Math.ceil(espacos) }, (_, n) => (
+                            <span key={n} style={espacos - n < 1 ? { clipPath: `inset(0 ${(1 - (espacos - n)) * 100}% 0 0)` } : undefined}>
+                              <Icone icone={iconeDoCartao(item)} />
+                            </span>
+                          ))}
+                        </p>
+                      ) : (
+                        <p>Não ocupa espaço.</p>
+                      )}
+                    </section>
                     {item.descricao && (
                       <section>
                         <Etiqueta>Descrição</Etiqueta>
@@ -975,6 +1095,15 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
         </ul>
       </section>
 
+      {/* Crédito exigido pela licença dos desenhos das armas. */}
+      <p className="text-center text-[10px] text-muted-foreground">
+        Ícones de armas:{' '}
+        <a href="https://game-icons.net" target="_blank" rel="noreferrer" className="underline">
+          game-icons.net
+        </a>{' '}
+        (Lorc, Delapouite e colaboradores), CC BY 3.0
+      </p>
+
       {editandoItem !== null && ficha.itens[editandoItem] && (
         <EditorDeItem
           item={ficha.itens[editandoItem]}
@@ -991,7 +1120,8 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
           filtro={() => true}
           grupo={(i) => i.tipo ?? 'geral'}
           jaTem={() => false}
-          quantidade={(i) => ficha.itens.filter((x) => x.nome === i.nome).length}
+          // Um item de qualquer elemento conta como o mesmo item do catálogo.
+          quantidade={(i) => ficha.itens.filter((x) => (lerComponente(x.nome)?.noCatalogo ?? x.nome) === i.nome).length}
           onEscolher={addDoCatalogo}
           onFechar={() => setCatalogoAberto(false)}
           indicador={
@@ -1017,6 +1147,7 @@ export function ItensSection({ catalogoArmas = [] }: { catalogoArmas?: ArmaCatal
           }
         />
       )}
+      {dialogo}
     </div>
   )
 }

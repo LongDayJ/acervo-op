@@ -18,6 +18,7 @@ import { BotaoHistorico, PainelHistorico, RollToast } from './RollToast'
 import RetratoObs from './RetratoObs'
 import HeaderSection from './sections/HeaderSection'
 import { AtributosCard, DefesaCard, NotasCard, RecursosCard } from './sections/StatsSection'
+import CondicoesCard from './CondicoesCard'
 import PericiaSection from './sections/PericiaSection'
 import PoderesSection from './sections/PoderesSection'
 import RituaisSection from './sections/RituaisSection'
@@ -34,6 +35,8 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'habilidades', label: 'Habilidades' },
   { key: 'rituais', label: 'Rituais' },
 ]
+/** Em três colunas, o inventário vira aba e a descrição vai para a primeira coluna. */
+const TABS_TRES: typeof TABS = [...TABS, { key: 'inventario', label: 'Inventário' }]
 /** No modo foco não há 4ª coluna: inventário e descrição viram abas. */
 const TABS_FOCO: typeof TABS = [...TABS, { key: 'inventario', label: 'Inventário' }, { key: 'descricao', label: 'Descrição' }]
 
@@ -76,6 +79,8 @@ interface Acesso {
 
 /** fieldset disabled trava de uma vez todos os campos nativos (leitura do mestre). */
 const travavel = 'm-0 min-w-0 border-0 p-0'
+/** Cada coluna da ficha fica numa caixa própria. */
+const caixa = 'min-w-0 rounded-lg border border-border bg-card p-3'
 /* 40x40: alvo de toque confortavel (Lei de Fitts) e foco visivel */
 const botaoIcone =
   'flex h-9 w-9 items-center justify-center rounded text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
@@ -85,12 +90,14 @@ const itemDoMenu =
 function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }: Omit<Acesso, 'temAvatar'>) {
   const { ficha, saveStatus, erroSalvar } = useFicha()
   const { jogo } = useModoJogo()
-  const { foco, alternar: alternarFoco } = useModoFoco()
+  const { foco, alternar: alternarFoco, colunas } = useModoFoco()
+  const tresColunas = !foco && colunas === 3
   const [menuAberto, setMenuAberto] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const { editando, alternar: alternarEdicao } = useEdicao()
   const [tab, setTab] = useState<Tab>('combate')
   const [abaLateral, setAbaLateral] = useState<'inventario' | 'descricao'>('inventario')
+  const [abaAgente, setAbaAgente] = useState<'agente' | 'descricao'>('agente')
   const [configAberta, setConfigAberta] = useState(false)
   const [historicoAberto, setHistoricoAberto] = useState(false)
   const [avisoPdf, setAvisoPdf] = useState<AvisoDeExportacao | null>(null)
@@ -142,16 +149,8 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
     })
   }
 
-  // Contadores nas abas: reconhecer em vez de lembrar (o que ja tem conteudo).
-  const totalRituais = ficha.rituais.c1.length + ficha.rituais.c2.length + ficha.rituais.c3.length + ficha.rituais.c4.length
-  const contagem: Partial<Record<Tab, number>> = {
-    combate: ficha.armas.length,
-    habilidades: ficha.poderesClasse.length,
-    rituais: totalRituais,
-    inventario: ficha.itens.length,
-  }
-  const abasDaTela = foco ? TABS_FOCO : TABS
-  // Ao sair do foco numa aba que só existe nele, volta para Combate.
+  const abasDaTela = foco ? TABS_FOCO : tresColunas ? TABS_TRES : TABS
+  // Ao mudar de desenho numa aba que só existe no anterior, volta para Combate.
   const abaAtiva: Tab = abasDaTela.some((t) => t.key === tab) ? tab : 'combate'
 
   /** Setas, Home e End movem entre abas (padrao WAI-ARIA tabs). */
@@ -167,6 +166,41 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
     document.getElementById(`aba-${abasDaTela[alvo].key}`)?.focus()
   }
 
+  /** Abas largas de cabeçalho de coluna. O painel de cada grupo leva o id `${idBase}-painel`. */
+  function listaDeAbas<K extends string>(rotulo: string, idBase: string, abas: { key: K; label: string }[], atual: K, mudar: (k: K) => void) {
+    return (
+      <div role="tablist" aria-label={rotulo} className="flex border-b-2 border-border text-foreground">
+        {abas.map((a, i) => {
+          const ativa = atual === a.key
+          return (
+            <button
+              key={a.key}
+              id={`${idBase}-aba-${a.key}`}
+              role="tab"
+              type="button"
+              aria-selected={ativa}
+              aria-controls={`${idBase}-painel`}
+              tabIndex={ativa ? 0 : -1}
+              onClick={() => mudar(a.key)}
+              onKeyDown={(e) => {
+                if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+                e.preventDefault()
+                const prox = abas[(i + (e.key === 'ArrowRight' ? 1 : abas.length - 1)) % abas.length]
+                mudar(prox.key)
+                document.getElementById(`${idBase}-aba-${prox.key}`)?.focus()
+              }}
+              className={`min-h-9 flex-1 px-2 py-1 text-base font-bold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                ativa ? 'shadow-[0_2px_0_0_var(--primary)]' : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+              }`}
+            >
+              {a.label}
+            </button>
+          )
+        })}
+      </div>
+    )
+  }
+
   // Inventário e Descrição (aparência, transtornos e notas) dividem a última coluna, em abas.
   // O bloco é montado em duas posições (uma escondida por CSS), por isso os ids levam um prefixo.
   const abasLaterais = (idBase: string) => {
@@ -176,35 +210,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
     ]
     return (
       <div>
-        <div role="tablist" aria-label="Inventário e descrição" className="flex border-b-2 border-border text-foreground">
-          {abas.map((a, i) => {
-            const ativa = abaLateral === a.key
-            return (
-              <button
-                key={a.key}
-                id={`${idBase}-aba-${a.key}`}
-                role="tab"
-                type="button"
-                aria-selected={ativa}
-                aria-controls={`${idBase}-painel`}
-                tabIndex={ativa ? 0 : -1}
-                onClick={() => setAbaLateral(a.key)}
-                onKeyDown={(e) => {
-                  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
-                  e.preventDefault()
-                  const prox = abas[(i + (e.key === 'ArrowRight' ? 1 : abas.length - 1)) % abas.length]
-                  setAbaLateral(prox.key)
-                  document.getElementById(`${idBase}-aba-${prox.key}`)?.focus()
-                }}
-                className={`min-h-9 flex-1 px-2 py-1 text-base font-bold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  ativa ? 'shadow-[0_2px_0_0_var(--primary)]' : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-                }`}
-              >
-                {a.label}
-              </button>
-            )
-          })}
-        </div>
+        {listaDeAbas('Inventário e descrição', idBase, abas, abaLateral, setAbaLateral)}
         <fieldset id={`${idBase}-painel`} role="tabpanel" aria-labelledby={`${idBase}-aba-${abaLateral}`} disabled={!podeEditar} className={`${travavel} mt-2 space-y-4`}>
           {abaLateral === 'inventario' ? (
             <ItensSection catalogoArmas={catalogoArmas} />
@@ -313,7 +319,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
   }
 
   return (
-    <main className="w-full px-2 py-3">
+    <main className={`w-full py-3 ${tresColunas ? 'px-2 sm:px-6 xl:px-12' : 'px-2'}`}>
       <div className="mb-2 flex items-center justify-between gap-2">
         <Link
           href={ficha.campanhaId ? `/campanhas/${ficha.campanhaId}` : '/fichas'}
@@ -374,29 +380,51 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
         </div>
       </div>
       <div className="text-foreground">
-        <div className={`grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-6 xl:grid-cols-3 ${foco ? 'lg:grid-cols-2' : 'lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] 2xl:grid-cols-4'}`}>
+        <div className={`grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3 ${foco || tresColunas ? 'lg:grid-cols-2' : 'lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] 2xl:grid-cols-4'}`}>
           {/* Coluna 1: identificação, atributos, recursos e defesa */}
-          <div className="min-w-0 space-y-4">
-            <h2 className="border-b-2 border-primary px-2 py-1 text-center text-base font-bold uppercase tracking-wider text-foreground">Agente</h2>
-            <fieldset disabled={!podeEditar || jogo} className={travavel}>
-              <HeaderSection donoNome={donoNome} />
-            </fieldset>
-            <fieldset disabled={!podeEditar} className={`${travavel} space-y-4`}>
-              <AtributosCard />
-              <RecursosCard />
-            </fieldset>
-            <fieldset disabled={!podeEditar || jogo} className={travavel}>
-              <DefesaCard />
-            </fieldset>
+          <div className={`${caixa} space-y-4`}>
+            {tresColunas ? (
+              listaDeAbas('Agente e descrição', 'agente', [{ key: 'agente', label: 'Agente' }, { key: 'descricao', label: 'Descrição' }], abaAgente, setAbaAgente)
+            ) : (
+              <h2 className="border-b-2 border-primary px-2 py-1 text-center text-base font-bold uppercase tracking-wider text-foreground">Agente</h2>
+            )}
+            <div
+              {...(tresColunas ? { id: 'agente-painel', role: 'tabpanel', 'aria-labelledby': `agente-aba-${abaAgente}` } : {})}
+              className="space-y-4"
+            >
+              {tresColunas && abaAgente === 'descricao' ? (
+                <fieldset disabled={!podeEditar} className={`${travavel} space-y-4`}>
+                  <AparenciaSection ehDono={ehDono} podeEditar={podeEditar} campanhas={campanhas} />
+                  <SanSection />
+                  <NotasCard />
+                </fieldset>
+              ) : (
+                <>
+                  <fieldset disabled={!podeEditar || jogo} className={travavel}>
+                    <HeaderSection donoNome={donoNome} />
+                  </fieldset>
+                  <fieldset disabled={!podeEditar} className={`${travavel} space-y-4`}>
+                    <AtributosCard />
+                    <RecursosCard />
+                  </fieldset>
+                  <fieldset disabled={!podeEditar || jogo} className={travavel}>
+                    <DefesaCard />
+                  </fieldset>
+                </>
+              )}
+            </div>
           </div>
 
           {/* Coluna 2: perícias */}
-          <fieldset disabled={!podeEditar} className={travavel}>
-            <PericiaSection />
-          </fieldset>
+          <div className={caixa}>
+            <fieldset disabled={!podeEditar} className={travavel}>
+              <PericiaSection />
+            </fieldset>
+          </div>
 
           {/* Coluna 3: avisos, dados e abas. Em telas médias desce para baixo, em largura total. */}
-          <div className="min-w-0 space-y-4 lg:col-span-2 xl:col-span-1">
+          <div className="flex min-w-0 flex-col gap-4 lg:col-span-2 xl:col-span-1">
+          <div className={`${caixa} flex-1 space-y-4`}>
             <h2 className="border-b-2 border-primary px-2 py-1 text-center text-base font-bold uppercase tracking-wider text-foreground">Ações</h2>
           <div className="min-w-0 space-y-2 empty:hidden">
             {saveStatus === 'error' && erroSalvar && (
@@ -442,9 +470,12 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
               <DicePanel />
             </div>
 
+            <fieldset disabled={!podeEditar} className={travavel}>
+              <CondicoesCard fichaId={ficha.id} />
+            </fieldset>
+
             <div role="tablist" aria-label="Seções da ficha" className="flex flex-wrap gap-x-1 border-b border-border">
               {abasDaTela.map((t, i) => {
-                const n = contagem[t.key]
                 const ativa = abaAtiva === t.key
                 return (
                   <button
@@ -456,14 +487,11 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
                     tabIndex={ativa ? 0 : -1}
                     onClick={() => setTab(t.key)}
                     onKeyDown={(e) => teclaAba(e, i)}
-                    className={`flex min-h-10 items-center gap-1 px-2 text-sm uppercase tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      ativa ? 'border-b-2 border-primary font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground'
+                    className={`flex min-h-10 items-center gap-1 px-2 text-base font-bold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      ativa ? 'border-b-2 border-primary text-foreground' : 'text-foreground/70 hover:text-foreground'
                     }`}
                   >
                     {t.label}
-                    {n ? (
-                      <span className="rounded-full bg-muted px-1.5 text-[11px] font-semibold text-foreground">{n}</span>
-                    ) : null}
                   </button>
                 )
               })}
@@ -483,12 +511,13 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas }:
               )}
             </fieldset>
 
+          </div>
             {/* Até 2xl o inventário fica sob as abas; em telas largas vira a 4ª coluna. */}
-            {!foco && <div className="2xl:hidden">{abasLaterais('lateral-a')}</div>}
+            {!foco && !tresColunas && <div className={`${caixa} 2xl:hidden`}>{abasLaterais('lateral-a')}</div>}
           </div>
 
           {/* Coluna 4 (telas largas): inventário e descrição em abas, por último */}
-          {!foco && <div className="hidden min-w-0 2xl:block">{abasLaterais('lateral-b')}</div>}
+          {!foco && !tresColunas && <div className={`${caixa} hidden 2xl:block`}>{abasLaterais('lateral-b')}</div>}
         </div>
       </div>
 

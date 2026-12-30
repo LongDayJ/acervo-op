@@ -26,7 +26,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     status: 200,
     headers: {
       'Content-Type': upstream.headers.get('content-type') ?? 'image/webp',
-      'Cache-Control': 'private, max-age=86400',
+      'Cache-Control': 'private, max-age=604800',
       'X-Content-Type-Options': 'nosniff',
     },
   })

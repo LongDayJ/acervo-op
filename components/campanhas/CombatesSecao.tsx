@@ -7,6 +7,7 @@ import IconeD20 from '@/components/ficha/IconeD20'
 import FichaMiniPainel from './FichaMiniPainel'
 import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, secaoTitulo } from '@/components/ui-classes'
 import type { CondicaoCatalogo, Combate, ParticipanteCombate, RolagemIniciativa } from '@/lib/types'
+import { repetirComAbaVisivel } from '@/lib/repetir-com-aba-visivel'
 
 /** Sugestões quando o catálogo de condições ainda está vazio. O campo é livre: vale qualquer texto. */
 const CONDICOES_PADRAO = [
@@ -69,8 +70,7 @@ export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoe
   // Jogadores veem o combate andar: atualiza sozinho.
   useEffect(() => {
     if (ehMestre) return
-    const t = setInterval(() => void recarregar(), ATUALIZAR_JOGADOR_MS)
-    return () => clearInterval(t)
+    return repetirComAbaVisivel(() => void recarregar(), ATUALIZAR_JOGADOR_MS)
   }, [ehMestre, recarregar])
 
   const enviar = useCallback(async () => {

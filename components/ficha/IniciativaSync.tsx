@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect } from 'react'
-import { listarCombates } from '@/actions/combates'
-import type { RolagemIniciativa } from '@/lib/types'
+import { repetirComAbaVisivel } from '@/lib/repetir-com-aba-visivel'
+import type { Combate, RolagemIniciativa } from '@/lib/types'
 import { useFicha } from './FichaContext'
 import { useRoll } from './RollContext'
 
@@ -33,11 +33,14 @@ export default function IniciativaSync() {
     }
 
     async function sincronizar() {
-      const r = await listarCombates(campanhaId as number)
-      if (!vivo || !r.ok) return
+      // Rota de leitura, e nao server action: actions saem uma por vez e atrasariam o salvamento da ficha.
+      const res = await fetch(`/api/campanhas/${campanhaId}/combates`, { cache: 'no-store' }).catch(() => null)
+      if (!res?.ok) return
+      const combates = (await res.json()) as Combate[]
+      if (!vivo) return
       const vistas = lerVistas()
       const novas: { id: string; hora: string; r: RolagemIniciativa & { em: string } }[] = []
-      for (const c of r.data) {
+      for (const c of combates) {
         for (const p of c.participantes) {
           const rol = p.rolagemIniciativa
           if (p.fichaId !== fichaId || !rol) continue
@@ -62,10 +65,10 @@ export default function IniciativaSync() {
     }
 
     void sincronizar()
-    const t = setInterval(() => void sincronizar(), INTERVALO_MS)
+    const parar = repetirComAbaVisivel(() => void sincronizar(), INTERVALO_MS)
     return () => {
       vivo = false
-      clearInterval(t)
+      parar()
     }
   }, [fichaId, campanhaId, registrarPericia])
 

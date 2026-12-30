@@ -1,18 +1,16 @@
-/** Desenho de um ritual aberto, usado no cartão da ficha e no painel do catálogo. */
+/** Partes do desenho de um ritual, usadas no catálogo, na ficha e nos poderes. */
 
 import type { ReactNode } from 'react'
+import { CircleDot } from 'lucide-react'
 import { Etiqueta } from '@/components/catalogo/catalogo-base'
-import { CAMPOS, ModificacoesRitual } from '@/components/ritual-detail'
+import { CAMPOS, ModificacoesEmTexto, ModificacoesRitual } from '@/components/ritual-detail'
 import type { Ritual } from '@/lib/types'
 import { getElementStyle } from '@/lib/utils'
 
-const ICONE_DO_CAMPO = new Map(CAMPOS.map((c) => [c.rotulo, c.Icone]))
+const ICONE_DO_CAMPO = new Map([...CAMPOS.map((c) => [c.rotulo, c.Icone] as const), ['Círculo', CircleDot] as const])
 
 interface CabecalhoProps {
-  /** Dá a cor de fundo; sem elemento, fica neutro. */
-  elemento?: string
-  circulo: number
-  /** Tarjas e nome, à esquerda. */
+  /** Tarjas e nome. */
   children: ReactNode
   simbolo?: ReactNode
   acoes: ReactNode
@@ -20,18 +18,12 @@ interface CabecalhoProps {
   alturaFixa?: boolean
 }
 
-export function CabecalhoRitual({ elemento, circulo, children, simbolo, acoes, alturaFixa = false }: CabecalhoProps) {
-  const cor = elemento ? getElementStyle(elemento).pill : 'border border-border bg-muted/40'
+/** Sem fundo próprio: quem usa põe a textura do elemento atrás do cartão inteiro. */
+export function CabecalhoRitual({ children, simbolo, acoes, alturaFixa = false }: CabecalhoProps) {
   return (
-    <div className={`flex items-stretch gap-2 rounded-t-lg p-3 ${alturaFixa ? 'min-h-32' : ''} ${cor}`}>
+    <div className={`flex items-stretch gap-3 p-3 ${alturaFixa ? 'min-h-32' : ''}`}>
+      {simbolo && <div className="flex shrink-0 items-center">{simbolo}</div>}
       <div className={`min-w-0 flex-1 ${alturaFixa ? 'flex flex-col items-start justify-center' : ''}`}>{children}</div>
-      <div className="flex shrink-0 items-center gap-2">
-        <div className="rounded bg-black/70 px-2.5 py-1.5 text-center text-white">
-          <p className="text-[9px] font-bold uppercase tracking-widest opacity-70">Círculo</p>
-          <p className="text-xl font-extrabold leading-none">{circulo}º</p>
-        </div>
-        {simbolo}
-      </div>
       {acoes}
     </div>
   )
@@ -47,9 +39,12 @@ interface CorpoProps {
   resumido?: boolean
   /** Itens: os dados em caixinhas, como no cartão de ataque, em vez da lista de conjuração. */
   emBlocos?: boolean
+  /** Sobre a textura do elemento: seções separadas por linha e modificações em texto. */
+  sobreFundo?: boolean
 }
 
-export function CorpoRitual({ dados, descricao, modificacoes, resumido = false, emBlocos = false }: CorpoProps) {
+export function CorpoRitual({ dados, descricao, modificacoes, resumido = false, emBlocos = false, sobreFundo = false }: CorpoProps) {
+  const divisa = sobreFundo ? 'border-t border-white/25 pt-3' : ''
   return (
     <div className="space-y-4 p-3">
       {dados.length > 0 && emBlocos && (
@@ -63,7 +58,7 @@ export function CorpoRitual({ dados, descricao, modificacoes, resumido = false, 
         </dl>
       )}
       {dados.length > 0 && !emBlocos && (
-        <section>
+        <section className={divisa}>
           <Etiqueta>Conjuração</Etiqueta>
           <dl>
             {dados.map((d) => {
@@ -82,17 +77,20 @@ export function CorpoRitual({ dados, descricao, modificacoes, resumido = false, 
         </section>
       )}
       {descricao && (
-        <section>
+        <section className={divisa}>
           <Etiqueta>Descrição</Etiqueta>
           <p className={`text-[13px] leading-relaxed text-foreground dark:text-slate-100 ${resumido ? 'line-clamp-3' : 'whitespace-pre-line'}`}>{descricao}</p>
         </section>
       )}
-      {modificacoes.length > 0 && (
-        <section>
-          <Etiqueta>Modificações</Etiqueta>
-          <ModificacoesRitual modificacoes={modificacoes} />
-        </section>
-      )}
+      {modificacoes.length > 0 &&
+        (sobreFundo ? (
+          <ModificacoesEmTexto modificacoes={modificacoes} />
+        ) : (
+          <section>
+            <Etiqueta>Modificações</Etiqueta>
+            <ModificacoesRitual modificacoes={modificacoes} />
+          </section>
+        ))}
     </div>
   )
 }

@@ -5,8 +5,9 @@ import {
   GRAUS,
   PERICIAS,
   atributoDaPericia,
-  bonusDaPericia,
   grauDaPericia,
+  penalidadeDeCarga,
+  totalDaPericia,
   valorAtributo,
   type Atributo,
   type Grau,
@@ -42,7 +43,9 @@ export default function PericiaSection() {
   const { jogo } = useModoJogo()
   const { editando } = useEdicao()
   const [busca, setBusca] = useState('')
-  const { foco } = useModoFoco()
+  const { foco, periciasDetalhadas, alternarPericias } = useModoFoco()
+  // Editar precisa das colunas de treino e outros.
+  const detalhada = editando || periciasDetalhadas
   const [escolha, setSoTreinadas] = useState<boolean | null>(null)
   const [agrupar, setAgrupar] = useState(false)
   // Sem escolha, o foco mostra só as treinadas. Com o lápis ligado nele aparecem todas, para treinar.
@@ -93,17 +96,29 @@ export default function PericiaSection() {
               const entry = ficha.pericias[nome]
               const grau = grauDaPericia(entry)
               const attr = valorAtributo(ficha, atributo)
-              const total = bonusDaPericia(entry)
+              const total = totalDaPericia(ficha, nome)
+              const penalidade = penalidadeDeCarga(ficha, nome)
               const bloqueada = somenteTreinada && grau === 0
               const dados = attr > 0 ? `${attr}d20` : '2d20 (menor)'
+              const sinal = `${total >= 0 ? '+' : '−'}${Math.abs(total)}`
+              const avisoDeCarga = penalidade ? ` (inclui ${penalidade} de carga)` : ''
+              const rolar = () => rolarPericia(nome, attr, total)
 
               return (
-                <tr key={nome} className={COR_LINHA[grau]}>
+                <tr
+                  key={nome}
+                  // Na visão simples a linha toda rola; o botão do d20 segue sendo o caminho do teclado.
+                  onClick={detalhada || bloqueada ? undefined : rolar}
+                  className={`${COR_LINHA[grau]} ${detalhada || bloqueada ? '' : 'cursor-pointer hover:bg-accent'}`}
+                >
                   <td className="py-[2px] pr-1">
                     <button
                       type="button"
                       disabled={bloqueada}
-                      onClick={() => rolarPericia(nome, attr, total)}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        rolar()
+                      }}
                       title={bloqueada ? 'Exige treinamento' : `Rolar ${dados} ${total >= 0 ? '+' : '−'} ${Math.abs(total)}`}
                       aria-label={`Rolar ${nome}`}
                       className="rounded p-1.5 text-inherit hover:bg-accent disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
@@ -140,6 +155,8 @@ export default function PericiaSection() {
                       </span>
                     )}
                   </td>
+                  {detalhada ? (
+                    <>
                   <td className="py-[2px] text-center">
                     <select
                       value={grau}
@@ -169,12 +186,26 @@ export default function PericiaSection() {
                     />
                   </td>
                   <td
-                    className="py-[2px] pl-1 text-center text-base font-bold"
-                    title={`${dados} ${total >= 0 ? '+' : '−'} ${Math.abs(total)}`}
+                    className={`py-[2px] pl-1 text-center text-base font-bold ${penalidade ? 'text-amber-400' : ''}`}
+                    title={`${dados} ${sinal}${avisoDeCarga}`}
                   >
-                    {total >= 0 ? '+' : '−'}
-                    {Math.abs(total)}
+                    {sinal}
                   </td>
+                    </>
+                  ) : (
+                    <td
+                      className={`whitespace-nowrap py-[2px] pl-1 pr-2 text-right text-base font-bold tabular-nums ${penalidade ? 'text-amber-400' : ''}`}
+                      title={penalidade ? `Inclui ${penalidade} de carga` : undefined}
+                    >
+                      {bloqueada ? (
+                        <span className="text-xs font-normal text-muted-foreground">só treinada</span>
+                      ) : (
+                        <>
+                          {attr > 0 ? `${attr}d20` : <>2d20 <span className="text-xs font-normal">menor</span></>} {sinal}
+                        </>
+                      )}
+                    </td>
+                  )}
                 </tr>
               )
   }
@@ -200,36 +231,47 @@ export default function PericiaSection() {
         >
           Por atributo
         </button>
-        <div role="group" aria-label="Quais perícias mostrar" className="flex overflow-hidden rounded border border-border text-xs">
-          {[
-            { v: false, t: 'Todas' },
-            { v: true, t: 'Treinadas' },
-          ].map((o) => (
-            <button
-              key={o.t}
-              type="button"
-              aria-pressed={soTreinadas === o.v}
-              onClick={() => setSoTreinadas(o.v)}
-              className={`min-h-9 px-3 ${soTreinadas === o.v ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'}`}
-            >
-              {o.t}
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          aria-pressed={detalhada}
+          disabled={editando}
+          onClick={alternarPericias}
+          title={editando ? 'Com o lápis ligado a visão é sempre a detalhada' : 'Mostrar treino e outros bônus em colunas'}
+          className={`min-h-9 rounded border border-border px-3 text-xs disabled:opacity-60 ${detalhada ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'}`}
+        >
+          Detalhada
+        </button>
+        <button
+          type="button"
+          aria-pressed={soTreinadas}
+          disabled={foco && editando}
+          onClick={() => setSoTreinadas(!soTreinadas)}
+          title={foco && editando ? 'No modo foco com o lápis ligado aparecem todas, para treinar' : 'Mostrar só as perícias treinadas'}
+          className={`min-h-9 rounded border border-border px-3 text-xs disabled:opacity-60 ${soTreinadas ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'}`}
+        >
+          Treinadas
+        </button>
       </div>
       <p className="mb-1 text-xs text-muted-foreground">
         <span className="font-semibold">*</span> só treinada · <span className="font-semibold">+</span> penalidade de carga · nome em destaque: treinada
+        {!detalhada && ' · dos dados, fica o maior'}
       </p>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[24rem] text-[15px]">
+        <table className={`w-full text-[15px] ${detalhada ? 'min-w-[24rem]' : ''}`}>
           <thead>
             <tr className="text-left text-[11px] uppercase tracking-wider text-foreground dark:text-slate-100">
               <th className="w-9 pb-1" />
               <th className="pb-1 font-semibold">Perícia</th>
               <th className="pb-1 text-center font-semibold">Atrib.</th>
-              <th className="pb-1 text-center font-semibold">Treino</th>
-              <th className="pb-1 text-center font-semibold">Outros</th>
-              <th className="pb-1 text-center font-semibold">Total</th>
+              {detalhada ? (
+                <>
+                  <th className="pb-1 text-center font-semibold">Treino</th>
+                  <th className="pb-1 text-center font-semibold">Outros</th>
+                  <th className="pb-1 text-center font-semibold">Total</th>
+                </>
+              ) : (
+                <th className="pb-1 pr-2 text-right font-semibold">Rolagem</th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -238,7 +280,7 @@ export default function PericiaSection() {
                 {g.atributo && (
                   <tr>
                     <th
-                      colSpan={6}
+                      colSpan={detalhada ? 6 : 4}
                       scope="colgroup"
                       className="border-t border-border pb-1 pt-3 text-left text-xs font-bold uppercase tracking-wider text-foreground"
                     >
@@ -255,7 +297,7 @@ export default function PericiaSection() {
       {busca.trim() || soTreinadas ? (
         <p className="mt-2 text-xs text-muted-foreground">
           {soTreinadas && !PERICIAS.some(({ nome }) => grauDaPericia(ficha.pericias[nome]) > 0)
-            ? 'Nenhuma perícia treinada ainda. Escolha "Todas" para treinar.'
+            ? 'Nenhuma perícia treinada ainda. Desligue "Treinadas" para treinar.'
             : 'Filtro ligado: algumas perícias podem estar escondidas.'}
         </p>
       ) : null}

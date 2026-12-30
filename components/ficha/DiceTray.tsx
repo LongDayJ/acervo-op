@@ -7,7 +7,7 @@ import IconeDado from './IconeDado'
 import { useRoll } from './RollContext'
 
 /** Monta a rolagem com botões de dados. O resultado aparece em toast e o histórico fica no botão de resultados. */
-function Conteudo({ comTitulo }: { comTitulo: boolean }) {
+function Conteudo({ comTitulo, emColuna = false }: { comTitulo: boolean; emColuna?: boolean }) {
   const { rolarMonte } = useRoll()
   // Monte montado pelos botões, na ordem em que os dados foram clicados.
   const [monte, setMonte] = useState<number[]>([])
@@ -41,7 +41,8 @@ function Conteudo({ comTitulo }: { comTitulo: boolean }) {
     <div>
       {comTitulo && <h2 className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">Rolar dados</h2>}
       <div className="space-y-2" role="group" aria-label="Montar rolagem">
-        <div className="flex flex-wrap items-center gap-1">
+        {/* No painel em coluna é uma linha só: os dados se espalham e encolhem se faltar espaço. */}
+        <div className={`flex items-center gap-1 ${emColuna ? 'justify-between' : 'flex-wrap'}`}>
           {LADOS_DOS_BOTOES.map((lados) => {
             const qtd = monte.filter((l) => l === lados).length
             return (
@@ -51,11 +52,11 @@ function Conteudo({ comTitulo }: { comTitulo: boolean }) {
                 onClick={() => adicionarDado(lados)}
                 title={`Adicionar d${lados}`}
                 aria-label={`Adicionar d${lados}${qtd ? ` (já tem ${qtd})` : ''}`}
-                className={`relative flex h-12 w-12 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`relative flex ${emColuna ? 'aspect-square min-w-0 max-w-14 flex-1 p-0.5' : 'h-12 w-12'} items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   qtd ? 'bg-primary/15 text-primary' : 'text-foreground hover:bg-accent hover:text-primary'
                 }`}
               >
-                <IconeDado lados={lados} size={42} />
+                <IconeDado lados={lados} size={emColuna ? '100%' : 42} />
                 {qtd > 0 && (
                   <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">
                     {qtd}
@@ -64,7 +65,7 @@ function Conteudo({ comTitulo }: { comTitulo: boolean }) {
               </button>
             )
           })}
-          <div className="ml-auto flex items-center gap-2">
+          <div className={`flex shrink-0 items-center ${emColuna ? 'gap-1' : 'ml-auto gap-2'}`}>
             <button
               type="button"
               onClick={() => {
@@ -84,7 +85,7 @@ function Conteudo({ comTitulo }: { comTitulo: boolean }) {
               type="button"
               onClick={rolar}
               disabled={monte.length === 0 || perguntando}
-              className="h-9 rounded bg-primary px-5 text-xs font-bold uppercase tracking-wider text-primary-foreground hover:opacity-90 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={`${emColuna ? 'px-3' : 'px-5'} h-9 rounded bg-primary text-xs font-bold uppercase tracking-wider text-primary-foreground hover:opacity-90 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
             >
               Rolar
             </button>
@@ -135,7 +136,7 @@ function Conteudo({ comTitulo }: { comTitulo: boolean }) {
 export function DicePanel() {
   return (
     <section aria-label="Dados">
-      <Conteudo comTitulo={false} />
+      <Conteudo comTitulo={false} emColuna />
     </section>
   )
 }

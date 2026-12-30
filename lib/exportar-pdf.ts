@@ -5,12 +5,12 @@
 
 import { TIPO_DANO } from '@/lib/arma-rotulos'
 import { AnnotationFlags, PDFDocument, type PDFForm } from 'pdf-lib'
-import { criticoDoAtaque, danoDoAtaque, testeDeAtaque } from '@/lib/ataque'
+import { ataqueEquipado, criticoDoAtaque, danoDoAtaque, testeDeAtaque } from '@/lib/ataque'
 import {
   PERICIAS,
-  bonusDaPericia,
+  totalDaPericia,
   calcularCarga,
-  calcularDefesa,
+  defesaAtual, deslocamentoAtual,
   categoriaEfetiva,
   grauDaPericia,
   GRAUS,
@@ -150,10 +150,10 @@ export async function preencherFichaPdf(modelo: ArrayBuffer, ficha: FichaPersona
   }
 
   // ——— Defesa e deslocamento ———
-  texto('DEF', calcularDefesa(ficha))
+  texto('DEF', defesaAtual(ficha))
   texto('DEF - Equip', ficha.defesaEquip)
   texto('DEF - Outros', ficha.defesaOutros)
-  texto('DESL', ficha.deslocamento, 0)
+  texto('DESL', deslocamentoAtual(ficha).texto, 0)
   texto('Proteção', ficha.protecao, 0)
   texto('Resistências', ficha.resistencias, 0)
 
@@ -165,11 +165,12 @@ export async function preencherFichaPdf(modelo: ArrayBuffer, ficha: FichaPersona
     const campoDeTreino = existentes.has(`${nome} - Treino`) ? `${nome} - Treino` : `${nome} - Treino `
     escolha(campoDeTreino, treino)
     texto(`${nome} - Outros`, entrada?.bonus || '')
-    texto(`${nome} - Bônus`, bonusDaPericia(entrada))
+    texto(`${nome} - Bônus`, totalDaPericia(ficha, nome))
   }
 
   // ——— Ataques ———
-  ficha.armas.slice(0, LINHAS_DE_ATAQUE).forEach((a, i) => {
+  const ataques = ficha.armas.filter((a) => ataqueEquipado(ficha, a))
+  ataques.slice(0, LINHAS_DE_ATAQUE).forEach((a, i) => {
     const teste = testeDeAtaque(ficha, a)
     const dados = teste.atributo > 0 ? `${teste.atributo}d20` : '2d20 (menor)'
     const bonus = teste.bonus ? `${teste.bonus > 0 ? '+' : ''}${teste.bonus}` : ''
@@ -178,7 +179,7 @@ export async function preencherFichaPdf(modelo: ArrayBuffer, ficha: FichaPersona
     texto(`Dano ${i + 1}`, danoDoAtaque(ficha, a), 0)
     texto(`Crítico/Alcance/Especial ${i + 1}`, [criticoDoAtaque(ficha, a), a.alcance, TIPO_DANO[a.tipo] ?? a.tipo].filter(Boolean).join(' / '), 0)
   })
-  if (ficha.armas.length > LINHAS_DE_ATAQUE) avisos.push(`${ficha.armas.length - LINHAS_DE_ATAQUE} ataque(s)`)
+  if (ataques.length > LINHAS_DE_ATAQUE) avisos.push(`${ataques.length - LINHAS_DE_ATAQUE} ataque(s)`)
 
   // ——— Patente e inventário ———
   escolha('Patente', patente.nome)

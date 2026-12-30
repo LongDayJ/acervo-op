@@ -9,6 +9,7 @@ import { RollProvider } from '@/components/ficha/RollContext'
 import { BotaoHistorico, PainelHistorico, RollToast } from '@/components/ficha/RollToast'
 import { badgeCls, btnGhost, btnPrimary, cardCls, inputCls, secaoTitulo } from '@/components/ui-classes'
 import type { CondicaoCatalogo, Combate, FichaCampanhaItem, RegrasCampanha, ResumoFicha } from '@/lib/types'
+import { repetirComAbaVisivel } from '@/lib/repetir-com-aba-visivel'
 
 const REFERENCIAS = [
   { href: '/rituais', rotulo: 'Rituais' },
@@ -78,8 +79,7 @@ function GrupoAoVivo({
 
   useEffect(() => {
     void carregar()
-    const t = setInterval(() => void carregar(), ATUALIZAR_GRUPO_MS)
-    return () => clearInterval(t)
+    return repetirComAbaVisivel(() => void carregar(), ATUALIZAR_GRUPO_MS)
   }, [carregar])
 
   // Campanha que padroniza manda; sem padrão, cada ficha mostra o que ela usa.

@@ -1,4 +1,4 @@
-/** Um lugar por espaço: o ícone do item que o ocupa ou, se livre, só o contorno. */
+/** Um lugar por espaço, sempre dez por linha: o ícone do item que o ocupa ou, se livre, só o contorno. */
 
 import type { ReactNode } from 'react'
 import { Bomb, Package, Pill, Shield, Skull, Smartphone, Sparkles, Wrench } from 'lucide-react'
@@ -244,7 +244,7 @@ export default function EspacosDeCarga({ ocupantes, usados, limite }: { ocupante
 
   return (
     // O número já vai escrito ao lado: para leitor de tela o desenho é enfeite.
-    <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${Math.min(20, Math.max(1, total))}, minmax(0, 1fr))` }} aria-hidden="true">
+    <div className="grid grid-cols-10 gap-1" aria-hidden="true">
       {Array.from({ length: total }, (_, i) => {
         const donos = trechos.filter((t) => t.ate > i && t.de < i + 1)
         const cor = i < limite ? 'text-primary' : i < limite * 2 ? 'text-amber-500' : 'text-red-500'

@@ -78,7 +78,7 @@ export default async function PerfilPage() {
                   {recentes.map((f) => (
                     <li key={f.id}>
                       <Link href={`/fichas/${f.id}`} className={`${cartaoLink} flex items-center gap-3`}>
-                        <FichaAvatarImg fichaId={f.id} temAvatar nome={f.nome} size={56} />
+                        <FichaAvatarImg fichaId={f.id} temAvatar={f.temAvatar} nome={f.nome} size={56} />
                         <span className="min-w-0">
                           <span className="block truncate font-medium text-foreground">{f.nome ?? '—'}</span>
                           <span className="block truncate text-sm text-muted-foreground">
@@ -97,7 +97,7 @@ export default async function PerfilPage() {
 
               <div className="flex min-h-10 flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold text-foreground">Minhas campanhas</h2>
-                <Link href="/campanhas#nova-campanha" className={btnPrimary}>+ Criar ou entrar</Link>
+                <Link href="/campanhas?nova=1" className={btnPrimary}>+ Criar ou entrar</Link>
               </div>
               {campanhas.length === 0 ? (
                 <p className={`${cardCls} border-dashed text-sm text-muted-foreground`}>Você ainda não participa de nenhuma campanha.</p>

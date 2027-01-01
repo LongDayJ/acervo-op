@@ -1,8 +1,9 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { marcarCondicao } from '@/actions/combates'
+import { esperarTurno, marcarCondicao, type AcaoDeEspera } from '@/actions/combates'
 import { combateDaFicha, SEM_COMBATE, type CombateDaFicha } from '@/lib/combate-da-ficha'
+import { comQueda } from '@/lib/sem-conexao'
 import { calcularEfeitos, SEM_EFEITOS, type Efeitos } from '@/lib/condicoes-efeitos'
 
 const MAX_CONDICOES = 30
@@ -12,6 +13,8 @@ interface CondicoesValue {
   receberDoCombate: (combate: CombateDaFicha) => void
   /** Marca ou tira no combate ativo; devolve a mensagem de erro, se houver. */
   marcarNoCombate: (nome: string, marcada: boolean) => Promise<string | null>
+  /** Atrasa a vez ou prepara ação; devolve a mensagem de erro, se houver. */
+  esperar: (acao: AcaoDeEspera, texto?: string) => Promise<string | null>
   /** Anotadas pelo jogador; ficam só neste navegador, por ficha. */
   anotacoes: string[]
   anotar: (nome: string) => void
@@ -28,6 +31,7 @@ const CondicoesContext = createContext<CondicoesValue>({
   combate: SEM_COMBATE,
   receberDoCombate: nada,
   marcarNoCombate: async () => null,
+  esperar: async () => null,
   anotacoes: [],
   anotar: nada,
   apagar: nada,
@@ -83,6 +87,18 @@ export function CondicoesProvider({ fichaId, children }: { fichaId: number; chil
     [combate, fichaId, receberDoCombate],
   )
 
+  const esperar = useCallback(
+    async (acao: AcaoDeEspera, texto?: string) => {
+      const { vaga } = combate
+      if (!vaga) return null
+      const r = await comQueda(esperarTurno(vaga.campanhaId, vaga.combateId, vaga.participanteId, acao, texto))
+      if (!r.ok) return r.error
+      receberDoCombate(combateDaFicha([r.data], vaga.campanhaId, fichaId))
+      return null
+    },
+    [combate, fichaId, receberDoCombate],
+  )
+
   const anotar = useCallback(
     (nome: string) =>
       setAnotacoes((atual) => {
@@ -119,8 +135,8 @@ export function CondicoesProvider({ fichaId, children }: { fichaId: number; chil
   )
 
   const valor = useMemo(
-    () => ({ combate, receberDoCombate, marcarNoCombate, anotacoes, anotar, apagar, calcular, alternarCalculo, efeitos }),
-    [combate, receberDoCombate, marcarNoCombate, anotacoes, anotar, apagar, calcular, alternarCalculo, efeitos],
+    () => ({ combate, receberDoCombate, marcarNoCombate, esperar, anotacoes, anotar, apagar, calcular, alternarCalculo, efeitos }),
+    [combate, receberDoCombate, marcarNoCombate, esperar, anotacoes, anotar, apagar, calcular, alternarCalculo, efeitos],
   )
 
   return <CondicoesContext.Provider value={valor}>{children}</CondicoesContext.Provider>

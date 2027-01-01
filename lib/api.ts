@@ -42,7 +42,7 @@ export async function apiRequest<T = void>(
       body: body ? JSON.stringify(body) : undefined,
     })
   } catch {
-    return { ok: false, error: 'Servidor indisponivel' }
+    return { ok: false, error: 'Servidor indisponível. Tente de novo em instantes.' }
   }
 
   if (!res.ok) {

@@ -1,14 +1,40 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { atualizarCombate, criarCombate, excluirCombate, listarCombates, marcarCondicao, rolarIniciativa } from '@/actions/combates'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { X } from 'lucide-react'
+import {
+  adicionarParticipante,
+  atualizarCombate,
+  atualizarParticipante,
+  comecarCombate,
+  criarCombate,
+  excluirCombate,
+  marcarCondicao,
+  moverTurno,
+  mudarPv,
+  removerParticipante,
+  esperarTurno,
+  type AcaoDeEspera,
+  rolarIniciativa,
+  rolarIniciativasQueFaltam,
+  type MudancaDoParticipante,
+  type NovoParticipante,
+} from '@/actions/combates'
+import type { ActionResult } from '@/lib/api'
 import { useConfirmacao } from '@/components/ConfirmDialog'
-import IconeD20 from '@/components/ficha/IconeD20'
+import { RollToast } from '@/components/ficha/RollToast'
+import AdicionarAoCombate from './AdicionarAoCombate'
+import AmeacaMiniPainel from './AmeacaMiniPainel'
 import FichaMiniPainel from './FichaMiniPainel'
+import LinhaParticipante, { DanoOuCura, type ParteDoDano } from './LinhaParticipante'
+import { useAtalhoDeTurno } from './useAtalhoDeTurno'
 import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, secaoTitulo } from '@/components/ui-classes'
-import type { CondicaoCatalogo, Combate, ParticipanteCombate, RolagemIniciativa } from '@/lib/types'
+import type { CondicaoCatalogo, Combate, FichaCampanhaItem, ParticipanteCombate } from '@/lib/types'
 import { repetirComAbaVisivel } from '@/lib/repetir-com-aba-visivel'
-import { soDoJogador } from '@/lib/combate-da-ficha'
+import { buscarCombates, comTurnoMovido, condicoesQueAcabaram, estaSurpreendido, proximoNaVez, soDoJogador } from '@/lib/combate-da-ficha'
+import { calcularEfeitos } from '@/lib/condicoes-efeitos'
+import { comQueda } from '@/lib/sem-conexao'
+import { TELA_COM_COLUNA, useTela } from '@/lib/use-tela'
 
 /** Sugestões quando o catálogo de condições ainda está vazio. O campo é livre: vale qualquer texto. */
 const CONDICOES_PADRAO = [
@@ -17,22 +43,29 @@ const CONDICOES_PADRAO = [
   'Indefeso', 'Lento', 'Machucado', 'Morrendo', 'Paralisado', 'Sangrando', 'Surdo', 'Vulnerável',
 ]
 
-const SALVAR_APOS_MS = 700
-const ATUALIZAR_JOGADOR_MS = 8000
+const ATUALIZAR_MS = 8000
+const ERRO_AO_ATUALIZAR = 'Não foi possível atualizar os combates'
 
-/** Maior iniciativa age primeiro. O sort é estável: empate mantém a ordem em que foram inseridos. */
-/** Copia só o que o jogador marcou; o resto continua como está na tela do mestre. */
-function comMarcasDoJogador(combate: Combate, novo: Combate | undefined): Combate {
-  if (!novo) return combate
-  const marcas = new Map(novo.participantes.map((p) => [p.id, p.condicoesJogador]))
-  return { ...combate, participantes: combate.participantes.map((p) => ({ ...p, condicoesJogador: marcas.get(p.id) })) }
+const ERRO_SOME_EM_MS = 10000
+const DESFAZER_SOME_EM_MS = 12000
+
+/** d20 a menos na Iniciativa pelas condições, como na rolagem feita pela ficha. */
+const penalidadeNaIniciativa = (p: ParticipanteCombate) =>
+  calcularEfeitos([...p.condicoes, ...soDoJogador(p)]).dados({ atributo: 'agi', pericia: 'Iniciativa' }).valor
+
+interface MudancaDePv {
+  p: ParticipanteCombate
+  variacao: number
+  /** Falso = estabilizar. */
+  morrendo?: boolean
 }
 
-function ordenar(lista: ParticipanteCombate[]): ParticipanteCombate[] {
-  return [...lista].sort((a, b) => b.iniciativa - a.iniciativa)
+/** Mudança de PV que ainda dá para desfazer. */
+interface PvMudado {
+  combateId: number
+  texto: string
+  alvos: { pid: string; variacao: number; morrendo?: boolean }[]
 }
-
-type Patch = Partial<Pick<Combate, 'nome' | 'rodada' | 'turnoAtual' | 'ativo' | 'participantes'>>
 
 interface Props {
   campanhaId: number
@@ -40,164 +73,203 @@ interface Props {
   iniciais: Combate[]
   /** Catálogo cadastrado no Painel Admin: vira a lista de sugestões e o texto ao passar o mouse. */
   condicoes: CondicaoCatalogo[]
-  /** Fichas do usuario logado: o jogador so rola a iniciativa dos proprios agentes. */
-  minhasFichaIds: number[]
+  /** Fichas da campanha: o mestre as traz para o combate e o jogador só rola a iniciativa das próprias. */
+  fichas: FichaCampanhaItem[]
+  userId: number
 }
 
-export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoes, minhasFichaIds }: Props) {
+export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoes, fichas, userId }: Props) {
   const [combates, setCombates] = useState<Combate[]>(iniciais)
   const [selecionado, setSelecionado] = useState<number | null>(() => (iniciais.find((c) => c.ativo) ?? iniciais[0])?.id ?? null)
+  /** Os iniciais são de quando a página abriu: até a primeira busca, lista vazia não quer dizer que não há combate. */
+  const [conferido, setConferido] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
-  const [status, setStatus] = useState<'idle' | 'salvando' | 'salvo'>('idle')
+  /** Mudanças ainda sem resposta do servidor. */
+  const [enviando, setEnviando] = useState(0)
   const [novoNome, setNovoNome] = useState('')
   const [incluirAgentes, setIncluirAgentes] = useState(true)
   const [criando, setCriando] = useState(false)
-  const [rolagem, setRolagem] = useState<{ participanteId: string; r: RolagemIniciativa } | null>(null)
   const [rolando, setRolando] = useState<string | null>(null)
+  const [pvMudado, setPvMudado] = useState<PvMudado | null>(null)
+  /** Condições que venceram na última passagem de turno. */
+  const [acabaram, setAcabaram] = useState<string | null>(null)
   const { pedir, dialogo } = useConfirmacao()
 
-  const pendente = useRef<{ id: number; patch: Patch } | null>(null)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** Conta início e fim de cada mudança: uma leitura que cruzou com alguma chega velha e é descartada. */
+  const mudancas = useRef(0)
+  const pendentes = useRef(0)
+  /** Último estado que veio do servidor: é para ele que a tela volta se um envio falhar. */
+  const confirmados = useRef(iniciais)
+  const ativoVisto = useRef(iniciais.find((c) => c.ativo)?.id ?? null)
 
   const atual = combates.find((c) => c.id === selecionado) ?? null
   // Um combate ativo por campanha (a API também recusa).
   const emAndamento = combates.find((c) => c.ativo) ?? null
 
   const recarregar = useCallback(async () => {
-    const r = await listarCombates(campanhaId)
-    if (!r.ok) return setErro(r.error)
-    // Edição do mestre ainda não enviada vence a resposta do servidor.
-    if (pendente.current) return
-    setCombates(r.data)
-    setSelecionado((s) => (s !== null && r.data.some((c) => c.id === s) ? s : (r.data.find((c) => c.ativo) ?? r.data[0])?.id ?? null))
+    const antes = mudancas.current
+    if (pendentes.current > 0) return
+    const lista = await buscarCombates(campanhaId).catch(() => null)
+    if (antes !== mudancas.current) return
+    if (!lista) return setErro(ERRO_AO_ATUALIZAR)
+    // Só o próprio aviso: o erro de uma ação continua na tela.
+    setErro((e) => (e === ERRO_AO_ATUALIZAR ? null : e))
+    confirmados.current = lista
+    setCombates(lista)
+    setConferido(true)
+    // Combate que acabou de abrir passa à frente do que estava na tela.
+    const ativo = lista.find((c) => c.ativo)?.id ?? null
+    const abriu = ativo !== null && ativo !== ativoVisto.current
+    ativoVisto.current = ativo
+    setSelecionado((s) => (!abriu && s !== null && lista.some((c) => c.id === s) ? s : (ativo ?? lista[0]?.id ?? null)))
   }, [campanhaId])
 
-  // Outras abas (ex.: o escudo) podem ter mexido no combate desde o carregamento da página.
+  // Mestre, jogadores e escudo mexem no mesmo combate: a tela acompanha o servidor.
   useEffect(() => {
     void recarregar()
+    return repetirComAbaVisivel(() => void recarregar(), ATUALIZAR_MS)
   }, [recarregar])
 
-  // O mestre não recarrega a lista (perderia o que está digitando): só busca o que os jogadores marcaram.
   useEffect(() => {
-    if (!ehMestre) return
-    return repetirComAbaVisivel(async () => {
-      const res = await fetch(`/api/campanhas/${campanhaId}/combates`, { cache: 'no-store' }).catch(() => null)
-      if (!res?.ok) return
-      const novos = (await res.json()) as Combate[]
-      setCombates((lista) => lista.map((c) => comMarcasDoJogador(c, novos.find((n) => n.id === c.id))))
-    }, ATUALIZAR_JOGADOR_MS)
-  }, [ehMestre, campanhaId])
+    if (!erro || erro === ERRO_AO_ATUALIZAR) return
+    const t = setTimeout(() => setErro(null), ERRO_SOME_EM_MS)
+    return () => clearTimeout(t)
+  }, [erro])
 
-  // Jogadores veem o combate andar: atualiza sozinho.
   useEffect(() => {
-    if (ehMestre) return
-    return repetirComAbaVisivel(() => void recarregar(), ATUALIZAR_JOGADOR_MS)
-  }, [ehMestre, recarregar])
+    if (!pvMudado) return
+    const t = setTimeout(() => setPvMudado(null), DESFAZER_SOME_EM_MS)
+    return () => clearTimeout(t)
+  }, [pvMudado])
 
-  const enviar = useCallback(async () => {
-    const p = pendente.current
-    if (!p) return
-    pendente.current = null
-    setStatus('salvando')
-    const r = await atualizarCombate(campanhaId, p.id, p.patch)
-    if (!r.ok) {
-      setErro(r.error)
-      setStatus('idle')
-      // Reabertura recusada: desfaz o que a tela já mostrava.
-      if (p.patch.ativo) void recarregar()
-      return
-    }
-    setErro(null)
-    setStatus(pendente.current ? 'salvando' : 'salvo')
-  }, [campanhaId, recarregar])
-
-  // Não perde a edição ao sair da aba.
   useEffect(() => {
-    return () => {
-      if (timer.current) clearTimeout(timer.current)
-      if (pendente.current) void enviar()
-    }
-  }, [enviar])
+    if (!acabaram) return
+    const t = setTimeout(() => setAcabaram(null), DESFAZER_SOME_EM_MS)
+    return () => clearTimeout(t)
+  }, [acabaram])
 
-  function editar(patch: Patch) {
-    if (!atual) return
-    const id = atual.id
-    setCombates((lista) => lista.map((c) => (c.id === id ? { ...c, ...patch } : c)))
-    pendente.current = { id, patch: { ...(pendente.current?.id === id ? pendente.current.patch : {}), ...patch } }
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = setTimeout(() => void enviar(), SALVAR_APOS_MS)
+  /** Muda a tela antes da resposta. */
+  const adiantar = (id: number, como: (c: Combate) => Combate) => setCombates((lista) => lista.map((c) => (c.id === id ? como(c) : c)))
+
+  /**
+   * Manda uma mudança. Com várias a caminho, só a última resposta vai para a tela: as anteriores
+   * ainda não têm o que foi feito depois delas. (O Next manda as actions em fila, na ordem.)
+   */
+  async function mudar<T>(pedido: Promise<ActionResult<T>>, ler: (dados: T) => Combate): Promise<T | null> {
+    mudancas.current++
+    pendentes.current++
+    setEnviando((n) => n + 1)
+    const r = await comQueda(pedido)
+    mudancas.current++
+    pendentes.current--
+    setEnviando((n) => n - 1)
+    if (r.ok) {
+      const novo = ler(r.data)
+      confirmados.current = confirmados.current.map((c) => (c.id === novo.id ? novo : c))
+    } else setErro(r.error)
+    if (pendentes.current === 0) setCombates(confirmados.current)
+    return r.ok ? r.data : null
+  }
+  const mudarCombate = async (pedido: Promise<ActionResult<Combate>>) => (await mudar(pedido, (c) => c)) !== null
+
+  async function mover(combate: Combate, passo: 1 | -1) {
+    setAcabaram(null)
+    adiantar(combate.id, (c) => comTurnoMovido(c, passo))
+    const novo = await mudar(moverTurno(campanhaId, combate.id, passo), (c) => c)
+    if (novo && passo === 1) setAcabaram((atual) => condicoesQueAcabaram(combate, novo) ?? atual)
   }
 
-  function editarParticipante(pid: string, patch: Partial<ParticipanteCombate>) {
-    if (!atual) return
-    const mudouIniciativa = patch.iniciativa !== undefined
-    const idDoTurno = atual.participantes[atual.turnoAtual]?.id
-    let lista = atual.participantes.map((p) => (p.id === pid ? { ...p, ...patch } : p))
-    let turnoAtual = atual.turnoAtual
-    if (mudouIniciativa) {
-      lista = ordenar(lista)
-      turnoAtual = Math.max(0, lista.findIndex((p) => p.id === idDoTurno))
+  function editar(combate: Combate, pid: string, mudanca: MudancaDoParticipante) {
+    const { duracao, ...campos } = mudanca
+    // A iniciativa reordena a lista: essa espera o servidor.
+    if (mudanca.iniciativa === undefined) {
+      adiantar(combate.id, (c) => ({
+        ...c,
+        participantes: c.participantes.map((p) => {
+          if (p.id !== pid) return p
+          if (!duracao) return { ...p, ...campos }
+          const { [duracao.condicao]: _antiga, ...outras } = p.duracoes ?? {}
+          return { ...p, ...campos, duracoes: duracao.rodadas > 0 ? { ...outras, [duracao.condicao]: duracao.rodadas } : outras }
+        }),
+      }))
     }
-    editar({ participantes: lista, turnoAtual })
+    void mudarCombate(atualizarParticipante(campanhaId, combate.id, pid, mudanca))
   }
 
-  async function tirarDoJogador(pid: string, nome: string) {
-    if (!atual) return
-    const r = await marcarCondicao(campanhaId, atual.id, pid, nome, false)
-    if (!r.ok) return setErro(r.error)
-    setCombates((lista) => lista.map((c) => (c.id === r.data.id ? comMarcasDoJogador(c, r.data) : c)))
+  /** Aplica dano ou cura e deixa pronto o desfazer, com o que de fato mudou (o PV para em 0 e no máximo). */
+  async function aplicarPv(combate: Combate, alvos: MudancaDePv[]): Promise<boolean> {
+    setPvMudado(null)
+    const feitos: { nome: string; pid: string; variacao: number; morrendo?: boolean; texto: string }[] = []
+    let todos = true
+    for (const { p, variacao, morrendo } of alvos) {
+      const depois = (await mudar(mudarPv(campanhaId, combate.id, p.id, variacao, morrendo), (c) => c))?.participantes.find((x) => x.id === p.id)
+      if (!depois) {
+        todos = false
+        continue
+      }
+      const mudou = depois.pvAtual - p.pvAtual
+      const eraMorrendo = p.morrendo ?? false
+      const mudouMorrendo = eraMorrendo !== (depois.morrendo ?? false)
+      if (mudou === 0 && !mudouMorrendo) continue
+      feitos.push({
+        nome: p.nome,
+        pid: p.id,
+        variacao: mudou,
+        ...(mudouMorrendo ? { morrendo: eraMorrendo } : {}),
+        texto: morrendo === false ? `${p.nome}: estabilizado` : `${p.nome}: ${p.pvAtual} → ${depois.pvAtual} PV`,
+      })
+    }
+    if (feitos.length > 0) {
+      const [um] = feitos
+      setPvMudado({
+        combateId: combate.id,
+        texto: feitos.length === 1 ? um.texto : `PV mudado em ${feitos.length} participantes`,
+        alvos: feitos.map(({ pid, variacao, morrendo }) => ({ pid, variacao, morrendo })),
+      })
+    }
+    return todos
   }
 
-  async function rolar(pid: string) {
-    if (!atual || rolando) return
-    setRolando(pid)
-    // Salva antes a edicao pendente do mestre, para o servidor nao trabalhar sobre dados velhos.
-    if (timer.current) clearTimeout(timer.current)
-    await enviar()
-    const r = await rolarIniciativa(campanhaId, atual.id, pid)
+  async function desfazerPv() {
+    if (!pvMudado) return
+    setPvMudado(null)
+    for (const { pid, variacao, morrendo } of pvMudado.alvos) await mudarCombate(mudarPv(campanhaId, pvMudado.combateId, pid, -variacao, morrendo))
+  }
+
+  async function rolar(combate: Combate, p: ParticipanteCombate) {
+    if (rolando) return
+    setRolando(p.id)
+    await mudar(rolarIniciativa(campanhaId, combate.id, p.id, { penalidade: penalidadeNaIniciativa(p) }), (d) => d.combate)
     setRolando(null)
-    if (!r.ok) return setErro(r.error)
-    setErro(null)
-    setCombates((lista) => lista.map((c) => (c.id === r.data.combate.id ? r.data.combate : c)))
-    setRolagem({ participanteId: pid, r: r.data.rolagem })
   }
 
-  function removerParticipante(pid: string) {
-    if (!atual) return
-    const idx = atual.participantes.findIndex((p) => p.id === pid)
-    const lista = atual.participantes.filter((p) => p.id !== pid)
-    // Se saiu alguém antes do turno atual, o turno recua para continuar na mesma pessoa.
-    const turnoAtual = idx >= 0 && idx < atual.turnoAtual ? atual.turnoAtual - 1 : atual.turnoAtual
-    editar({ participantes: lista, turnoAtual: Math.max(0, Math.min(turnoAtual, lista.length - 1)) })
-  }
-
-  function adicionarInimigo(nome: string, iniciativa: number, pv: number) {
-    if (!atual) return
-    const novo: ParticipanteCombate = {
-      id: crypto.randomUUID(),
-      nome,
-      tipo: 'inimigo',
-      iniciativa,
-      pvAtual: pv,
-      pvMax: pv,
-      condicoes: [],
+  async function rolarQuemFalta(combate: Combate) {
+    // A rolagem em grupo não conhece as condições: quem tem desconto rola antes, um a um.
+    for (const p of combate.participantes) {
+      const penalidade = p.semIniciativa ? penalidadeNaIniciativa(p) : 0
+      if (penalidade > 0) await mudar(rolarIniciativa(campanhaId, combate.id, p.id, { penalidade, soSeFaltar: true }), (d) => d.combate)
     }
-    const idDoTurno = atual.participantes[atual.turnoAtual]?.id
-    const lista = ordenar([...atual.participantes, novo])
-    editar({ participantes: lista, turnoAtual: Math.max(0, lista.findIndex((p) => p.id === idDoTurno)) })
+    await mudarCombate(rolarIniciativasQueFaltam(campanhaId, combate.id))
   }
 
-  function proximoTurno() {
-    if (!atual || atual.participantes.length === 0) return
-    const proximo = atual.turnoAtual + 1
-    if (proximo >= atual.participantes.length) editar({ turnoAtual: 0, rodada: atual.rodada + 1 })
-    else editar({ turnoAtual: proximo })
+  function pedirRolagem(combate: Combate, p: ParticipanteCombate) {
+    if (p.semIniciativa) return void rolar(combate, p)
+    pedir({
+      titulo: `Rolar de novo a iniciativa de ${p.nome}?`,
+      texto: `O resultado atual (${p.iniciativa}) será trocado e a ordem pode mudar.`,
+      confirmar: 'Rolar de novo',
+      aoConfirmar: () => void rolar(combate, p),
+    })
   }
 
-  function turnoAnterior() {
-    if (!atual || atual.participantes.length === 0) return
-    if (atual.turnoAtual > 0) return editar({ turnoAtual: atual.turnoAtual - 1 })
-    if (atual.rodada > 1) editar({ turnoAtual: atual.participantes.length - 1, rodada: atual.rodada - 1 })
+  function remover(combate: Combate, p: ParticipanteCombate) {
+    pedir({
+      titulo: `Tirar ${p.nome} do combate?`,
+      texto: p.tipo === 'agente' ? 'A ficha não muda. Se voltar, entra sem iniciativa.' : 'Os PV, as condições e as notas deste inimigo se perdem.',
+      confirmar: 'Tirar do combate',
+      perigo: true,
+      aoConfirmar: () => void mudarCombate(removerParticipante(campanhaId, combate.id, p.id)),
+    })
   }
 
   async function criar(e: React.FormEvent) {
@@ -206,10 +278,14 @@ export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoe
     if (!nome) return
     setCriando(true)
     setErro(null)
-    const r = await criarCombate(campanhaId, nome, incluirAgentes)
+    mudancas.current++
+    const r = await comQueda(criarCombate(campanhaId, nome, incluirAgentes))
+    mudancas.current++
     setCriando(false)
     if (!r.ok) return setErro(r.error)
-    setCombates((lista) => [r.data, ...lista])
+    confirmados.current = [r.data, ...confirmados.current]
+    ativoVisto.current = r.data.id
+    setCombates(confirmados.current)
     setSelecionado(r.data.id)
     setNovoNome('')
   }
@@ -221,13 +297,45 @@ export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoe
       confirmar: 'Excluir combate',
       perigo: true,
       aoConfirmar: async () => {
-        const r = await excluirCombate(campanhaId, c.id)
+        mudancas.current++
+        const r = await comQueda(excluirCombate(campanhaId, c.id))
+        mudancas.current++
         if (!r.ok) return setErro(r.error)
-        setCombates((lista) => lista.filter((x) => x.id !== c.id))
-        setSelecionado((s) => (s === c.id ? null : s))
+        confirmados.current = confirmados.current.filter((x) => x.id !== c.id)
+        setCombates(confirmados.current)
+        setSelecionado((s) => (s === c.id ? (confirmados.current[0]?.id ?? null) : s))
       },
     })
   }
+
+  const avisos = (erro || pvMudado || acabaram) && (
+    <>
+      {erro && (
+        <p role="alert" className="flex items-center gap-2 rounded-lg border border-destructive bg-card py-1 pl-3 pr-1 text-sm text-foreground shadow-lg">
+          {erro}
+          <button type="button" onClick={() => setErro(null)} aria-label="Fechar o aviso" className="flex h-10 w-10 shrink-0 items-center justify-center rounded hover:bg-accent">
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </p>
+      )}
+      {acabaram && (
+        <p role="status" className="flex items-center gap-2 rounded-lg border border-border bg-card py-1 pl-3 pr-1 text-sm text-foreground shadow-lg">
+          Acabou: {acabaram}
+          <button type="button" onClick={() => setAcabaram(null)} aria-label="Fechar o aviso" className="flex h-10 w-10 shrink-0 items-center justify-center rounded hover:bg-accent">
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </p>
+      )}
+      {pvMudado && (
+        <p role="status" className="flex items-center gap-2 rounded-lg border border-border bg-card py-1 pl-3 pr-1 text-sm text-foreground shadow-lg">
+          {pvMudado.texto}
+          <button type="button" onClick={() => void desfazerPv()} className="min-h-10 shrink-0 rounded px-3 font-semibold text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            Desfazer
+          </button>
+        </p>
+      )}
+    </>
+  )
 
   return (
     <section className="space-y-4" aria-label="Combates">
@@ -240,13 +348,7 @@ export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoe
         </button>
       </div>
 
-      {erro && (
-        <p role="alert" className="rounded border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {erro}
-        </p>
-      )}
-
-      {ehMestre && (
+      {ehMestre && conferido && !emAndamento && (
         <form onSubmit={criar} className={`${cardCls} flex flex-wrap items-end gap-3`}>
           <label className="min-w-0 flex-1 text-xs text-muted-foreground">
             Novo combate
@@ -262,14 +364,17 @@ export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoe
             <input type="checkbox" checked={incluirAgentes} onChange={(e) => setIncluirAgentes(e.target.checked)} />
             Incluir os agentes da campanha
           </label>
-          <button type="submit" disabled={criando || !novoNome.trim() || emAndamento !== null} className={btnPrimary}>
+          <button type="submit" disabled={criando || !novoNome.trim()} className={btnPrimary}>
             Criar combate
           </button>
-          {emAndamento && <p className="w-full text-xs text-muted-foreground">Encerre o combate “{emAndamento.nome}” para criar outro.</p>}
         </form>
       )}
 
-      {combates.length === 0 ? (
+      {combates.length === 0 && !conferido ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {erro ? 'Os combates não carregaram. Toque em Atualizar.' : 'Carregando os combates…'}
+        </p>
+      ) : combates.length === 0 ? (
         <div className={`${cardCls} border-dashed py-8 text-center`}>
           <p className="font-medium text-foreground">Nenhum combate ainda</p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -277,46 +382,61 @@ export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoe
           </p>
         </div>
       ) : (
-        <div role="tablist" aria-label="Combates da campanha" className="flex flex-wrap gap-2">
-          {combates.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              role="tab"
-              aria-selected={c.id === selecionado}
-              onClick={() => setSelecionado(c.id)}
-              className={`min-h-9 rounded border px-3 text-sm ${
-                c.id === selecionado ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:bg-accent hover:text-foreground'
-              }`}
-            >
-              {c.nome}
-              {!c.ativo && <span className="ml-2 text-[11px] opacity-80">encerrado</span>}
-            </button>
-          ))}
-        </div>
+        combates.length > 1 && (
+          <div role="group" aria-label="Combates da campanha" className="flex flex-wrap gap-2">
+            {combates.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={c.id === selecionado}
+                onClick={() => setSelecionado(c.id)}
+                className={`min-h-10 rounded border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  c.id === selecionado ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:bg-accent hover:text-foreground'
+                }`}
+              >
+                {c.nome}
+                {!c.ativo && <span className="ml-2 text-[11px] opacity-80">encerrado</span>}
+              </button>
+            ))}
+          </div>
+        )
       )}
 
       {atual && (
         <Painel
+          key={atual.id}
           combate={atual}
           ehMestre={ehMestre}
-          status={status}
-          onEditar={editar}
-          onParticipante={editarParticipante}
-          onRemover={removerParticipante}
-          onAdicionarInimigo={adicionarInimigo}
-          onProximo={proximoTurno}
-          onAnterior={turnoAnterior}
-          onExcluir={() => excluir(atual)}
+          enviando={enviando > 0}
+          fichas={fichas}
+          userId={userId}
           condicoes={condicoes}
-          podeRolar={(p) => p.tipo === 'agente' && p.fichaId !== undefined && (ehMestre || minhasFichaIds.includes(p.fichaId))}
-          onRolar={(pid) => void rolar(pid)}
-          onTirarDoJogador={(pid, nome) => void tirarDoJogador(pid, nome)}
           rolando={rolando}
-          rolagem={rolagem}
+          avisos={avisos}
           podeReabrir={emAndamento === null}
+          onAtivo={(ativo) => void mudarCombate(atualizarCombate(campanhaId, atual.id, { ativo }))}
+          onEditar={(pid, mudanca) => editar(atual, pid, mudanca)}
+          onPv={(alvos) => aplicarPv(atual, alvos)}
+          onRemover={(p) => remover(atual, p)}
+          onAdicionar={(novo) => mudarCombate(adicionarParticipante(campanhaId, atual.id, novo))}
+          onMover={(passo) => void mover(atual, passo)}
+          onRolarTodos={() => void rolarQuemFalta(atual)}
+          onComecar={() => void mudarCombate(comecarCombate(campanhaId, atual.id))}
+          onExcluir={() => excluir(atual)}
+          onRolar={(p) => pedirRolagem(atual, p)}
+          onEspera={(pid, acao, texto) => void mudarCombate(esperarTurno(campanhaId, atual.id, pid, acao, texto))}
+          onTirarDoJogador={(pid, nome) => {
+            adiantar(atual.id, (c) => ({
+              ...c,
+              participantes: c.participantes.map((p) => (p.id === pid ? { ...p, condicoesJogador: p.condicoesJogador?.filter((x) => x !== nome) } : p)),
+            }))
+            void mudarCombate(marcarCondicao(campanhaId, atual.id, pid, nome, false))
+          }}
         />
       )}
+
+      {!atual && avisos && <div className={AVISOS_FIXOS}>{avisos}</div>}
+      <RollToast />
       {dialogo}
     </section>
   )
@@ -324,86 +444,164 @@ export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoe
 
 // ——— Painel de um combate ———
 
+/** No pé da tela: a lista é longa e o aviso no topo não seria visto. */
+const AVISOS_FIXOS = 'fixed bottom-[calc(1rem+var(--pe))] left-4 z-50 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2 sm:max-w-md'
+
 interface PainelProps {
-  /** false quando já há um combate ativo. */
-  podeReabrir: boolean
-  onTirarDoJogador: (participanteId: string, nome: string) => void
   combate: Combate
   ehMestre: boolean
-  status: 'idle' | 'salvando' | 'salvo'
-  onEditar: (patch: Patch) => void
-  onParticipante: (id: string, patch: Partial<ParticipanteCombate>) => void
-  onRemover: (id: string) => void
-  onAdicionarInimigo: (nome: string, iniciativa: number, pv: number) => void
-  onProximo: () => void
-  onAnterior: () => void
-  onExcluir: () => void
+  enviando: boolean
+  fichas: FichaCampanhaItem[]
+  userId: number
   condicoes: CondicaoCatalogo[]
-  podeRolar: (p: ParticipanteCombate) => boolean
-  onRolar: (participanteId: string) => void
   rolando: string | null
-  rolagem: { participanteId: string; r: RolagemIniciativa } | null
+  /** Erro, desfazer e condições que acabaram. Falso = nada a avisar. */
+  avisos: ReactNode
+  /** false quando já há um combate ativo. */
+  podeReabrir: boolean
+  onAtivo: (ativo: boolean) => void
+  onEditar: (pid: string, mudanca: MudancaDoParticipante) => void
+  onPv: (alvos: MudancaDePv[]) => Promise<boolean>
+  onRemover: (p: ParticipanteCombate) => void
+  onAdicionar: (novo: NovoParticipante) => Promise<boolean>
+  onMover: (passo: 1 | -1) => void
+  onRolarTodos: () => void
+  onComecar: () => void
+  onExcluir: () => void
+  onRolar: (p: ParticipanteCombate) => void
+  onTirarDoJogador: (pid: string, nome: string) => void
+  onEspera: (pid: string, acao: AcaoDeEspera, texto?: string) => void
 }
 
-function Painel({ combate, ehMestre, status, onEditar, onParticipante, onRemover, onAdicionarInimigo, onProximo, onAnterior, onExcluir, condicoes, podeRolar, onRolar, rolando, rolagem, podeReabrir, onTirarDoJogador }: PainelProps) {
-  const [nome, setNome] = useState('')
-  const [iniciativa, setIniciativa] = useState('0')
-  const [pv, setPv] = useState('10')
-  const [fichaEscolhida, setFichaEscolhida] = useState<number | null>(null)
+function Painel({ combate, ehMestre, enviando, fichas, userId, condicoes, rolando, avisos, podeReabrir, onAtivo, onEditar, onPv, onRemover, onAdicionar, onMover, onRolarTodos, onComecar, onExcluir, onRolar, onTirarDoJogador, onEspera }: PainelProps) {
+  const temColuna = useTela(TELA_COM_COLUNA)
+  const { participantes } = combate
+  const preparando = combate.ativo && !combate.iniciado
+  const emAndamento = combate.ativo && combate.iniciado
+  const vazio = participantes.length === 0
+  const emTurno = emAndamento ? participantes[combate.turnoAtual] : undefined
+  const proximo = emAndamento && participantes.length > 1 ? proximoNaVez(combate) : undefined
+  const agentes = participantes.filter((p) => p.fichaId !== undefined).length
+  const faltam = participantes.filter((p) => p.semIniciativa).length
 
-  const emTurno = combate.ativo ? combate.participantes[combate.turnoAtual] : undefined
-  const vivos = useMemo(() => combate.participantes.length, [combate.participantes])
+  /** Resumo aberto à mão. Vale até o turno passar; depois o painel volta a acompanhar quem age. */
+  const [escolha, setEscolha] = useState<{ turno: string | undefined; pid: string | null } | null>(null)
+  const [adicionando, setAdicionando] = useState<boolean | null>(null)
+  /** Alvos do dano em vários; null = fora desse modo. */
+  const [alvos, setAlvos] = useState<Record<string, ParteDoDano> | null>(null)
+
+  const minhas = useMemo(() => new Set(fichas.filter((f) => f.donoId === userId).map((f) => f.id)), [fichas, userId])
   const descricoes = useMemo(() => new Map(condicoes.map((c) => [c.nome.toLowerCase(), c.descricao])), [condicoes])
-  // Painel ao lado: comeca na primeira ficha da lista; trocar clicando no agente.
-  const fichaDoPainel =
-    fichaEscolhida !== null && combate.participantes.some((p) => p.fichaId === fichaEscolhida)
-      ? fichaEscolhida
-      : (combate.participantes.find((p) => p.fichaId !== undefined)?.fichaId ?? null)
   const sugestoes = condicoes.length > 0 ? condicoes.map((c) => c.nome) : CONDICOES_PADRAO
+  const agentesDeFora = fichas.filter((f) => !participantes.some((p) => p.fichaId === f.id))
+  // Na preparação o mestre monta a lista; depois, o formulário só atrapalha a passagem dos turnos.
+  const formularioAberto = adicionando ?? preparando
 
-  function adicionar(e: React.FormEvent) {
-    e.preventDefault()
-    const n = nome.trim()
-    if (!n) return
-    onAdicionarInimigo(n, Math.trunc(Number(iniciativa)) || 0, Math.max(0, Math.trunc(Number(pv)) || 0))
-    setNome('')
+  const temResumo = (p: ParticipanteCombate) => p.fichaId !== undefined || (ehMestre && p.ameacaSlug !== undefined)
+  const escolhido = escolha && escolha.turno === emTurno?.id ? escolha : null
+  // Sem escolha: o mestre acompanha a vez e o jogador vê a própria ficha. Sem coluna ao lado, começa fechado.
+  const padrao = temColuna
+    ? ((ehMestre && emTurno && temResumo(emTurno) ? emTurno : undefined) ?? participantes.find((p) => p.fichaId !== undefined && minhas.has(p.fichaId)) ?? participantes.find(temResumo))
+    : undefined
+  const aberto = escolhido ? participantes.find((p) => p.id === escolhido.pid) : padrao
+
+  useAtalhoDeTurno(ehMestre && emAndamento && !vazio, onMover)
+
+  // Só para o mestre, que é quem passa o turno: no jogador a página rolaria sozinha.
+  const turnoVisto = useRef(emTurno?.id)
+  useEffect(() => {
+    if (turnoVisto.current === emTurno?.id) return
+    turnoVisto.current = emTurno?.id
+    if (!ehMestre || !emTurno) return
+    const calmo = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.getElementById(`participante-${emTurno.id}`)?.scrollIntoView({ block: 'nearest', behavior: calmo ? 'auto' : 'smooth' })
+  }, [emTurno, ehMestre])
+
+  const escolhidos = alvos ? participantes.filter((p) => alvos[p.id] && !p.pvOculto) : []
+
+  async function danoEmVarios(variacao: number): Promise<boolean> {
+    if (escolhidos.length === 0) return false
+    const lista = escolhidos.map((p) => ({ p, variacao: alvos?.[p.id] === 'metade' ? Math.trunc(variacao / 2) : variacao })).filter((a) => a.variacao !== 0)
+    const ok = await onPv(lista)
+    if (ok) setAlvos(null)
+    return ok
+  }
+
+  function resumoDe(p: ParticipanteCombate) {
+    if (p.fichaId !== undefined) return <FichaMiniPainel fichaId={p.fichaId} pv={p.pvAtual} />
+    if (p.ameacaSlug === undefined) return null
+    return <AmeacaMiniPainel slug={p.ameacaSlug} nome={p.nome} condicoes={[...p.condicoes, ...soDoJogador(p), ...(estaSurpreendido(combate, p) ? ['Surpreendido'] : [])]} />
   }
 
   return (
     <div className="space-y-3">
-      <div className={`${cardCls} flex flex-wrap items-center justify-between gap-3`}>
-        <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <span className={badgeCls}>Rodada {combate.rodada}</span>
-            {combate.ativo ? (
+      {/* Fica logo abaixo do cabeçalho do site (52px) ao rolar a lista. */}
+      <div className="sticky top-[52px] z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-border bg-card p-3 shadow">
+        <div className="min-w-0 flex-1 basis-56">
+          <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+            <span className={badgeCls}>{preparando ? 'Preparando' : `Rodada ${combate.rodada}`}</span>
+            {preparando ? (
+              <span>{vazio ? 'Sem participantes' : faltam > 0 ? `${agentes - faltam} de ${agentes} agentes rolaram a iniciativa` : 'Tudo pronto para começar'}</span>
+            ) : combate.ativo ? (
               emTurno ? (
                 <span>
-                  Turno de <strong className="text-foreground">{emTurno.nome}</strong>
+                  Turno de <strong className="text-base text-foreground">{emTurno.nome}</strong>
                 </span>
               ) : (
-                <span>Sem participantes</span>
+                <span>{combate.turnoAtual === -1 && !vazio ? 'Turno do mestre' : 'Sem participantes'}</span>
               )
             ) : (
               <span>Combate encerrado</span>
             )}
           </p>
+          {emTurno && proximo && <p className="mt-0.5 truncate text-xs text-muted-foreground">Depois: {proximo.nome}</p>}
         </div>
-        {ehMestre && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span role="status" aria-live="polite" className="min-w-16 text-right text-xs text-muted-foreground">
-              {status === 'salvando' ? 'Salvando…' : status === 'salvo' ? 'Salvo' : ''}
-            </span>
-            <button type="button" className={btnGhost} onClick={onAnterior} disabled={!combate.ativo || vivos === 0}>
-              ← Anterior
+        {ehMestre && combate.ativo && (
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            {preparando ? (
+              <button type="button" className={`${btnPrimary} flex-1 sm:flex-none`} onClick={onComecar} disabled={enviando || vazio}>
+                Começar
+              </button>
+            ) : (
+              <>
+                <button type="button" className={btnGhost} onClick={() => onMover(-1)} disabled={vazio} title="Voltar um turno (Shift + N)">
+                  ← <span className="max-sm:sr-only">Anterior</span>
+                </button>
+                <button type="button" className={`${btnPrimary} flex-1 sm:flex-none`} onClick={() => onMover(1)} disabled={vazio} title="Passar o turno (N)">
+                  Próximo turno →
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      {ehMestre && (
+        <div className="flex flex-wrap items-center gap-2">
+          {combate.ativo && faltam > 0 && (
+            <button type="button" className={btnGhost} onClick={onRolarTodos} disabled={enviando}>
+              {faltam === agentes ? 'Rolar para todos' : `Rolar quem falta (${faltam})`}
             </button>
-            <button type="button" className={btnPrimary} onClick={onProximo} disabled={!combate.ativo || vivos === 0}>
-              Próximo turno →
+          )}
+          {combate.ativo && (
+            <button type="button" className={btnGhost} aria-expanded={formularioAberto} onClick={() => setAdicionando(!formularioAberto)}>
+              {formularioAberto ? 'Fechar formulário' : '+ Participante'}
             </button>
+          )}
+          {combate.ativo && participantes.length > 1 && (
+            <button type="button" className={btnGhost} aria-pressed={alvos !== null} onClick={() => setAlvos(alvos ? null : {})}>
+              {alvos ? 'Cancelar dano em vários' : 'Dano em vários'}
+            </button>
+          )}
+          <span role="status" className="min-w-16 text-xs text-muted-foreground">
+            {enviando ? 'Salvando…' : ''}
+          </span>
+          <div className="ml-auto flex gap-2">
             <button
               type="button"
               className={btnGhost}
-              onClick={() => onEditar({ ativo: !combate.ativo })}
-              disabled={!combate.ativo && !podeReabrir}
+              onClick={() => onAtivo(!combate.ativo)}
+              disabled={enviando || (!combate.ativo && !podeReabrir)}
               title={!combate.ativo && !podeReabrir ? 'Encerre o combate ativo antes de reabrir este' : undefined}
             >
               {combate.ativo ? 'Encerrar' : 'Reabrir'}
@@ -412,247 +610,83 @@ function Painel({ combate, ehMestre, status, onEditar, onParticipante, onRemover
               Excluir
             </button>
           </div>
-        )}
-      </div>
-
-      {ehMestre && (
-        <form onSubmit={adicionar} className={`${cardCls} flex flex-wrap items-end gap-2`}>
-          <label className="min-w-0 flex-[2_1_10rem] text-xs text-muted-foreground">
-            Adicionar inimigo
-            <input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={100} placeholder="Nome" className={`${inputCls} mt-1 w-full`} />
-          </label>
-          <label className="w-24 text-xs text-muted-foreground">
-            Iniciativa
-            <input type="number" value={iniciativa} onChange={(e) => setIniciativa(e.target.value)} className={`${inputCls} mt-1 w-full`} />
-          </label>
-          <label className="w-24 text-xs text-muted-foreground">
-            PV
-            <input type="number" min={0} value={pv} onChange={(e) => setPv(e.target.value)} className={`${inputCls} mt-1 w-full`} />
-          </label>
-          <button type="submit" disabled={!nome.trim()} className={btnGhost}>
-            Adicionar
-          </button>
-        </form>
+        </div>
       )}
 
-      {combate.participantes.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nenhum participante.</p>
+      {ehMestre && combate.ativo && formularioAberto && <AdicionarAoCombate agentesDeFora={agentesDeFora} ocupado={enviando} onAdicionar={onAdicionar} />}
+
+      {vazio ? (
+        <p className="text-sm text-muted-foreground">{ehMestre && combate.ativo ? 'Nenhum participante. Adicione um inimigo ou um agente no formulário acima.' : 'Nenhum participante.'}</p>
       ) : (
-        <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <ol className="space-y-2">
-          {combate.participantes.map((p, i) => (
-            <LinhaParticipante
-              key={p.id}
-              p={p}
-              ativo={combate.ativo && i === combate.turnoAtual}
-              ehMestre={ehMestre}
-              descricoes={descricoes}
-              onTirarDoJogador={(nome) => onTirarDoJogador(p.id, nome)}
-              onEditar={(patch) => onParticipante(p.id, patch)}
-              onRemover={() => onRemover(p.id)}
-              podeRolar={podeRolar(p)}
-              rolando={rolando === p.id}
-              onRolar={() => onRolar(p.id)}
-              rolagem={rolagem?.participanteId === p.id ? rolagem.r : null}
-              selecionado={p.fichaId !== undefined && p.fichaId === fichaDoPainel}
-              onSelecionar={p.fichaId !== undefined ? () => setFichaEscolhida(p.fichaId ?? null) : undefined}
-            />
-          ))}
-        </ol>
-        <div className="lg:sticky lg:top-4">
-          <FichaMiniPainel fichaId={fichaDoPainel} />
-        </div>
+        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]">
+          <ol className="min-w-0 space-y-2">
+            {participantes.map((p, i) => (
+              <LinhaParticipante
+                key={p.id}
+                p={p}
+                ativo={emAndamento && i === combate.turnoAtual}
+                ehMestre={ehMestre}
+                emCombate={combate.ativo}
+                surpreendido={combate.ativo && estaSurpreendido(combate, p)}
+                podeSurpreender={ehMestre && combate.ativo && combate.rodada === 1}
+                descricoes={descricoes}
+                // O jogador rola uma vez por combate; de novo, só o mestre.
+                podeRolar={p.fichaId !== undefined && (ehMestre || (minhas.has(p.fichaId) && p.semIniciativa === true))}
+                rolando={rolando === p.id}
+                aberto={aberto?.id === p.id}
+                resumo={!temColuna && aberto?.id === p.id ? resumoDe(p) : undefined}
+                parte={alvos ? (alvos[p.id] ?? null) : undefined}
+                onParte={(parte) =>
+                  setAlvos((atual) => {
+                    const novo = { ...atual }
+                    if (parte) novo[p.id] = parte
+                    else delete novo[p.id]
+                    return novo
+                  })
+                }
+                onAbrir={temResumo(p) ? () => setEscolha({ turno: emTurno?.id, pid: aberto?.id === p.id && !temColuna ? null : p.id }) : undefined}
+                onPv={(variacao) => onPv([{ p, variacao }])}
+                onEstabilizar={ehMestre && emAndamento ? () => void onPv([{ p, variacao: p.pvAtual <= 0 ? 1 : 0, morrendo: false }]) : undefined}
+                onEditar={(mudanca) => onEditar(p.id, mudanca)}
+                onRemover={() => onRemover(p)}
+                onRolar={() => onRolar(p)}
+                onTirarDoJogador={(nome) => onTirarDoJogador(p.id, nome)}
+                onEspera={emAndamento && (ehMestre || (p.fichaId !== undefined && minhas.has(p.fichaId))) ? (acao, texto) => onEspera(p.id, acao, texto) : undefined}
+                ocupado={enviando}
+              />
+            ))}
+          </ol>
+          {temColuna && (
+            <div className="sticky top-36 max-h-[calc(100vh-10rem)] overflow-y-auto">
+              {(aberto && resumoDe(aberto)) ?? <aside className={`${cardCls} text-sm text-muted-foreground`}>Ninguém aqui tem ficha para mostrar.</aside>}
+            </div>
+          )}
         </div>
       )}
+
+      {!alvos && avisos && <div className={AVISOS_FIXOS}>{avisos}</div>}
+
+      {alvos && (
+        // Os avisos sobem na pilha: a altura da barra muda com os alvos e, fixos, eles a cobririam.
+        <div className="sticky bottom-[calc(0.75rem+var(--pe))] z-20 flex flex-col gap-2">
+          {avisos && <div className="flex max-w-full flex-col items-start gap-2 sm:max-w-md">{avisos}</div>}
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive bg-card p-3 shadow-lg" role="group" aria-label="Dano em vários">
+            <p role="status" className="min-w-0 flex-1 basis-48 text-sm text-foreground">
+              {escolhidos.length === 0 ? 'Marque os alvos na lista.' : escolhidos.map((p) => `${p.nome}${alvos[p.id] === 'metade' ? ' (metade)' : ''}`).join(', ')}
+            </p>
+            <DanoOuCura alvo="todos os alvos marcados" onPv={danoEmVarios} desligado={escolhidos.length === 0} />
+            <button type="button" className={btnGhost} onClick={() => setAlvos(null)}>
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+
       <datalist id="condicoes-sugeridas">
         {sugestoes.map((c) => (
           <option key={c} value={c} />
         ))}
       </datalist>
     </div>
-  )
-}
-
-function LinhaParticipante({
-  p,
-  ativo,
-  ehMestre,
-  descricoes,
-  onEditar,
-  onRemover,
-  podeRolar,
-  rolando,
-  onRolar,
-  rolagem,
-  selecionado,
-  onSelecionar,
-  onTirarDoJogador,
-}: {
-  onTirarDoJogador: (nome: string) => void
-  p: ParticipanteCombate
-  ativo: boolean
-  ehMestre: boolean
-  descricoes: Map<string, string>
-  onEditar: (patch: Partial<ParticipanteCombate>) => void
-  onRemover: () => void
-  podeRolar: boolean
-  rolando: boolean
-  onRolar: () => void
-  rolagem: RolagemIniciativa | null
-  selecionado: boolean
-  onSelecionar?: () => void
-}) {
-  const [condicao, setCondicao] = useState('')
-  const pct = p.pvMax > 0 ? Math.max(0, Math.min(100, (p.pvAtual / p.pvMax) * 100)) : 0
-  const caido = !p.pvOculto && p.pvMax > 0 && p.pvAtual <= 0
-
-  function addCondicao(e: React.FormEvent) {
-    e.preventDefault()
-    const c = condicao.trim()
-    if (!c || p.condicoes.includes(c)) return setCondicao('')
-    onEditar({ condicoes: [...p.condicoes, c] })
-    setCondicao('')
-  }
-
-  return (
-    <li
-      aria-current={ativo ? 'step' : undefined}
-      onClick={onSelecionar}
-      title={onSelecionar ? 'Clique para ver o resumo da ficha' : undefined}
-      className={`${cardCls} space-y-2 ${onSelecionar ? 'cursor-pointer' : ''} ${selecionado ? 'bg-accent/40' : ''} ${ativo ? 'border-primary ring-1 ring-primary' : ''} ${caido ? 'opacity-70' : ''}`}
-    >
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="w-12 shrink-0 text-center">
-          {ehMestre ? (
-            <input
-              type="number"
-              value={p.iniciativa}
-              onChange={(e) => onEditar({ iniciativa: Math.max(-99, Math.min(999, Math.trunc(Number(e.target.value)) || 0)) })}
-              aria-label={`Iniciativa de ${p.nome}`}
-              className={`${inputCls} w-full px-0 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
-            />
-          ) : (
-            <span className="text-lg font-bold text-foreground">{p.iniciativa}</span>
-          )}
-          <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">ini.</span>
-          {podeRolar && (
-            <button
-              type="button"
-              onClick={onRolar}
-              disabled={rolando}
-              title={`Rolar a iniciativa de ${p.nome} (Agilidade + bônus da ficha)`}
-              aria-label={`Rolar iniciativa de ${p.nome}`}
-              className="mt-0.5 inline-flex min-h-7 w-full items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
-            >
-              <IconeD20 size={16} />
-            </button>
-          )}
-          {rolagem && (
-            <span role="status" className="block text-[10px] leading-tight text-muted-foreground" title={`d20: ${rolagem.dados.join(', ')} (${rolagem.modo === 'maior' ? 'maior' : 'menor'})`}>
-              {rolagem.escolhido}
-              {rolagem.bonus !== 0 && (rolagem.bonus > 0 ? `+${rolagem.bonus}` : `−${Math.abs(rolagem.bonus)}`)}
-            </span>
-          )}
-        </span>
-
-        <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-2 font-medium text-foreground">
-            <span className="truncate">{p.nome}</span>
-            <span className={badgeCls}>{p.tipo === 'agente' ? 'Agente' : 'Inimigo'}</span>
-            {ativo && <span className="text-xs text-primary">▶ agindo</span>}
-            {caido && <span className="text-xs text-red-400">caído</span>}
-          </p>
-          {p.defesa !== undefined && !p.pvOculto && <p className="text-xs text-muted-foreground">Defesa {p.defesa}</p>}
-        </div>
-
-        {p.pvOculto ? (
-          <span className="text-xs text-muted-foreground">PV oculto</span>
-        ) : (
-          <div className="flex items-center gap-1" role="group" aria-label={`PV de ${p.nome}`}>
-            {ehMestre && (
-              <button type="button" className={`${btnGhost} min-h-9 px-2`} onClick={() => onEditar({ pvAtual: p.pvAtual - 1 })} aria-label={`Tirar 1 PV de ${p.nome}`}>
-                −
-              </button>
-            )}
-            {ehMestre ? (
-              <input
-                type="number"
-                value={p.pvAtual}
-                onChange={(e) => onEditar({ pvAtual: Math.trunc(Number(e.target.value)) || 0 })}
-                aria-label={`PV atual de ${p.nome}`}
-                className={`${inputCls} w-16 px-1 text-center`}
-              />
-            ) : (
-              <strong className="text-foreground">{p.pvAtual}</strong>
-            )}
-            <span className="text-sm text-muted-foreground">/ {p.pvMax}</span>
-            {ehMestre && (
-              <button type="button" className={`${btnGhost} min-h-9 px-2`} onClick={() => onEditar({ pvAtual: Math.min(p.pvMax, p.pvAtual + 1) })} aria-label={`Curar 1 PV de ${p.nome}`}>
-                +
-              </button>
-            )}
-          </div>
-        )}
-
-        {ehMestre && (
-          <button type="button" className="text-xs text-muted-foreground hover:text-red-400" onClick={onRemover} aria-label={`Remover ${p.nome} do combate`}>
-            ✕
-          </button>
-        )}
-      </div>
-
-      {!p.pvOculto && p.pvMax > 0 && (
-        <div className="h-1.5 overflow-hidden rounded bg-muted" aria-hidden>
-          <div className={`h-full ${pct > 50 ? 'bg-emerald-600' : pct > 25 ? 'bg-amber-600' : 'bg-red-700'}`} style={{ width: `${pct}%` }} />
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        {p.condicoes.map((c) => (
-          <span key={c} title={descricoes.get(c.toLowerCase()) || undefined} className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-xs text-foreground">
-            {c}
-            {ehMestre && (
-              <button type="button" onClick={() => onEditar({ condicoes: p.condicoes.filter((x) => x !== c) })} aria-label={`Remover condição ${c} de ${p.nome}`} className="text-muted-foreground hover:text-red-400">
-                ✕
-              </button>
-            )}
-          </span>
-        ))}
-        {soDoJogador(p).map((c) => (
-          <span key={c} title={`Marcada pelo jogador. ${descricoes.get(c.toLowerCase()) ?? ''}`} className="inline-flex items-center gap-1 rounded-full border border-amber-500/60 bg-amber-500/10 px-2 py-0.5 text-xs text-foreground">
-            {c}
-            {ehMestre && (
-              <button type="button" onClick={() => onTirarDoJogador(c)} aria-label={`Remover condição ${c} de ${p.nome}`} className="text-muted-foreground hover:text-red-400">
-                ✕
-              </button>
-            )}
-          </span>
-        ))}
-        {ehMestre && (
-          <form onSubmit={addCondicao} className="inline-flex">
-            <input
-              list="condicoes-sugeridas"
-              value={condicao}
-              onChange={(e) => setCondicao(e.target.value)}
-              maxLength={40}
-              placeholder="+ condição"
-              aria-label={`Adicionar condição a ${p.nome}`}
-              className="h-7 w-28 rounded border border-dashed border-border bg-transparent px-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-            />
-          </form>
-        )}
-      </div>
-
-      {ehMestre && (
-        <input
-          value={p.notas ?? ''}
-          onChange={(e) => onEditar({ notas: e.target.value || undefined })}
-          maxLength={500}
-          placeholder="Notas (só o mestre vê)"
-          aria-label={`Notas sobre ${p.nome}`}
-          className="w-full border-0 border-b border-border bg-transparent py-1 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
-        />
-      )}
-    </li>
   )
 }

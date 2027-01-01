@@ -11,8 +11,9 @@
 
 @theme inline {
   --font-sigilos: 'SigilosConhecimento';
-  --font-sans: var(--font-geist-sans), 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
+  --font-titulo: var(--font-barlow-condensed), var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -29,6 +30,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -74,7 +76,9 @@
   --accent:            #323842;
   --accent-foreground: #d7dae0;
 
-  --destructive:       oklch(0.560 0.220 25);
+  /* Claro o bastante para texto (4,5:1) no card de todo tema escuro; o Nord, mais claro, tem o seu. */
+  --destructive:       oklch(0.770 0.125 22);
+  --destructive-foreground: #21252b;
 
   /* Bordas */
   --border:            #3e4452;
@@ -119,6 +123,7 @@
   --accent-foreground: #383a42;
 
   --destructive:       oklch(0.560 0.220 25);
+  --destructive-foreground: #ffffff;
 
   /* Bordas */
   --border:            #cfcfd2;
@@ -347,6 +352,7 @@
     --border: #4c566a;
     --input: #4c566a;
     --ring: #88c0d0;
+    --destructive: oklch(0.865 0.075 22);
   }
   .light[data-tema='nord'] {
     --background: #eceff4;
@@ -407,6 +413,32 @@
   }
 }
 
+/* No celular, leva a área de toque a 44px sem mudar o desenho do botão. Não serve dentro de overflow-hidden. */
+@utility toque {
+  @media (width < 40rem) {
+    position: relative;
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      transform: translate(-50%, -50%);
+    }
+  }
+}
+
+/* Abaixo de 16px o Safari do iPhone dá zoom ao focar o campo. Fora de camada para vencer as classes text-*;
+   quem precisa de letra maior usa text-*! no próprio campo. */
+@media (width < 40rem), (pointer: coarse) and (height < 32rem) {
+  textarea,
+  select,
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='button'], [type='submit']) {
+    font-size: 16px;
+  }
+}
+
 /* ──────────────────────────────────────────────
    BASE STYLES
    ────────────────────────────────────────────── */
@@ -416,7 +448,25 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+  /* Espaço que a barra do celular ocupa no pé da tela: o que é preso ali soma este valor. */
+  :root {
+    --pe: 0px;
+  }
+  @media (width < 40rem) {
+    :root {
+      --pe: 5.125rem;
+    }
+    body {
+      padding-bottom: calc(var(--pe) + 1rem);
+    }
+    /* Digitando, o teclado já ocupa o pé: a barra cobriria o campo. */
+    :root:has(:is(textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='button'], [type='submit'])):focus) .barra-do-celular {
+      display: none;
+    }
+  }
+  h1 {
+    @apply font-titulo;
   }
 
   /* Scrollbar discreta */
@@ -458,14 +508,19 @@
     --input: #bbb;
     --popover: #fff;
     --popover-foreground: #111;
+    --destructive: oklch(0.560 0.220 25);
+    --destructive-foreground: #fff;
   }
   body {
     background: #fff;
   }
   body > header,
   header,
-  nav[aria-label='Navegacao de secoes'] {
+  nav[aria-label='Navegação de seções'] {
     display: none !important;
+  }
+  body {
+    padding-bottom: 0;
   }
   * {
     -webkit-print-color-adjust: exact;
@@ -485,5 +540,12 @@
   @keyframes dado-parou {
     0% { transform: scale(1.6); }
     100% { transform: scale(1); }
+  }
+}
+
+/* No celular a ficha traz o próprio topo e a própria barra. Fora das camadas para vencer o `flex` do cabeçalho. */
+@media (width < 40rem) {
+  :root:has(.ficha-aberta) :is(.cabecalho-do-site, .barra-do-site) {
+    display: none;
   }
 }

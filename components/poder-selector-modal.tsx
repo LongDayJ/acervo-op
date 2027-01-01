@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useMemo, useEffect, useRef } from 'react'
+import { combina, nomePrimeiro } from '@/lib/busca'
 import type { Poder, PoderTipo } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -41,54 +42,40 @@ interface PoderSelectorModalProps {
 
 // ── Component ──────────────────────────────────────────────────────────────────
 
-export function PoderSelectorModal({
-  open,
+export function PoderSelectorModal({ open, ...props }: PoderSelectorModalProps) {
+  // Monta a cada abertura: a busca e o tipo começam sempre do zero.
+  return open ? <Dialogo {...props} /> : null
+}
+
+function Dialogo({
   classeSlug,
   poderes,
   selected,
   onSelect,
   onClose,
-}: PoderSelectorModalProps) {
+}: Omit<PoderSelectorModalProps, 'open'>) {
   const [search, setSearch] = useState('')
   const [activeTypes, setActiveTypes] = useState<Set<string>>(() => {
     const d = defaultActiveType(classeSlug)
     return d ? new Set([d]) : new Set()
   })
+  const dialogRef = useRef<HTMLDialogElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   const availableTypes = CLASS_TIPOS[classeSlug] ?? ['Geral']
 
-  // Reset ao abrir
+  // <dialog> nativo: prende o foco, fecha no Esc e devolve o foco a quem abriu.
   useEffect(() => {
-    if (!open) return
-    setSearch('')
-    const d = defaultActiveType(classeSlug)
-    setActiveTypes(d ? new Set([d]) : new Set())
-    const t = setTimeout(() => inputRef.current?.focus(), 60)
-    return () => clearTimeout(t)
-  }, [open, classeSlug])
-
-  // Fechar com Escape
-  useEffect(() => {
-    if (!open) return
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+    const el = dialogRef.current
+    if (el && !el.open) el.showModal()
+    inputRef.current?.focus()
+  }, [])
 
   const filtered = useMemo(() => {
-    const q = search.toLowerCase().trim()
-    return poderes.filter((p) => {
-      const matchType = activeTypes.size === 0 || activeTypes.has(p.tipo)
-      const matchSearch =
-        !q ||
-        p.nome.toLowerCase().includes(q) ||
-        p.descricao.toLowerCase().includes(q) ||
-        (p.requisitos ?? []).some((r) => r.toLowerCase().includes(q))
-      return matchType && matchSearch
-    })
+    const achados = poderes.filter(
+      (p) => (activeTypes.size === 0 || activeTypes.has(p.tipo)) && combina([p.nome, p.descricao, ...(p.requisitos ?? [])], search),
+    )
+    return nomePrimeiro(achados, search, (p) => p.nome)
   }, [poderes, search, activeTypes])
 
   function toggleType(tipo: string) {
@@ -100,26 +87,26 @@ export function PoderSelectorModal({
     })
   }
 
-  if (!open) return null
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(4px)' }}
+    <dialog
+      ref={dialogRef}
+      onClose={onClose}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
+        // clique no fundo escurecido fecha
+        if (e.target === dialogRef.current) dialogRef.current?.close()
       }}
+      aria-labelledby="poder-titulo"
+      className="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-xl border border-border bg-card p-0 text-foreground backdrop:bg-black/65 backdrop:backdrop-blur-sm"
     >
-      <div
-        className="w-full max-w-xl flex flex-col rounded-xl border border-border overflow-hidden"
-        style={{ background: 'var(--card)', maxHeight: '75vh' }}
-      >
+      <div className="flex max-h-[75vh] flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-border/60 shrink-0">
-          <span className="text-sm font-semibold text-foreground">Escolher poder</span>
+          <h2 id="poder-titulo" className="text-sm font-semibold text-foreground">Escolher poder</h2>
           <button
-            onClick={onClose}
-            className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded"
+            type="button"
+            aria-label="Fechar"
+            onClick={() => dialogRef.current?.close()}
+            className="-mr-2 flex h-10 w-10 items-center justify-center rounded text-muted-foreground hover:text-foreground transition-colors"
           >
             <svg
               width="13"
@@ -157,12 +144,15 @@ export function PoderSelectorModal({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar poder..."
-              className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground/50 outline-none"
+              aria-label="Buscar poder"
+              className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
             />
             {search && (
               <button
-                onClick={() => setSearch('')}
-                className="text-muted-foreground hover:text-foreground transition-colors"
+                type="button"
+                aria-label="Limpar busca"
+                onClick={() => { setSearch(''); inputRef.current?.focus() }}
+                className="flex h-6 w-6 items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
               >
                 <svg
                   width="11"
@@ -188,6 +178,8 @@ export function PoderSelectorModal({
               return (
                 <button
                   key={tipo}
+                  type="button"
+                  aria-pressed={active}
                   onClick={() => toggleType(tipo)}
                   className="px-2.5 py-1 rounded text-[11px] font-medium border transition-all"
                   style={
@@ -204,7 +196,7 @@ export function PoderSelectorModal({
                 </button>
               )
             })}
-            <span className="ml-auto text-[10px] text-muted-foreground/40 tabular-nums">
+            <span role="status" className="ml-auto text-[10px] text-muted-foreground tabular-nums">
               {filtered.length} resultado{filtered.length !== 1 ? 's' : ''}
             </span>
           </div>
@@ -214,7 +206,7 @@ export function PoderSelectorModal({
         <div className="flex-1 overflow-y-auto">
           {filtered.length === 0 ? (
             <div className="flex items-center justify-center py-12">
-              <p className="text-sm text-muted-foreground/50">Nenhum poder encontrado</p>
+              <p className="text-sm text-muted-foreground">Nenhum poder encontrado</p>
             </div>
           ) : (
             <div className="py-1">
@@ -224,9 +216,11 @@ export function PoderSelectorModal({
                 return (
                   <button
                     key={poder.id}
+                    type="button"
+                    aria-current={isSelected ? 'true' : undefined}
                     onClick={() => {
                       onSelect(poder)
-                      onClose()
+                      dialogRef.current?.close()
                     }}
                     className={cn(
                       'w-full text-left px-4 py-2.5 transition-colors border-b border-border/15 last:border-0 space-y-0.5',
@@ -266,6 +260,6 @@ export function PoderSelectorModal({
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   )
 }

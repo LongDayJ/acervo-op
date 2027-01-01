@@ -44,7 +44,12 @@ export function CabecalhoHabilidade({ elemento, marcas, extras, children, acoes,
         </div>
         )}
         {children}
-        {simples && <p className="text-xs opacity-80">{[...marcas, elemento].filter(Boolean).join(' · ')}</p>}
+        {simples && (
+          <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${extras ? 'mt-1.5' : ''}`}>
+            {extras}
+            <p className="text-xs opacity-80">{[...marcas, elemento].filter(Boolean).join(' · ')}</p>
+          </div>
+        )}
       </div>
       {acoes}
     </div>

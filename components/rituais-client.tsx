@@ -6,6 +6,7 @@ import { CatalogoBase, ordenacaoDe, type ColunaCatalogo } from '@/components/cat
 import { RitualDetail } from '@/components/ritual-detail'
 import FiltroDeRituais from '@/components/FiltroDeRituais'
 import { alternar, lista, soValidos, type ParamsIniciais } from '@/lib/catalogo-url'
+import { combina, nomePrimeiro } from '@/lib/busca'
 import type { Ritual } from '@/lib/types'
 
 // 'livro' é a ordem de publicação: aparece como a ordenação da coluna Fonte.
@@ -28,16 +29,15 @@ export function RituaisClient({ rituais, circles, elementos, inicial }: Props) {
   const [ordem, setOrdem] = useState<Ordem>(ORDENS.some((o) => o === inicial.ordem) ? (inicial.ordem as Ordem) : 'livro')
 
   const filtrados = useMemo(() => {
-    const q = busca.trim().toLowerCase()
     const l = rituais.filter(
       (r) =>
-        (!q || r.nome.toLowerCase().includes(q) || r.descricao.toLowerCase().includes(q)) &&
+        combina([r.nome, r.descricao], busca) &&
         (circulos.length === 0 || circulos.includes(String(r.circulo))) &&
         (els.length === 0 || r.elementos.some((e) => els.includes(e))) &&
         (fontes.length === 0 || fontes.includes(r.fonte.abreviacao ?? r.fonte.nome)),
     )
     const nome = (a: Ritual, b: Ritual) => a.nome.localeCompare(b.nome, 'pt-BR')
-    return [...l].sort((a, b) => {
+    const ordenada = [...l].sort((a, b) => {
       if (ordem === 'nome') return nome(a, b)
       if (ordem === 'nome-desc') return nome(b, a)
       if (ordem === 'circulo-asc') return a.circulo - b.circulo || nome(a, b)
@@ -48,6 +48,7 @@ export function RituaisClient({ rituais, circles, elementos, inicial }: Props) {
       const livro = (a.fonte?.id ?? 0) - (b.fonte?.id ?? 0) || a.id - b.id
       return ordem === 'livro-desc' ? -livro : livro
     })
+    return nomePrimeiro(ordenada, busca, (r) => r.nome)
   }, [rituais, busca, circulos, els, fontes, ordem])
 
   const temFiltro = busca.trim() !== '' || circulos.length > 0 || els.length > 0 || fontes.length > 0

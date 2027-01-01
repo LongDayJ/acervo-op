@@ -79,9 +79,9 @@ export const TIPO_STYLES: Record<string, { pill: string; filter: string; active:
     active: 'bg-blue-100 border-blue-300 text-blue-700 dark:bg-blue-950/70 dark:border-blue-700/60 dark:text-blue-300',
   },
   Geral: {
-    pill:   'bg-lime-100 text-lime-700 border border-lime-200 dark:bg-lime-950/70 dark:text-lime-400 dark:border-lime-900/50',
-    filter: 'border-lime-200 text-lime-600/80 hover:bg-lime-100 hover:text-lime-700 dark:border-lime-900/50 dark:text-lime-400/70 dark:hover:bg-lime-950/40 dark:hover:text-lime-300',
-    active: 'bg-lime-100 border-lime-300 text-lime-700 dark:bg-lime-950/70 dark:border-lime-700/60 dark:text-lime-300',
+    pill:   'border border-border bg-muted text-foreground',
+    filter: 'border-border text-muted-foreground hover:bg-accent hover:text-foreground',
+    active: 'border-foreground/40 bg-muted text-foreground',
   },
   Ocultista: {
     pill:   'bg-fuchsia-100 text-fuchsia-700 border border-fuchsia-200 dark:bg-fuchsia-950/70 dark:text-fuchsia-300 dark:border-fuchsia-900/50',

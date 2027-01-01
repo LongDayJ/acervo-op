@@ -1,6 +1,8 @@
 'use client'
 
-import { useState, useTransition, useRef, useMemo } from 'react'
+import { useEffect, useState, useTransition, useRef, useMemo } from 'react'
+import { useConfirmacao } from '@/components/ConfirmDialog'
+import { combina } from '@/lib/busca'
 import { cn, getElementStyle, getElementoInlineStyle } from '@/lib/utils'
 import { Plus, Pencil, Trash2, Loader2, X, Check } from 'lucide-react'
 import {
@@ -253,7 +255,7 @@ function TagInput({
   const inputRef = useRef<HTMLInputElement>(null)
 
   const filtered = useMemo(
-    () => suggestions.filter((s) => s.toLowerCase().includes(input.toLowerCase()) && !tags.includes(s)).slice(0, 20),
+    () => suggestions.filter((s) => combina([s], input) && !tags.includes(s)).slice(0, 20),
     [suggestions, input, tags],
   )
 
@@ -282,7 +284,7 @@ function TagInput({
         {tags.map((tag, i) => (
           <span key={i} className="flex items-center gap-0.5 h-5 px-1.5 rounded bg-primary/15 text-primary text-[11px] font-medium">
             {tag}
-            <button type="button" onMouseDown={(e) => { e.preventDefault(); removeTag(i) }} className="ml-0.5 hover:text-rose-400 transition-colors">
+            <button type="button" aria-label={`Remover ${tag}`} onMouseDown={(e) => { e.preventDefault(); removeTag(i) }} className="ml-0.5 hover:text-rose-400 transition-colors">
               <X className="h-2.5 w-2.5" />
             </button>
           </span>
@@ -313,34 +315,69 @@ function TagInput({
 
 // --- MODAL -------------------------------------------------------------------
 
+/** Esc e o X fecham. Clicar fora não: perderia o que já foi digitado. */
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (el && !el.open) el.showModal()
+  }, [])
+
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-card shadow-2xl">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors"><X className="h-4 w-4" /></button>
-        </div>
-        <div className="p-5 space-y-4">{children}</div>
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      aria-label={title}
+      className="m-auto max-h-[90dvh] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/60"
+    >
+      <div className="flex items-center justify-between border-b border-border px-5 py-4">
+        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+        <button type="button" onClick={onClose} aria-label="Fechar" className="flex h-8 w-8 items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground"><X className="h-4 w-4" /></button>
       </div>
-    </div>
+      <div className="space-y-4 p-5">{children}</div>
+    </dialog>
   )
 }
 
+/** O valor já gravado aparece no select mesmo fora da lista ("ação padrão"); sem isso ele parece vazio. */
+const comAtual = (opcoes: string[], atual: string) => (atual && !opcoes.includes(atual) ? [atual, ...opcoes] : opcoes)
+
 // --- TABLE -------------------------------------------------------------------
 
-function EntityTable<T extends { id: number }>({
-  columns, rows, onEdit, onDelete, isPending,
+/** Nome falado pelo leitor de tela nos botões de ícone da linha. */
+const nomeDaLinha = (row: { id: number; nome?: string | null; name?: string | null }) => row.nome ?? row.name ?? `item ${row.id}`
+
+function EntityTable<T extends { id: number; nome?: string | null; name?: string | null }>({
+  columns, rows, onEdit, onDelete, isPending, avisoAoExcluir = 'Não dá para desfazer.',
 }: {
   columns: { key: string; label: string; render: (row: T) => React.ReactNode }[]
   rows: T[]
   onEdit: (row: T) => void
-  onDelete: (id: number) => void
+  /** Já confirmado pelo usuário. `falhou` mostra o motivo acima da tabela. */
+  onDelete: (id: number, falhou: (motivo: string) => void) => void
   isPending: boolean
+  avisoAoExcluir?: string
 }) {
+  const { pedir, dialogo } = useConfirmacao()
+  const [erro, setErro] = useState<string | null>(null)
+
+  function excluir(row: T) {
+    pedir({
+      titulo: `Excluir ${nomeDaLinha(row)}?`,
+      texto: avisoAoExcluir,
+      confirmar: 'Excluir',
+      perigo: true,
+      aoConfirmar: () => {
+        setErro(null)
+        onDelete(row.id, setErro)
+      },
+    })
+  }
+
   return (
-    <div className="rounded-lg border border-border overflow-hidden">
+    <div className="overflow-x-auto rounded-lg border border-border">
+      {dialogo}
+      {erro && <p role="alert" className="border-b border-border bg-destructive/10 px-3 py-2 text-sm text-destructive">Não excluiu: {erro}</p>}
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-border bg-muted/30">
@@ -358,8 +395,8 @@ function EntityTable<T extends { id: number }>({
               {columns.map((c) => <td key={c.key} className="px-3 py-2.5 text-foreground/80">{c.render(row)}</td>)}
               <td className="px-3 py-2.5">
                 <div className="flex items-center gap-1 justify-end">
-                  <button onClick={() => onEdit(row)} disabled={isPending} className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted/20 transition-colors disabled:opacity-40"><Pencil className="h-3.5 w-3.5" /></button>
-                  <button onClick={() => onDelete(row.id)} disabled={isPending} className="p-1 rounded text-muted-foreground hover:text-rose-400 hover:bg-rose-500/10 transition-colors disabled:opacity-40"><Trash2 className="h-3.5 w-3.5" /></button>
+                  <button type="button" onClick={() => onEdit(row)} disabled={isPending} aria-label={`Editar ${nomeDaLinha(row)}`} className="flex h-8 w-8 items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted/20 transition-colors disabled:opacity-40"><Pencil className="h-3.5 w-3.5" /></button>
+                  <button type="button" onClick={() => excluir(row)} disabled={isPending} aria-label={`Excluir ${nomeDaLinha(row)}`} className="flex h-8 w-8 items-center justify-center rounded text-muted-foreground hover:text-rose-400 hover:bg-rose-500/10 transition-colors disabled:opacity-40"><Trash2 className="h-3.5 w-3.5" /></button>
                 </div>
               </td>
             </tr>
@@ -385,7 +422,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'protecoes', label: 'Proteções' },
   { id: 'modificacoes', label: 'Modificações' },
   { id: 'condicoes', label: 'Condições' },
-  { id: 'usuarios',  label: 'Usuarios'  },
+  { id: 'usuarios',  label: 'Usuários'  },
 ]
 
 // --- COLOR PICKER ------------------------------------------------------------
@@ -452,7 +489,7 @@ function ElementosTab({ elementos: initial }: { elementos: Elemento[] }) {
 
   function handleSubmit() {
     setErr(null)
-    if (!form.nome.trim()) { setErr('Nome obrigatorio'); return }
+    if (!form.nome.trim()) { setErr('Nome obrigatório'); return }
     start(async () => {
       if (typeof modal === 'string') {
         const result = await createElemento({ nome: form.nome.trim(), cor: form.cor })
@@ -468,11 +505,10 @@ function ElementosTab({ elementos: initial }: { elementos: Elemento[] }) {
     })
   }
 
-  function handleDelete(id: number) {
-    if (!confirm('Deletar este elemento? Poderes vinculados perderao o elemento.')) return
+  function handleDelete(id: number, falhou: (motivo: string) => void) {
     start(async () => {
       const result = await deleteElemento(id)
-      if (result.error) { alert(result.error); return }
+      if (result.error) { falhou(result.error); return }
       setElementos((prev) => prev.filter((el) => el.id !== id))
     })
   }
@@ -500,7 +536,7 @@ function ElementosTab({ elementos: initial }: { elementos: Elemento[] }) {
             </span>
           )},
         ]}
-        rows={elementos} onEdit={openEdit} onDelete={handleDelete} isPending={isPending}
+        rows={elementos} avisoAoExcluir="Os poderes vinculados perdem o elemento." onEdit={openEdit} onDelete={handleDelete} isPending={isPending}
       />
       {modal !== null && (
         <Modal title={modal === 'create' ? 'Novo Elemento' : 'Editar Elemento'} onClose={() => setModal(null)}>
@@ -537,7 +573,7 @@ function FontesTab({ fontes: initial }: { fontes: Fonte[] }) {
   function handleSubmit() {
     setErr(null)
     const data = { nome: nome.trim(), abreviacao: abreviacao.trim() || undefined }
-    if (!data.nome) { setErr('Nome obrigatorio'); return }
+    if (!data.nome) { setErr('Nome obrigatório'); return }
     start(async () => {
       if (typeof modal === 'string') {
         const result = await createFonte(data)
@@ -553,11 +589,10 @@ function FontesTab({ fontes: initial }: { fontes: Fonte[] }) {
     })
   }
 
-  function handleDelete(id: number) {
-    if (!confirm('Deletar esta fonte?')) return
+  function handleDelete(id: number, falhou: (motivo: string) => void) {
     start(async () => {
       const result = await deleteFonte(id)
-      if (result.error) { alert(result.error); return }
+      if (result.error) { falhou(result.error); return }
       setFontes((prev) => prev.filter((f) => f.id !== id))
     })
   }
@@ -572,14 +607,14 @@ function FontesTab({ fontes: initial }: { fontes: Fonte[] }) {
         columns={[
           { key: 'id', label: 'ID', render: (f) => <span className="text-muted-foreground text-xs">{f.id}</span> },
           { key: 'nome', label: 'Nome', render: (f) => f.nome },
-          { key: 'abrev', label: 'Abreviacao', render: (f) => f.abreviacao ?? <span className="text-muted-foreground/40">-</span> },
+          { key: 'abrev', label: 'Abreviação', render: (f) => f.abreviacao ?? <span className="text-muted-foreground/40">-</span> },
         ]}
         rows={fontes} onEdit={openEdit} onDelete={handleDelete} isPending={isPending}
       />
       {modal !== null && (
         <Modal title={modal === 'create' ? 'Nova Fonte' : 'Editar Fonte'} onClose={() => setModal(null)}>
           <Field label="Nome"><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex: Livro Base" /></Field>
-          <Field label="Abreviacao (opcional)"><Input value={abreviacao} onChange={(e) => setAbreviacao(e.target.value)} placeholder="Ex: OPRPG" /></Field>
+          <Field label="Abreviação (opcional)"><Input value={abreviacao} onChange={(e) => setAbreviacao(e.target.value)} placeholder="Ex: OPRPG" /></Field>
           {err && <p className="text-xs text-rose-400">{err}</p>}
           <div className="flex justify-end gap-2 pt-1">
             <button onClick={() => setModal(null)} className="h-8 px-3 rounded text-xs text-muted-foreground hover:text-foreground transition-colors">Cancelar</button>
@@ -663,8 +698,8 @@ function RituaisTab({ rituais: initial, fontes }: { rituais: Ritual[]; fontes: F
   function handleSubmit() {
     setErr(null)
     const data = buildPayload()
-    if (!data.nome) { setErr('Nome obrigatorio'); return }
-    if (!data.fonteId) { setErr('Fonte obrigatoria'); return }
+    if (!data.nome) { setErr('Nome obrigatório'); return }
+    if (!data.fonteId) { setErr('Fonte obrigatória'); return }
     start(async () => {
       if (typeof modal === 'string') {
         const result = await createRitual(data)
@@ -680,11 +715,10 @@ function RituaisTab({ rituais: initial, fontes }: { rituais: Ritual[]; fontes: F
     })
   }
 
-  function handleDelete(id: number) {
-    if (!confirm('Deletar este ritual?')) return
+  function handleDelete(id: number, falhou: (motivo: string) => void) {
     start(async () => {
       const result = await deleteRitual(id)
-      if (result.error) { alert(result.error); return }
+      if (result.error) { falhou(result.error); return }
       setRituais((prev) => prev.filter((r) => r.id !== id))
     })
   }
@@ -708,7 +742,7 @@ function RituaisTab({ rituais: initial, fontes }: { rituais: Ritual[]; fontes: F
         <Modal title={modal === 'create' ? 'Novo Ritual' : 'Editar Ritual'} onClose={() => setModal(null)}>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Nome"><Input value={form.nome} onChange={f('nome')} placeholder="Ex: Chamas de Belial" className="col-span-2" /></Field>
-            <Field label="Circulo">
+            <Field label="Círculo">
               <Select value={form.circulo} onChange={f('circulo')}>
                 {[1,2,3,4].map((n) => <option key={n} value={n}>{n}</option>)}
               </Select>
@@ -742,26 +776,26 @@ function RituaisTab({ rituais: initial, fontes }: { rituais: Ritual[]; fontes: F
             </div>
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Execucao">
+            <Field label="Execução">
               <select value={form.execucao} onChange={f('execucao')} className="w-full h-9 px-3 rounded-md text-sm bg-background border border-border text-foreground focus:outline-none focus:ring-1 focus:ring-primary/60">
                 <option value="">—</option>
-                {['padrão', 'reação', 'completa', 'livre'].map((o) => <option key={o} value={o}>{o}</option>)}
+                {comAtual(['padrão', 'reação', 'completa', 'livre'], form.execucao).map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
             </Field>
             <Field label="Alcance">
               <select value={form.alcance} onChange={f('alcance')} className="w-full h-9 px-3 rounded-md text-sm bg-background border border-border text-foreground focus:outline-none focus:ring-1 focus:ring-primary/60">
                 <option value="">—</option>
-                {['pessoal', 'toque', 'curto', 'médio', 'longo', 'extremo', 'ilimitado', '1,5m', 'médio ou toque'].map((o) => <option key={o} value={o}>{o}</option>)}
+                {comAtual(['pessoal', 'toque', 'curto', 'médio', 'longo', 'extremo', 'ilimitado', '1,5m', 'médio ou toque'], form.alcance).map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
             </Field>
-            <Field label="Area"><Input value={form.area} onChange={f('area')} placeholder="Ex: 6m" /></Field>
+            <Field label="Área"><Input value={form.area} onChange={f('area')} placeholder="Ex: 6m" /></Field>
             <Field label="Alvo"><Input value={form.alvo} onChange={f('alvo')} placeholder="Ex: 1 criatura" /></Field>
             <Field label="Efeito"><Input value={form.efeito} onChange={f('efeito')} placeholder="Ex: 2d6 de dano" /></Field>
-            <Field label="Duracao"><Input value={form.duracao} onChange={f('duracao')} placeholder="Ex: Instantaneo" /></Field>
-            <Field label="Resistencia"><Input value={form.resistencia} onChange={f('resistencia')} placeholder="Ex: Fortitude" /></Field>
+            <Field label="Duração"><Input value={form.duracao} onChange={f('duracao')} placeholder="Ex: Instantâneo" /></Field>
+            <Field label="Resistência"><Input value={form.resistencia} onChange={f('resistencia')} placeholder="Ex: Fortitude" /></Field>
           </div>
-          <Field label="Descricao">
-            <MarkdownTextarea value={form.descricao} onChange={f('descricao')} placeholder="Descricao completa..." rows={4} />
+          <Field label="Descrição">
+            <MarkdownTextarea value={form.descricao} onChange={f('descricao')} placeholder="Descrição completa..." rows={4} />
           </Field>
           <div className="space-y-2 pt-1">
             <div className="flex items-center justify-between">
@@ -791,7 +825,7 @@ function RituaisTab({ rituais: initial, fontes }: { rituais: Ritual[]; fontes: F
                 <Field label="Requisitos">
                   <TagInput tags={mod.requisitos} onChange={(reqs) => setModReqs(idx, reqs)} suggestions={modReqSuggestions} placeholder="Ex: Magia 3 — Enter para adicionar" />
                 </Field>
-                <Field label="Descricao">
+                <Field label="Descrição">
                   <MarkdownTextarea value={mod.descricao} onChange={modTextField(idx, 'descricao')} placeholder="Efeito da modificacao..." rows={2} />
                 </Field>
               </div>
@@ -852,10 +886,10 @@ function PoderesTab({ poderes: initial, fontes, elementos }: { poderes: Poder[];
       afinidade: isParanormal ? (form.afinidade.trim() || null) : null,
       fonteId: Number(form.fonteId),
     }
-    if (!data.nome)    { setErr('Nome obrigatorio'); return }
-    if (!data.tipo)    { setErr('Tipo obrigatorio'); return }
-    if (isParanormal && !data.elementoId) { setErr('Elemento obrigatorio para poderes paranormais'); return }
-    if (!data.fonteId) { setErr('Fonte obrigatoria'); return }
+    if (!data.nome)    { setErr('Nome obrigatório'); return }
+    if (!data.tipo)    { setErr('Tipo obrigatório'); return }
+    if (isParanormal && !data.elementoId) { setErr('Elemento obrigatório para poderes paranormais'); return }
+    if (!data.fonteId) { setErr('Fonte obrigatória'); return }
     setIsPending(true)
     try {
       if (typeof modal === 'string') {
@@ -872,12 +906,11 @@ function PoderesTab({ poderes: initial, fontes, elementos }: { poderes: Poder[];
     } finally { setIsPending(false) }
   }
 
-  async function handleDelete(id: number) {
-    if (!confirm('Deletar este poder?')) return
+  async function handleDelete(id: number, falhou: (motivo: string) => void) {
     setIsPending(true)
     try {
       const result = await deletePoder(id)
-      if (result.error) { alert(result.error); return }
+      if (result.error) { falhou(result.error); return }
       setPoderes((prev) => prev.filter((p) => p.id !== id))
     } finally { setIsPending(false) }
   }
@@ -949,8 +982,8 @@ function PoderesTab({ poderes: initial, fontes, elementos }: { poderes: Poder[];
               </Field>
             </>
           )}
-          <Field label="Descricao (Markdown)">
-            <MarkdownTextarea value={form.descricao} onChange={f('descricao')} placeholder="Descricao completa..." rows={4} />
+          <Field label="Descrição (Markdown)">
+            <MarkdownTextarea value={form.descricao} onChange={f('descricao')} placeholder="Descrição completa..." rows={4} />
           </Field>
           {form.tipo === 'Paranormal' && (
             <Field label="Afinidade (Markdown, opcional)">
@@ -1044,9 +1077,9 @@ function TrilhasTab({ trilhas: initial, classes, fontes }: { trilhas: TrilhaLoca
     setErr(null)
     const classeId = Number(form.classeId)
     const fonteId = Number(form.fonteId)
-    if (!form.nome.trim()) { setErr('Nome obrigatorio'); return }
-    if (!classeId) { setErr('Classe obrigatoria'); return }
-    if (!fonteId) { setErr('Fonte obrigatoria'); return }
+    if (!form.nome.trim()) { setErr('Nome obrigatório'); return }
+    if (!classeId) { setErr('Classe obrigatória'); return }
+    if (!fonteId) { setErr('Fonte obrigatória'); return }
     const habsInvalidas = habilidades.filter((h) => !h.nome.trim())
     if (habsInvalidas.length > 0) { setErr('Todas as habilidades precisam de nome'); return }
     const data = {
@@ -1076,12 +1109,11 @@ function TrilhasTab({ trilhas: initial, classes, fontes }: { trilhas: TrilhaLoca
     } finally { setIsPending(false) }
   }
 
-  async function handleDelete(id: number) {
-    if (!confirm('Deletar esta trilha?')) return
+  async function handleDelete(id: number, falhou: (motivo: string) => void) {
     setIsPending(true)
     try {
       const result = await deleteTrilha(id)
-      if (result.error) { alert(result.error); return }
+      if (result.error) { falhou(result.error); return }
       setTrilhas((prev) => prev.filter((t) => t.id !== id))
     } finally { setIsPending(false) }
   }
@@ -1119,8 +1151,8 @@ function TrilhasTab({ trilhas: initial, classes, fontes }: { trilhas: TrilhaLoca
               </Select>
             </Field>
           </div>
-          <Field label="Descricao">
-            <MarkdownTextarea value={form.descricao} onChange={f('descricao')} placeholder="Descricao da trilha..." rows={3} />
+          <Field label="Descrição">
+            <MarkdownTextarea value={form.descricao} onChange={f('descricao')} placeholder="Descrição da trilha..." rows={3} />
           </Field>
           {habilidades.length > 0 && (
             <div className="space-y-2 pt-1">
@@ -1133,7 +1165,7 @@ function TrilhasTab({ trilhas: initial, classes, fontes }: { trilhas: TrilhaLoca
                   <Field label="Nome">
                     <Input value={hab.nome} onChange={(e) => setHab(idx, 'nome', e.target.value)} placeholder="Nome da habilidade" />
                   </Field>
-                  <Field label="Descricao (Markdown)">
+                  <Field label="Descrição (Markdown)">
                     <MarkdownTextarea value={hab.descricao} onChange={(e) => setHab(idx, 'descricao', e.target.value)} placeholder="Efeito da habilidade..." rows={3} />
                   </Field>
                 </div>
@@ -1202,8 +1234,8 @@ function OrigensTab({ origens: initial, fontes }: { origens: Origem[]; fontes: F
       nomeDoPoder: form.nomeDoPoder.trim(), poderDeOrigem: form.poderDeOrigem.trim(),
       fonteId: Number(form.fonteId),
     }
-    if (!data.nome) { setErr('Nome obrigatorio'); return }
-    if (!data.fonteId) { setErr('Fonte obrigatoria'); return }
+    if (!data.nome) { setErr('Nome obrigatório'); return }
+    if (!data.fonteId) { setErr('Fonte obrigatória'); return }
     start(async () => {
       if (typeof modal === 'string') {
         const result = await createOrigem(data)
@@ -1219,11 +1251,10 @@ function OrigensTab({ origens: initial, fontes }: { origens: Origem[]; fontes: F
     })
   }
 
-  function handleDelete(id: number) {
-    if (!confirm('Deletar esta origem?')) return
+  function handleDelete(id: number, falhou: (motivo: string) => void) {
     start(async () => {
       const result = await deleteOrigem(id)
-      if (result.error) { alert(result.error); return }
+      if (result.error) { falhou(result.error); return }
       setOrigens((prev) => prev.filter((o) => o.id !== id))
     })
   }
@@ -1253,10 +1284,10 @@ function OrigensTab({ origens: initial, fontes }: { origens: Origem[]; fontes: F
               </Select>
             </Field>
           </div>
-          <Field label="Descricao da Origem">
+          <Field label="Descrição da Origem">
             <MarkdownTextarea value={form.descricao} onChange={f('descricao')} placeholder="Contexto e historia..." rows={3} />
           </Field>
-          <Field label="Pericias Treinadas">
+          <Field label="Perícias Treinadas">
             <div className="grid grid-cols-4 gap-1">
               {['Acrobacia','Adestramento','Artes','Atletismo','Atualidades','Ciências','Crime','Diplomacia','Enganação','Fortitude','Furtividade','Iniciativa','Intimidação','Intuição','Investigação','Luta','Medicina','Ocultismo','Percepção','Pilotagem','Pontaria','Profissão','Reflexos','Religião','Sobrevivência','Tática','Tecnologia','Vontade'].map((p) => {
                 const sel = pericias.includes(p)
@@ -1277,7 +1308,7 @@ function OrigensTab({ origens: initial, fontes }: { origens: Origem[]; fontes: F
             <Input value={form.nomeDoPoder} onChange={f('nomeDoPoder')} placeholder="Ex: Investigacao Policial" />
           </Field>
           <Field label="Poder de Origem">
-            <MarkdownTextarea value={form.poderDeOrigem} onChange={f('poderDeOrigem')} placeholder="Descricao do poder..." rows={3} />
+            <MarkdownTextarea value={form.poderDeOrigem} onChange={f('poderDeOrigem')} placeholder="Descrição do poder..." rows={3} />
           </Field>
           {err && <p className="text-xs text-rose-400">{err}</p>}
           <div className="flex justify-end gap-2 pt-1">
@@ -1314,9 +1345,9 @@ function UsuariosTab({ usuarios: initial, roles, currentUserId, canManageUsers }
   function handleSubmit() {
     setErr(null)
     if (typeof modal === 'string') {
-      if (!form.name.trim()) { setErr('Nome obrigatorio'); return }
-      if (!form.email.trim()) { setErr('Email obrigatorio'); return }
-      if (form.password.length < 6) { setErr('Senha minimo 6 caracteres'); return }
+      if (!form.name.trim()) { setErr('Nome obrigatório'); return }
+      if (!form.email.trim()) { setErr('Email obrigatório'); return }
+      if (form.password.length < 6) { setErr('Senha mínimo 6 caracteres'); return }
       const data = { name: form.name.trim(), surname: form.surname.trim() || undefined, email: form.email.trim(), password: form.password, roleId: form.roleId ? Number(form.roleId) : undefined }
       start(async () => {
         try {
@@ -1356,10 +1387,9 @@ function UsuariosTab({ usuarios: initial, roles, currentUserId, canManageUsers }
     }
   }
 
-  function handleDelete(id: number) {
+  function handleDelete(id: number, falhou: (motivo: string) => void) {
     console.info(`[mestre-panel] Clique no delete do usuário ${id}`)
-    if (id === currentUserId) { alert('Nao e possivel deletar o proprio usuario'); return }
-    if (!confirm('Deletar este usuario?')) return
+    if (id === currentUserId) { falhou('Não é possível excluir o próprio usuário'); return }
     start(async () => {
       try {
         console.info(`[mestre-panel] Chamando deleteUsuario(${id})`)
@@ -1369,7 +1399,7 @@ function UsuariosTab({ usuarios: initial, roles, currentUserId, canManageUsers }
       }
       catch (e: any) {
         console.error(`[mestre-panel] Falha ao deletar usuário ${id}:`, e)
-        alert(e.message ?? 'Erro ao deletar')
+        falhou(e.message ?? 'Erro ao excluir')
       }
     })
   }
@@ -1377,7 +1407,7 @@ function UsuariosTab({ usuarios: initial, roles, currentUserId, canManageUsers }
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">{usuarios.length} usuario(s) cadastrado(s)</p>
+        <p className="text-sm text-muted-foreground">{usuarios.length} usuário(s) cadastrado(s)</p>
         {canManageUsers && (
           <button onClick={openCreate} className="flex items-center gap-1.5 h-8 px-3 rounded-md bg-primary/15 border border-primary/30 text-primary text-xs font-medium hover:bg-primary/25 transition-colors"><Plus className="h-3.5 w-3.5" /> Adicionar</button>
         )}
@@ -1396,7 +1426,7 @@ function UsuariosTab({ usuarios: initial, roles, currentUserId, canManageUsers }
         rows={usuarios} onEdit={openEdit} onDelete={handleDelete} isPending={isPending}
       />
       {modal !== null && (
-        <Modal title={typeof modal === 'string' ? 'Novo Usuario' : 'Editar Usuario'} onClose={() => setModal(null)}>
+        <Modal title={typeof modal === 'string' ? 'Novo Usuário' : 'Editar Usuário'} onClose={() => setModal(null)}>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Nome"><Input value={form.name} onChange={f('name')} placeholder="Ex: Joao" /></Field>
             <Field label="Sobrenome"><Input value={form.surname} onChange={f('surname')} placeholder="Ex: Silva" /></Field>
@@ -1524,11 +1554,10 @@ function ArmasTab({ armas: initial, fontes }: { armas: ArmaLocal[]; fontes: Font
     })
   }
 
-  function handleDelete(id: number) {
-    if (!confirm('Deletar esta arma?')) return
+  function handleDelete(id: number, falhou: (motivo: string) => void) {
     start(async () => {
       const result = await deleteArma(id)
-      if (result.error) { alert(result.error); return }
+      if (result.error) { falhou(result.error); return }
       setArmas((prev) => prev.filter((a) => a.id !== id))
     })
   }
@@ -1546,7 +1575,7 @@ function ArmasTab({ armas: initial, fontes }: { armas: ArmaLocal[]; fontes: Font
         columns={[
           { key: 'nome',  label: 'Nome', render: (a) => <span className="font-medium">{a.nome}{a.paranormal && <span className="ml-1.5 text-[10px] text-violet-400">paranormal</span>}</span> },
           { key: 'prof',  label: 'Prof.', render: (a) => <span className="text-xs text-muted-foreground capitalize">{a.proficiencia}</span> },
-          { key: 'dano',  label: 'Dano', render: (a) => <span className="font-mono text-xs">{a.danoUmaMao ?? a.danoDuasMaos ?? '—'}</span> },
+          { key: 'dano',  label: 'Dano', render: (a) => <span className="tabular-nums text-xs">{a.danoUmaMao ?? a.danoDuasMaos ?? '—'}</span> },
           { key: 'tipo',  label: 'Tipo', render: (a) => <span className="text-xs text-muted-foreground">{a.tipoDano}</span> },
           { key: 'fonte', label: 'Fonte', render: (a) => <span className="text-xs text-muted-foreground">{a.fonte?.nome ?? '—'}</span> },
         ]}
@@ -1690,10 +1719,7 @@ function ItensTab({ itens: initial, fontes }: { itens: ItemLocal[]; fontes: Font
   const f = (k: keyof ItemForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm((prev) => ({ ...prev, [k]: e.target.value }))
 
-  const visiveis = useMemo(() => {
-    const t = busca.trim().toLowerCase()
-    return t ? itens.filter((i) => `${i.nome} ${i.tipo}`.toLowerCase().includes(t)) : itens
-  }, [itens, busca])
+  const visiveis = useMemo(() => itens.filter((i) => combina([i.nome, i.tipo], busca)), [itens, busca])
 
   function toPayload(form: ItemForm) {
     return {
@@ -1737,11 +1763,10 @@ function ItensTab({ itens: initial, fontes }: { itens: ItemLocal[]; fontes: Font
     })
   }
 
-  function handleDelete(id: number) {
-    if (!confirm('Deletar este item?')) return
+  function handleDelete(id: number, falhou: (motivo: string) => void) {
     start(async () => {
       const result = await deleteItem(id)
-      if (result.error) { alert(result.error); return }
+      if (result.error) { falhou(result.error); return }
       setItens((prev) => prev.filter((i) => i.id !== id))
     })
   }
@@ -1870,11 +1895,10 @@ function ProtecoesTab({ protecoes: initial, fontes }: { protecoes: ProtecaoLocal
     })
   }
 
-  function handleDelete(id: number) {
-    if (!confirm('Deletar esta proteção?')) return
+  function handleDelete(id: number, falhou: (motivo: string) => void) {
     start(async () => {
       const result = await deleteProtecao(id)
-      if (result.error) { alert(result.error); return }
+      if (result.error) { falhou(result.error); return }
       setProtecoes((prev) => prev.filter((p) => p.id !== id))
     })
   }
@@ -2013,11 +2037,10 @@ function ModificacoesTab({ modificacoes: initial, fontes }: { modificacoes: Modi
     })
   }
 
-  function handleDelete(id: number) {
-    if (!confirm('Deletar esta modificação?')) return
+  function handleDelete(id: number, falhou: (motivo: string) => void) {
     start(async () => {
       const result = await deleteModificacao(id)
-      if (result.error) { alert(result.error); return }
+      if (result.error) { falhou(result.error); return }
       setModificacoes((prev) => prev.filter((m) => m.id !== id))
     })
   }
@@ -2152,11 +2175,10 @@ function CondicoesTab({ condicoes: initial, fontes }: { condicoes: CondicaoLocal
     })
   }
 
-  function handleDelete(id: number) {
-    if (!confirm('Deletar esta condição?')) return
+  function handleDelete(id: number, falhou: (motivo: string) => void) {
     start(async () => {
       const result = await deleteCondicao(id)
-      if (result.error) { alert(result.error); return }
+      if (result.error) { falhou(result.error); return }
       setCondicoes((prev) => prev.filter((c) => c.id !== id))
     })
   }

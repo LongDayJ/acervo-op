@@ -57,9 +57,9 @@ export function comDadosExtras(formula: string, dados: number): string {
   return formula.replace(/^(\s*)(\d+)(d\d+)/i, (_, espaco: string, n: string, d: string) => `${espaco}${Number(n) + dados}${d}`)
 }
 
-/** Soma um bônus fixo à fórmula. Fórmulas fora do padrão "XdY+Z" ficam como estão. */
+/** Soma um bônus fixo à fórmula ("2d6+1d8+3"). Fora desse padrão ela fica como está. */
 export function comBonus(formula: string, bonus: number): string {
-  const m = formula.replace(/\s+/g, '').match(/^(\d+d\d+)([+-]\d+)?$/i)
+  const m = formula.replace(/\s+/g, '').match(/^(\d+d\d+(?:\+\d+d\d+)*)([+-]\d+)?$/i)
   if (!bonus || !m) return formula
   const total = Number(m[2] ?? 0) + bonus
   return total === 0 ? m[1] : `${m[1]}${total > 0 ? '+' : ''}${total}`

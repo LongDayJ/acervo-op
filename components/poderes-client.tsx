@@ -5,9 +5,16 @@ import { cn, getTipoStyle, getElementStyle } from '@/lib/utils'
 import { CatalogoBase, ordenacaoDe, type ColunaCatalogo } from '@/components/catalogo/catalogo-base'
 import { PoderDetail } from '@/components/poder-detail'
 import { alternar, lista, soValidos, type ParamsIniciais } from '@/lib/catalogo-url'
+import { combina, nomePrimeiro } from '@/lib/busca'
 import type { Poder, Elemento } from '@/lib/types'
 
 const ATRIBUTOS = ['For', 'Agi', 'Int', 'Pre', 'Vig', 'NEX']
+/** Na lista, só as classes levam selo: Geral e Paranormal são texto, para não repetir a cor de uma classe ou de um elemento. */
+const TIPO_EM_TEXTO: Record<string, string> = {
+  Geral: 'text-foreground/85',
+  Paranormal: 'font-semibold text-violet-600 dark:text-violet-400',
+}
+
 const ORDENS = ['nome', 'nome-desc', 'tipo', 'tipo-desc', 'fonte', 'fonte-desc'] as const
 type Ordem = (typeof ORDENS)[number]
 
@@ -45,10 +52,9 @@ export function PoderesClient({ poderes, tipos, elementos, inicial }: Props) {
   const [ordem, setOrdem] = useState<Ordem>(ORDENS.some((o) => o === inicial.ordem) ? (inicial.ordem as Ordem) : 'nome')
 
   const filtrados = useMemo(() => {
-    const q = busca.trim().toLowerCase()
     const l = poderes.filter(
       (p) =>
-        (!q || p.nome.toLowerCase().includes(q) || p.descricao.toLowerCase().includes(q)) &&
+        combina([p.nome, p.descricao], busca) &&
         (tiposSel.length === 0 || tiposSel.includes(p.tipo)) &&
         (elsSel.length === 0 || (p.elemento !== null && elsSel.includes(p.elemento.nome))) &&
         (reqs.length === 0 || reqs.some((r) => atende(p, r))) &&
@@ -56,17 +62,18 @@ export function PoderesClient({ poderes, tipos, elementos, inicial }: Props) {
     )
     const nome = (a: Poder, b: Poder) => a.nome.localeCompare(b.nome, 'pt-BR')
     const sentido = ordem.endsWith('-desc') ? -1 : 1
-    return [...l].sort((a, b) => {
+    const ordenada = [...l].sort((a, b) => {
       if (ordem.startsWith('tipo')) return sentido * (tipos.indexOf(a.tipo) - tipos.indexOf(b.tipo)) || nome(a, b)
       if (ordem.startsWith('fonte')) return sentido * nomeFonte(a).localeCompare(nomeFonte(b)) || nome(a, b)
       return sentido * nome(a, b)
     })
+    return nomePrimeiro(ordenada, busca, (p) => p.nome)
   }, [poderes, busca, tiposSel, elsSel, reqs, fontes, ordem, tipos])
 
   const temFiltro = busca.trim() !== '' || tiposSel.length > 0 || elsSel.length > 0 || reqs.length > 0 || fontes.length > 0
   const colunas: ColunaCatalogo<Poder>[] = [
     { rotulo: 'Nome', ordenacao: ordenacaoDe(ordem, setOrdem, 'nome', 'nome-desc'), celula: (p) => p.nome },
-    { rotulo: 'Tipo', className: 'w-28', ordenacao: ordenacaoDe(ordem, setOrdem, 'tipo', 'tipo-desc'), celula: (p) => <span className={cn('inline-block rounded px-[6px] py-[2px] text-[10px] font-medium leading-tight', getTipoStyle(p.tipo).pill)}>{p.tipo}</span> },
+    { rotulo: 'Tipo', className: 'w-28', ordenacao: ordenacaoDe(ordem, setOrdem, 'tipo', 'tipo-desc'), celula: (p) => <span className={TIPO_EM_TEXTO[p.tipo] ?? cn('inline-block rounded px-[6px] py-[2px] text-[10px] font-medium leading-tight', getTipoStyle(p.tipo).pill)}>{p.tipo}</span> },
     {
       rotulo: 'Elemento',
       className: 'w-28 max-sm:hidden lg:max-xl:hidden',

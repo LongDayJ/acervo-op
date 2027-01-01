@@ -1,7 +1,7 @@
 'use client'
 
 import { Etiqueta } from '@/components/catalogo/catalogo-base'
-import { PericiasBadges } from '@/components/pericias-badges'
+import { PericiasTexto } from '@/components/pericias-badges'
 import type { Origem } from '@/lib/types'
 
 export function OrigemDetail({ origem }: { origem: Origem }) {
@@ -18,7 +18,7 @@ export function OrigemDetail({ origem }: { origem: Origem }) {
           <Etiqueta>Perícias treinadas</Etiqueta>
           {origem.periciasTreinadas?.length ? (
             <div className="text-[13px] text-foreground/85 dark:text-slate-100">
-              <PericiasBadges frases={origem.periciasTreinadas} />
+              <PericiasTexto frases={origem.periciasTreinadas} />
             </div>
           ) : (
             <p className="text-sm text-muted-foreground dark:text-slate-100">Nenhuma</p>

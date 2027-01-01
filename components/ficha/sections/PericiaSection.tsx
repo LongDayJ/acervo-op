@@ -1,5 +1,6 @@
 'use client'
 
+import { combina } from '@/lib/busca'
 import {
   ATRIBUTO_NOME,
   GRAUS,
@@ -17,6 +18,7 @@ import { ORDEM_ATRIBUTOS } from '@/lib/criacao'
 import IconeD20 from '../IconeD20'
 import { useFicha } from '../FichaContext'
 import { useRoll } from '../RollContext'
+import { useIniciativaNoCombate } from '../useIniciativaNoCombate'
 import { useCondicoes } from '../CondicoesContext'
 import { dadosDoTeste } from '@/lib/dice'
 import { useModoJogo } from '../JogoContext'
@@ -37,12 +39,13 @@ const COR_LINHA: Record<Grau, string> = {
   0: 'text-foreground dark:text-slate-100',
   1: 'text-emerald-400',
   2: 'text-sky-400',
-  3: 'text-amber-400',
+  3: 'text-fuchsia-400',
 }
 
 export default function PericiaSection() {
-  const { ficha, update } = useFicha()
+  const { ficha, update, podeEditar } = useFicha()
   const { rolarPericia } = useRoll()
+  const iniciativa = useIniciativaNoCombate()
   const { efeitos } = useCondicoes()
   const { jogo } = useModoJogo()
   const { editando } = useEdicao()
@@ -50,6 +53,8 @@ export default function PericiaSection() {
   const { foco, periciasDetalhadas, alternarPericias } = useModoFoco()
   // Editar precisa das colunas de treino e outros.
   const detalhada = editando || periciasDetalhadas
+  // Quem só lê não rola: a Iniciativa, por exemplo, entraria no combate no lugar do jogador.
+  const linhaRola = podeEditar && !detalhada
   const [escolha, setSoTreinadas] = useState<boolean | null>(null)
   const [agrupar, setAgrupar] = useState(false)
   // Sem escolha, o foco mostra só as treinadas. Com o lápis ligado nele aparecem todas, para treinar.
@@ -85,9 +90,9 @@ export default function PericiaSection() {
   const linhaInput =
     'border-0 border-b border-muted-foreground/60 bg-transparent py-0.5 text-center text-sm text-inherit focus:border-primary focus:outline-none'
 
-  const termo = busca.trim().toLowerCase()
+  const termo = busca.trim()
   const visiveis = PERICIAS.filter(({ nome }) => {
-    if (termo && !nome.toLowerCase().includes(termo)) return false
+    if (termo && !combina([nome], termo)) return false
     return !soTreinadas || grauDaPericia(ficha.pericias[nome]) > 0
   })
   // Agrupado: uma seção por atributo, na ordem da ficha. Senão, a lista única de sempre.
@@ -112,25 +117,32 @@ export default function PericiaSection() {
               const vestimenta = bonusDeVestimenta(ficha, nome)
               const incluidos = [vestimenta ? `+${vestimenta} de vestimenta` : '', penalidade ? `${penalidade} de carga` : ''].filter(Boolean).join(' e ')
               const avisoDoTotal = incluidos ? `Inclui ${incluidos}` : undefined
-              const rolar = () => rolarPericia(`${nome}${avisoDeCondicao}`, attr, total, condicao.valor)
+              const vaiProCombate = nome === 'Iniciativa' && iniciativa.pendente
+              const foraDaOrdem = nome === 'Iniciativa' && iniciativa.jaRolada
+              const titulo = `${nome}${avisoDeCondicao}`
+              const rolar = () => {
+                if (vaiProCombate) void iniciativa.rolar(titulo, condicao.valor)
+                else rolarPericia(titulo, attr, total, condicao.valor)
+              }
 
               return (
                 <tr
                   key={nome}
                   // Na visão simples a linha toda rola; o botão do d20 segue sendo o caminho do teclado.
-                  onClick={detalhada ? undefined : rolar}
-                  className={`${COR_LINHA[grau]} ${detalhada ? '' : 'cursor-pointer hover:bg-accent'}`}
+                  onClick={linhaRola ? rolar : undefined}
+                  className={`${COR_LINHA[grau]} ${linhaRola ? 'cursor-pointer hover:bg-accent' : ''}`}
                 >
                   <td className="py-[2px] pr-1">
                     <button
                       type="button"
+                      disabled={!podeEditar}
                       onClick={(e) => {
                         e.stopPropagation()
                         rolar()
                       }}
-                      title={`Rolar ${dados} ${total >= 0 ? '+' : '−'} ${Math.abs(total)}${semTreino ? ' (exige treinamento)' : ''}`}
+                      title={`Rolar ${dados} ${total >= 0 ? '+' : '−'} ${Math.abs(total)}${semTreino ? ' (exige treinamento)' : ''}${vaiProCombate ? ' e entrar na ordem do combate' : ''}${foraDaOrdem ? ' (não muda a ordem do combate)' : ''}`}
                       aria-label={`Rolar ${nome}`}
-                      className="rounded p-1.5 text-inherit hover:bg-accent"
+                      className="rounded p-1.5 text-inherit hover:bg-accent disabled:pointer-events-none"
                     >
                       <IconeD20 size={18} />
                     </button>
@@ -140,6 +152,12 @@ export default function PericiaSection() {
                     {somenteTreinada && <span title="Somente treinada" className="ml-0.5 align-super text-xs">*</span>}
                     {carga && <span title="Sofre penalidade de carga" className="ml-0.5 align-super text-xs">+</span>}
                     {grau > 0 && <span className="sr-only"> (treinada)</span>}
+                    {vaiProCombate && <span className="ml-1 whitespace-nowrap text-xs font-bold text-primary">combate</span>}
+                    {foraDaOrdem && (
+                      <span title="A iniciativa deste combate já foi definida: só o mestre rola de novo. Aqui é um teste comum." className="ml-1 whitespace-nowrap text-xs text-muted-foreground">
+                        já rolada
+                      </span>
+                    )}
                     {condicao.valor > 0 && (
                       <span title={`${condicao.causa}: ${dados}`} className="ml-1 whitespace-nowrap text-xs font-bold text-amber-700 dark:text-amber-400">
                         −{condicao.valor}d20
@@ -219,8 +237,8 @@ export default function PericiaSection() {
   }
 
   return (
-    <section className="py-1" aria-label="Perícias">
-      <h2 className="mb-3 border-b-2 border-primary px-2 py-1 text-center text-base font-bold uppercase tracking-wider text-foreground">Perícias</h2>
+    <section className="pb-1" aria-label="Perícias">
+      <h2 className="mb-3 border-b-2 border-primary px-2 py-1 text-center text-base font-bold uppercase tracking-wider text-foreground max-sm:sr-only">Perícias</h2>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <input
           type="search"
@@ -228,14 +246,14 @@ export default function PericiaSection() {
           onChange={(e) => setBusca(e.target.value)}
           placeholder="Buscar perícia"
           aria-label="Buscar perícia"
-          className="min-h-9 min-w-0 flex-1 border-0 border-b border-muted-foreground/60 bg-transparent px-0 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+          className="min-h-9 min-w-0 basis-full border-0 border-b border-muted-foreground/60 bg-transparent px-0 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
         />
         <button
           type="button"
           aria-pressed={agrupar}
           onClick={() => setAgrupar((v) => !v)}
           title="Separar as perícias por atributo, com divisores"
-          className={`min-h-9 rounded border border-border px-3 text-xs ${agrupar ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'}`}
+          className={`min-h-9 flex-1 whitespace-nowrap rounded border border-border px-3 text-xs ${agrupar ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'}`}
         >
           Por atributo
         </button>
@@ -245,7 +263,7 @@ export default function PericiaSection() {
           disabled={editando}
           onClick={alternarPericias}
           title={editando ? 'Com o lápis ligado a visão é sempre a detalhada' : 'Mostrar treino e outros bônus em colunas'}
-          className={`min-h-9 rounded border border-border px-3 text-xs disabled:opacity-60 ${detalhada ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'}`}
+          className={`min-h-9 flex-1 whitespace-nowrap rounded border border-border px-3 text-xs disabled:opacity-60 ${detalhada ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'}`}
         >
           Detalhada
         </button>
@@ -255,7 +273,7 @@ export default function PericiaSection() {
           disabled={foco && editando}
           onClick={() => setSoTreinadas(!soTreinadas)}
           title={foco && editando ? 'No modo foco com o lápis ligado aparecem todas, para treinar' : 'Mostrar só as perícias treinadas'}
-          className={`min-h-9 rounded border border-border px-3 text-xs disabled:opacity-60 ${soTreinadas ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'}`}
+          className={`min-h-9 flex-1 whitespace-nowrap rounded border border-border px-3 text-xs disabled:opacity-60 ${soTreinadas ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'}`}
         >
           Treinadas
         </button>
@@ -264,6 +282,7 @@ export default function PericiaSection() {
         <span className="font-semibold">*</span> só treinada · <span className="font-semibold">+</span> penalidade de carga · nome em destaque: treinada
         {!detalhada && ' · dos dados, fica o maior'}
       </p>
+      {iniciativa.erro && <p role="alert" className="mb-1 text-xs text-destructive">{iniciativa.erro}</p>}
       <div className="overflow-x-auto">
         <table className={`w-full text-[15px] ${detalhada ? 'min-w-[24rem]' : ''}`}>
           <thead>
@@ -309,7 +328,7 @@ export default function PericiaSection() {
             : 'Filtro ligado: algumas perícias podem estar escondidas.'}
         </p>
       ) : null}
-      <p className="mt-2 text-xs text-muted-foreground">Cor da linha: verde treinado, azul veterano, amarelo expert.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Cor da linha: verde treinado, azul veterano, rosa expert.</p>
     </section>
   )
 }

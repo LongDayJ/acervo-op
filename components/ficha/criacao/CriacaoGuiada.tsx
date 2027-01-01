@@ -13,7 +13,7 @@ import { CAMPOS, ModificacoesRitual } from '@/components/ritual-detail'
 import { corDaClasse } from '@/components/ui-classes'
 import { DESCRICAO_ATRIBUTO } from '@/lib/atributos'
 import { OrigemDetail } from '@/components/origem-detail'
-import { CORES_ATRIBUTO, PericiasBadges, periciasDaFrase } from '@/components/pericias-badges'
+import { PericiasTexto, periciasDaFrase } from '@/components/pericias-badges'
 import { BarraFiltros } from '@/components/catalogo/catalogo-base'
 import { alternar } from '@/lib/catalogo-url'
 import { PROGRESSAO } from '@/lib/progressao-classes'
@@ -427,7 +427,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
             <p>
               Passo {Math.min(passo, passos.length - 1) + 1} de {passos.length}
             </p>
-            <Link href={campanhaId ? `/campanhas/${campanhaId}` : '/fichas'} className="hover:text-foreground">
+            <Link href={campanhaId ? `/campanhas/${campanhaId}` : '/fichas'} className="-my-1.5 flex min-h-8 items-center hover:text-foreground">
               Cancelar
             </Link>
           </div>
@@ -456,14 +456,14 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
             </button>
           </p>
         )}
-        <ol className="mb-6 flex flex-wrap gap-x-4 gap-y-2 text-xs" aria-label="Passos">
+        <ol className="mb-6 flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Passos">
           {passos.map((k, i) => (
             <li key={k} aria-current={i === passo ? 'step' : undefined}>
               <button
                 type="button"
                 disabled={i > passo || criando}
                 onClick={() => setPasso(i)}
-                className={`flex items-center gap-1.5 uppercase tracking-wide ${i === passo ? 'font-bold text-foreground' : i < passo ? 'text-primary hover:text-primary' : 'text-muted-foreground'}`}
+                className={`flex min-h-8 items-center gap-1.5 uppercase tracking-wide ${i === passo ? 'font-bold text-foreground' : i < passo ? 'text-primary hover:text-primary' : 'text-muted-foreground'}`}
               >
                 <span className={`flex h-5 w-5 items-center justify-center rounded-full border text-[11px] ${i === passo ? 'border-primary bg-primary text-primary-foreground' : 'border-border'}`}>{i + 1}</span>
                 {ROTULO_PASSO[k]}
@@ -619,7 +619,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                     >
                       <span className="font-semibold">{o.nome}</span>
                       <span className="text-[11px] text-muted-foreground">
-                        <PericiasBadges frases={o.periciasTreinadas} />
+                        <PericiasTexto frases={o.periciasTreinadas} />
                       </span>
                     </button>
                   </li>
@@ -723,9 +723,9 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                     <span className="block text-[13px] leading-snug text-muted-foreground">
                       {DESCRICAO_ATRIBUTO[k].definicao} {DESCRICAO_ATRIBUTO[k].efeito}
                     </span>
-                    <span className="flex items-start gap-1.5">
+                    <span className="flex items-baseline gap-1.5 text-[13px]">
                       <span className="shrink-0 py-0.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Perícias</span>
-                      <PericiasBadges frases={PERICIAS.filter((p) => p.atributo === k).map((p) => p.nome)} />
+                      <PericiasTexto semSigla frases={PERICIAS.filter((p) => p.atributo === k).map((p) => p.nome)} />
                     </span>
                   </dd>
                   <dd className="shrink-0 text-2xl font-black text-primary">{atributos[k]}</dd>
@@ -805,7 +805,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                 {ORDEM_ATRIBUTOS.map((k) => (
                   <div key={k} className="flex flex-col rounded-lg border border-border p-3">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className={`rounded px-2 py-0.5 text-sm font-bold ${CORES_ATRIBUTO[k]}`}>{NOME_COMPLETO[k]}</h3>
+                      <h3 className="text-sm font-bold text-foreground">{NOME_COMPLETO[k]}</h3>
                       <span className="text-lg font-black text-foreground" title={`Seu valor de ${NOME_COMPLETO[k]}`}>{atributos[k]}</span>
                     </div>
                     <div className="mt-3 flex flex-col gap-1.5">
@@ -1243,7 +1243,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                 <h3 className={rotulo}>Atributos</h3>
                 <dl className="mt-3 grid grid-cols-5 gap-2">
                   {ORDEM_ATRIBUTOS.map((k) => (
-                    <div key={k} title={NOME_COMPLETO[k]} className={cn('rounded-lg py-3 text-center', CORES_ATRIBUTO[k])}>
+                    <div key={k} title={NOME_COMPLETO[k]} className="rounded-lg bg-muted py-3 text-center text-foreground">
                       <dd className="text-2xl font-bold">{atributos[k]}</dd>
                       <dt className="text-[11px] font-bold uppercase">{ATRIBUTO_NOME[k]}</dt>
                     </div>
@@ -1268,7 +1268,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                           {nomes.map((n) => {
                             const grau = grausValidos[n] ?? 0
                             return (
-                              <span key={n} className={cn('rounded px-2 py-1 text-xs font-medium', CORES_ATRIBUTO[k])}>
+                              <span key={n} className="rounded bg-muted px-2 py-1 text-xs font-medium text-foreground">
                                 {n}
                                 {grau > 0 && <span className="ml-1 opacity-75">· {NOME_GRAU[1 + grau]}</span>}
                               </span>

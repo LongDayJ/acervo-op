@@ -3,8 +3,9 @@
 import { useMemo, useState } from 'react'
 import { CatalogoBase, ordenacaoDe, type ColunaCatalogo } from '@/components/catalogo/catalogo-base'
 import { OrigemDetail } from '@/components/origem-detail'
-import { PericiasBadges, periciasDaFrase } from '@/components/pericias-badges'
+import { PericiasTexto, periciasDaFrase } from '@/components/pericias-badges'
 import { alternar, lista, soValidos, type ParamsIniciais } from '@/lib/catalogo-url'
+import { combina, nomePrimeiro } from '@/lib/busca'
 import type { Origem } from '@/lib/types'
 
 const ORDENS = ['nome', 'nome-desc', 'poder', 'poder-desc', 'fonte', 'fonte-desc'] as const
@@ -25,10 +26,9 @@ export function OrigensClient({ origens, inicial }: { origens: Origem[]; inicial
   const [ordem, setOrdem] = useState<Ordem>(ORDENS.some((o) => o === inicial.ordem) ? (inicial.ordem as Ordem) : 'nome')
 
   const filtrados = useMemo(() => {
-    const q = busca.trim().toLowerCase()
     const l = origens.filter(
       (o) =>
-        (!q || o.nome.toLowerCase().includes(q) || o.descricao.toLowerCase().includes(q) || o.nomeDoPoder.toLowerCase().includes(q)) &&
+        combina([o.nome, o.nomeDoPoder, o.descricao], busca) &&
         // Várias perícias: a origem precisa ter todas (afunila a procura por uma combinação).
         pericias.every((p) => periciasDaFrase(o.periciasTreinadas).includes(p)) &&
         (fontes.length === 0 || fontes.includes(nomeFonte(o))),
@@ -36,13 +36,14 @@ export function OrigensClient({ origens, inicial }: { origens: Origem[]; inicial
     const porNome = (a: Origem, b: Origem) => a.nome.localeCompare(b.nome, 'pt-BR')
     const chaveOrdem = (o: Origem) => (ordem.startsWith('poder') ? o.nomeDoPoder : ordem.startsWith('fonte') ? nomeFonte(o) : o.nome)
     const sentido = ordem.endsWith('-desc') ? -1 : 1
-    return [...l].sort((a, b) => sentido * chaveOrdem(a).localeCompare(chaveOrdem(b), 'pt-BR') || porNome(a, b))
+    const ordenada = [...l].sort((a, b) => sentido * chaveOrdem(a).localeCompare(chaveOrdem(b), 'pt-BR') || porNome(a, b))
+    return nomePrimeiro(ordenada, busca, (o) => o.nome)
   }, [origens, busca, pericias, fontes, ordem])
 
   const temFiltro = busca.trim() !== '' || pericias.length > 0 || fontes.length > 0
   const colunas: ColunaCatalogo<Origem>[] = [
     { rotulo: 'Nome', ordenacao: ordenacaoDe(ordem, setOrdem, 'nome', 'nome-desc'), celula: (o) => o.nome },
-    { rotulo: 'Perícias', className: 'max-sm:hidden lg:max-xl:hidden', celula: (o) => <PericiasBadges frases={o.periciasTreinadas} /> },
+    { rotulo: 'Perícias', className: 'w-[38%] max-sm:hidden lg:max-xl:hidden', celula: (o) => <PericiasTexto frases={o.periciasTreinadas} /> },
     { rotulo: 'Poder', ordenacao: ordenacaoDe(ordem, setOrdem, 'poder', 'poder-desc'), celula: (o) => <span title={o.nomeDoPoder}>{o.nomeDoPoder}</span> },
     { rotulo: 'Fonte', className: 'w-20', ordenacao: ordenacaoDe(ordem, setOrdem, 'fonte', 'fonte-desc'), celula: nomeFonte },
   ]

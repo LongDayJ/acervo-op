@@ -28,6 +28,18 @@ export function itemDoAtaque(ficha: Pick<FichaPersonagem, 'itens'>, a: ArmaFicha
   return a.itemId ? ficha.itens.find((x) => x.id === a.itemId) : undefined
 }
 
+/** "Pistola (2)" é a segunda pistola: o nome no livro é sem o número. */
+export const nomeNoLivro = (nome: string): string => nome.replace(/ \(\d+\)$/, '')
+
+/** Nome do ataque sem apelido próprio: o da arma, se ela foi renomeada no inventário. */
+export function nomePadraoDoAtaque(ficha: Pick<FichaPersonagem, 'itens'>, a: ArmaFichaItem): string {
+  const item = itemDoAtaque(ficha, a)
+  return (item?.nome === nomeNoLivro(a.nome) && item.apelido) || a.nome
+}
+
+/** Nome para mostrar. Regras, ícone e munição usam sempre `a.nome`. */
+export const nomeDoAtaque = (ficha: Pick<FichaPersonagem, 'itens'>, a: ArmaFichaItem): string => a.apelido || nomePadraoDoAtaque(ficha, a)
+
 /** Ataque sem item ligado sempre aparece; o de arma desequipada, não. */
 export const ataqueEquipado = (ficha: Pick<FichaPersonagem, 'itens'>, a: ArmaFichaItem): boolean => itemDoAtaque(ficha, a)?.equipado !== false
 
@@ -68,7 +80,7 @@ const AUTOMATICAS = ['submetralhadora', 'fuzil de assalto', 'metralhadora']
 export function rajadaDoAtaque(ficha: FichaPersonagem, a: ArmaFichaItem): { penalidade: number; dados: number; balas: number } | null {
   const item = itemDoAtaque(ficha, a)
   const tem = (mod: string) => !!item?.modificacoes?.some((m) => m.nome.trim().toLowerCase() === mod)
-  const nome = (item?.nome ?? a.nome).replace(/ \(\d+\)$/, '').trim().toLowerCase()
+  const nome = nomeNoLivro(item?.nome ?? a.nome).trim().toLowerCase()
   if (!ataqueADistancia(a) || !(AUTOMATICAS.includes(nome) || tem('ferrolho automático'))) return null
   return {
     penalidade: tem('compensador') ? 0 : 1,

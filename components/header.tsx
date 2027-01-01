@@ -22,6 +22,7 @@ export function Header({ user }: HeaderProps) {
   const [open, setOpen] = useState(false)
   const [showLogin, setShowLogin] = useState(false)
   const wrapperRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -33,8 +34,19 @@ export function Header({ user }: HeaderProps) {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
+  useEffect(() => {
+    if (!open) return
+    function handleKey(e: KeyboardEvent) {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      menuRef.current?.focus()
+    }
+    document.addEventListener('keydown', handleKey)
+    return () => document.removeEventListener('keydown', handleKey)
+  }, [open])
+
   return (
-    <header className="flex justify-between items-center px-5 h-[52px] bg-card border-b border-border sticky top-0 z-50 backdrop-blur-sm">
+    <header className="cabecalho-do-site flex justify-between items-center px-5 h-[52px] bg-card border-b border-border sticky top-0 z-50 backdrop-blur-sm">
       {/* Brand */}
       <Link
         href="/"
@@ -63,9 +75,13 @@ export function Header({ user }: HeaderProps) {
         {user ? (
           <div ref={wrapperRef} className="relative">
             <button
+              ref={menuRef}
+              type="button"
               onClick={() => setOpen((v) => !v)}
               aria-label="Menu do usuário"
-              className="w-[30px] h-[30px] rounded-full bg-primary/25 border border-border/30 text-primary text-[11px] font-bold tracking-[0.02em] cursor-pointer flex items-center justify-center transition-colors hover:bg-primary/15 hover:border-primary/60"
+              aria-haspopup="true"
+              aria-expanded={open}
+              className="toque w-[30px] h-[30px] max-sm:h-9 max-sm:w-9 rounded-full bg-primary/25 border border-border/30 text-primary text-[11px] font-bold tracking-[0.02em] cursor-pointer flex items-center justify-center transition-colors hover:bg-primary/15 hover:border-primary/60"
             >
               {getInitials(user.name)}
             </button>
@@ -90,7 +106,7 @@ export function Header({ user }: HeaderProps) {
                   <Link
                     href="/perfil"
                     onClick={() => setOpen(false)}
-                    className="flex items-center gap-2 w-full px-2.5 py-[7px] rounded-md text-xs text-muted-foreground no-underline transition-colors hover:bg-primary/10 hover:text-foreground [&_svg]:w-[13px] [&_svg]:h-[13px] [&_svg]:opacity-60 [&_svg]:shrink-0"
+                    className="flex items-center gap-2 w-full px-2.5 py-[7px] rounded-md text-xs max-sm:min-h-10 text-muted-foreground no-underline transition-colors hover:bg-primary/10 hover:text-foreground [&_svg]:w-[13px] [&_svg]:h-[13px] [&_svg]:opacity-60 [&_svg]:shrink-0"
                   >
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -102,7 +118,7 @@ export function Header({ user }: HeaderProps) {
                   <Link
                     href="/fichas"
                     onClick={() => setOpen(false)}
-                    className="flex items-center gap-2 w-full px-2.5 py-[7px] rounded-md text-xs text-muted-foreground no-underline transition-colors hover:bg-primary/10 hover:text-foreground [&_svg]:w-[13px] [&_svg]:h-[13px] [&_svg]:opacity-60 [&_svg]:shrink-0"
+                    className="flex items-center gap-2 w-full px-2.5 py-[7px] rounded-md text-xs max-sm:min-h-10 text-muted-foreground no-underline transition-colors hover:bg-primary/10 hover:text-foreground [&_svg]:w-[13px] [&_svg]:h-[13px] [&_svg]:opacity-60 [&_svg]:shrink-0"
                   >
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -117,7 +133,7 @@ export function Header({ user }: HeaderProps) {
                   <Link
                     href="/campanhas"
                     onClick={() => setOpen(false)}
-                    className="flex items-center gap-2 w-full px-2.5 py-[7px] rounded-md text-xs text-muted-foreground no-underline transition-colors hover:bg-primary/10 hover:text-foreground [&_svg]:w-[13px] [&_svg]:h-[13px] [&_svg]:opacity-60 [&_svg]:shrink-0"
+                    className="flex items-center gap-2 w-full px-2.5 py-[7px] rounded-md text-xs max-sm:min-h-10 text-muted-foreground no-underline transition-colors hover:bg-primary/10 hover:text-foreground [&_svg]:w-[13px] [&_svg]:h-[13px] [&_svg]:opacity-60 [&_svg]:shrink-0"
                   >
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
@@ -133,7 +149,7 @@ export function Header({ user }: HeaderProps) {
                       <Link
                         href="/mestre"
                         onClick={() => setOpen(false)}
-                        className="flex items-center gap-2 w-full px-2.5 py-[7px] rounded-md text-xs text-muted-foreground no-underline transition-colors hover:bg-primary/10 hover:text-foreground [&_svg]:w-[13px] [&_svg]:h-[13px] [&_svg]:opacity-60 [&_svg]:shrink-0"
+                        className="flex items-center gap-2 w-full px-2.5 py-[7px] rounded-md text-xs max-sm:min-h-10 text-muted-foreground no-underline transition-colors hover:bg-primary/10 hover:text-foreground [&_svg]:w-[13px] [&_svg]:h-[13px] [&_svg]:opacity-60 [&_svg]:shrink-0"
                       >
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M12 2L2 7l10 5 10-5-10-5z" />
@@ -149,7 +165,7 @@ export function Header({ user }: HeaderProps) {
                   <form action={logoutAction}>
                     <button
                       type="submit"
-                      className="flex items-center gap-2 w-full px-2.5 py-[7px] rounded-md text-xs text-muted-foreground bg-transparent border-none cursor-pointer text-left transition-colors hover:bg-rose-500/10 hover:text-rose-400 [&_svg]:w-[13px] [&_svg]:h-[13px] [&_svg]:opacity-60 [&_svg]:shrink-0"
+                      className="flex items-center gap-2 w-full px-2.5 py-[7px] rounded-md text-xs max-sm:min-h-10 text-muted-foreground bg-transparent border-none cursor-pointer text-left transition-colors hover:bg-rose-500/10 hover:text-rose-400 [&_svg]:w-[13px] [&_svg]:h-[13px] [&_svg]:opacity-60 [&_svg]:shrink-0"
                     >
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -166,7 +182,7 @@ export function Header({ user }: HeaderProps) {
         ) : (
           <button
             onClick={() => setShowLogin(true)}
-            className="flex items-center h-[30px] px-3 rounded-md text-xs font-medium text-muted-foreground bg-transparent border border-border cursor-pointer transition-colors hover:text-foreground hover:border-border/60"
+            className="flex items-center h-[30px] max-sm:h-9 px-3 rounded-md text-xs font-medium text-muted-foreground bg-transparent border border-border cursor-pointer transition-colors hover:text-foreground hover:border-border/60"
           >
             Entrar
           </button>

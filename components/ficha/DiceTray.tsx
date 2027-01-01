@@ -148,7 +148,7 @@ export default function DiceTray() {
   const ultimo = historico[0]
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 print:hidden xl:hidden">
+    <div className="fixed bottom-[calc(1rem+var(--pe))] right-4 z-40 print:hidden xl:hidden">
       {aberto && (
         <div className="mb-2 w-72 rounded-lg border border-border bg-background/95 p-3 shadow-xl backdrop-blur">
           <Conteudo comTitulo={false} />

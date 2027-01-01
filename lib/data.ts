@@ -3,13 +3,32 @@ import type { Ritual, Origem, Poder, Elemento, Classe, Trilha, Arma, ItemCatalog
 
 const API = process.env.API_URL ?? 'http://localhost:3001'
 
+/** A API sobe depois do front (e reinicia a cada mudança): em desenvolvimento, a leitura espera por ela. */
+const ESPERA_DA_API_MS = process.env.NODE_ENV === 'development' ? 20_000 : 0
+const INTERVALO_MS = 500
+
+/** Só porta fechada. Outra falha pode ter chegado à API. */
+const portaFechada = (err: unknown): boolean => ((err as Error).cause as { code?: string } | undefined)?.code === 'ECONNREFUSED'
+
+async function buscar(url: string, init: RequestInit): Promise<Response> {
+  const limite = Date.now() + ESPERA_DA_API_MS
+  for (;;) {
+    try {
+      return await fetch(url, init)
+    } catch (err) {
+      if (!portaFechada(err) || Date.now() >= limite) throw err
+      await new Promise((r) => setTimeout(r, INTERVALO_MS))
+    }
+  }
+}
+
 export async function apiFetchAuth<T>(path: string, method = 'GET', body?: object): Promise<T> {
   const cookieStore = await cookies()
   const jwt = cookieStore.get('jwt')?.value
 
   let res: Response
   try {
-    res = await fetch(`${API}${path}`, {
+    res = await buscar(`${API}${path}`, {
       method,
       cache: 'no-store',
       headers: {

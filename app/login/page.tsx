@@ -79,7 +79,7 @@ function LoginForm() {
             </div>
 
             {errorMsg && (
-              <p className="text-xs text-rose-400 bg-rose-950/30 border border-rose-900/40 rounded px-3 py-2">
+              <p role="alert" className="rounded border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                 {errorMsg}
               </p>
             )}
@@ -96,7 +96,7 @@ function LoginForm() {
           </form>
 
           <p className="text-center text-[11px] text-muted-foreground/50">
-            <Link href="/" className="text-accent hover:text-accent/80 transition-colors">
+            <Link href="/" className="text-primary hover:text-primary/80 transition-colors">
               Voltar ao início
             </Link>
           </p>

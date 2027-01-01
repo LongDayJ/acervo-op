@@ -223,7 +223,7 @@ export function RitualDetail({ ritual }: { ritual: Ritual }) {
         ) : (
           <PentagramSymbol color="#ffffff" size={120} />
         )}
-        <div className="min-w-0 flex-1 space-y-2">
+        <div className="min-w-48 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {ritual.elementos.map((el) => {
               const classe = cn('inline-block rounded px-2 py-[3px] text-[11px] font-extrabold uppercase leading-none tracking-[0.14em]', getElementStyle(el).pill)

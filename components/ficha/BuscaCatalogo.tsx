@@ -1,5 +1,6 @@
 'use client'
 
+import { combina } from '@/lib/busca'
 import { useEffect, useMemo, useState } from 'react'
 import type { ActionResult } from '@/lib/api'
 import type { ItemCatalogo } from '@/actions/catalogo'
@@ -38,9 +39,9 @@ export default function BuscaCatalogo({ carregar, filtro, onEscolher, placeholde
   }, [pediu, lista, carregar])
 
   const achados = useMemo(() => {
-    const t = termo.trim().toLowerCase()
+    const t = termo.trim()
     if (!lista || t.length < 2) return []
-    return lista.filter((i) => (!filtro || filtro(i)) && i.nome.toLowerCase().includes(t)).slice(0, MAX)
+    return lista.filter((i) => (!filtro || filtro(i)) && combina([i.nome], t)).slice(0, MAX)
   }, [lista, termo, filtro])
 
   return (

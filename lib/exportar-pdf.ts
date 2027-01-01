@@ -5,7 +5,7 @@
 
 import { TIPO_DANO } from '@/lib/arma-rotulos'
 import { AnnotationFlags, PDFDocument, type PDFForm } from 'pdf-lib'
-import { ataqueEquipado, criticoDoAtaque, danoDoAtaque, testeDeAtaque } from '@/lib/ataque'
+import { ataqueEquipado, criticoDoAtaque, danoDoAtaque, nomeDoAtaque, testeDeAtaque } from '@/lib/ataque'
 import {
   PERICIAS,
   totalDaPericia,
@@ -14,7 +14,7 @@ import {
   categoriaEfetiva,
   grauDaPericia,
   GRAUS,
-  limitePePorRodada,
+  limiteDeGasto,
   patenteDaFicha,
   usaDeterminacao,
 } from '@/lib/ficha-rules'
@@ -174,7 +174,8 @@ export async function preencherFichaPdf(modelo: ArrayBuffer, ficha: FichaPersona
     const teste = testeDeAtaque(ficha, a)
     const dados = teste.atributo > 0 ? `${teste.atributo}d20` : '2d20 (menor)'
     const bonus = teste.bonus ? `${teste.bonus > 0 ? '+' : ''}${teste.bonus}` : ''
-    texto(`Ataque ${i + 1}`, a.nome, 0)
+    const nome = nomeDoAtaque(ficha, a)
+    texto(`Ataque ${i + 1}`, nome === a.nome ? nome : `${nome}: ${a.nome}`, 0)
     texto(`Teste ${i + 1}`, `${dados}${bonus}`, 0)
     texto(`Dano ${i + 1}`, danoDoAtaque(ficha, a), 0)
     texto(`Crítico/Alcance/Especial ${i + 1}`, [criticoDoAtaque(ficha, a), a.alcance, TIPO_DANO[a.tipo] ?? a.tipo].filter(Boolean).join(' / '), 0)
@@ -193,11 +194,12 @@ export async function preencherFichaPdf(modelo: ArrayBuffer, ficha: FichaPersona
   const carga = calcularCarga(ficha)
   texto('Carga Máx', carga.limite)
   texto('Carga Atual', carga.usados)
-  texto('Limite de PE/PD', ficha.regraPatente ? patente.limitePd : limitePePorRodada(ficha))
+  texto('Limite de PE/PD', limiteDeGasto(ficha))
 
   ficha.itens.slice(0, LINHAS_DE_ITEM).forEach((item, i) => {
     const mods = (item.modificacoes ?? []).map((m) => m.nome).join(', ')
-    texto(`Item ${i + 1}`, mods ? `${item.nome} (${mods})` : item.nome, 0)
+    const nome = item.apelido ? `${item.apelido}: ${item.nome}` : item.nome
+    texto(`Item ${i + 1}`, mods ? `${nome} (${mods})` : nome, 0)
     texto(`Item - Categoria ${i + 1}`, categoriaEfetiva(item))
     texto(`Item - Espaços ${i + 1}`, espacosDoItem(item))
   })

@@ -26,6 +26,8 @@ export interface Efeitos {
   defesa: Penalidade
   deslocamento: { tipo: Deslocamento; causa: string } | null
   dados: (teste: Teste) => Penalidade
+  /** PE a mais em cada habilidade ou ritual. */
+  custoPe: Penalidade
   /** Efeitos que a ficha não soma sozinha, para mostrar em texto. */
   avisos: string[]
 }
@@ -42,6 +44,7 @@ interface Regra {
   defesa?: number
   deslocamento?: Deslocamento
   dados?: { menos: number; alvo: Alvo }[]
+  custoPe?: number
   aviso?: string
 }
 
@@ -51,7 +54,7 @@ const MENTAIS: AtributoDoTeste[] = ['int', 'pre']
 const REGRAS: Record<string, Regra> = {
   abalado: { dados: [{ menos: 1, alvo: { em: 'testes' } }] },
   agarrado: { inclui: ['desprevenido', 'imovel'], dados: [{ menos: 1, alvo: { em: 'ataques' } }] },
-  alquebrado: { aviso: 'Habilidades e rituais custam +1 PE' },
+  alquebrado: { custoPe: 1, aviso: 'Habilidades e rituais custam +1 PE' },
   apavorado: { dados: [{ menos: 2, alvo: { em: 'pericias' } }] },
   atordoado: { inclui: ['desprevenido'] },
   caido: {
@@ -133,9 +136,11 @@ export function calcularEfeitos(nomes: readonly string[]): Efeitos {
   const lista = [...ativas].map(([id, causa]) => ({ regra: REGRAS[id], causa }))
 
   let defesa = NENHUMA
+  let custoPe = NENHUMA
   let deslocamento: Efeitos['deslocamento'] = null
   for (const { regra, causa } of lista) {
     if (regra.defesa !== undefined && regra.defesa > defesa.valor) defesa = { valor: regra.defesa, causa }
+    if (regra.custoPe !== undefined && regra.custoPe > custoPe.valor) custoPe = { valor: regra.custoPe, causa }
     if (regra.deslocamento && (!deslocamento || SEVERIDADE[regra.deslocamento] > SEVERIDADE[deslocamento.tipo])) {
       deslocamento = { tipo: regra.deslocamento, causa }
     }
@@ -144,6 +149,7 @@ export function calcularEfeitos(nomes: readonly string[]): Efeitos {
   return {
     defesa,
     deslocamento,
+    custoPe,
     dados: (teste) => {
       let pior = NENHUMA
       for (const { regra, causa } of lista) {
@@ -155,6 +161,23 @@ export function calcularEfeitos(nomes: readonly string[]): Efeitos {
     },
     avisos: [...new Set(lista.flatMap(({ regra }) => regra.aviso ?? []))],
   }
+}
+
+/** As outras condições que esta impõe, em cadeia. Nomes sem acento e em minúsculas. */
+export function condicoesJuntas(nome: string): string[] {
+  const juntas = new Set<string>()
+  const somar = (id: string) => {
+    if (!Object.hasOwn(REGRAS, id)) return
+    for (const outra of REGRAS[id].inclui ?? []) {
+      if (juntas.has(outra)) continue
+      juntas.add(outra)
+      somar(outra)
+    }
+  }
+  somar(chave(nome))
+  // O −10 do indefeso já substitui o −5 do desprevenido.
+  if (juntas.has('indefeso') || chave(nome) === 'indefeso') juntas.delete('desprevenido')
+  return [...juntas]
 }
 
 export const SEM_EFEITOS: Efeitos = calcularEfeitos([])

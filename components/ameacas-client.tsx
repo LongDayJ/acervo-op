@@ -4,8 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { carregarAmeaca } from '@/actions/ameacas'
 import { BarraFiltros } from '@/components/catalogo/catalogo-base'
+import { useItemNoEndereco } from '@/components/catalogo/usar-item-no-endereco'
 import type { GrupoBusca } from '@/components/catalogo/busca-inteligente'
 import { MenuFiltro, chip } from '@/components/menu-filtro'
+import { combina, nomePrimeiro } from '@/lib/busca'
 import { cn, getElementStyle } from '@/lib/utils'
 import { CREDITOS_ARTE } from '@/lib/creditos-arte'
 import { Osso } from '@/components/esqueletos'
@@ -342,11 +344,8 @@ export function AmeacasClient({ ameacas, inicial }: { ameacas: AmeacaResumo[]; i
   const [vdMax, setVdMax] = useState(inicial.vdMax)
   const [comArte, setComArte] = useState(inicial.comArte)
   const [ordem, setOrdem] = useState<Ordem>((ORDENS as readonly string[]).includes(inicial.ordem) ? (inicial.ordem as Ordem) : 'vd-asc')
-  const [escolhida, setEscolhida] = useState<string | null>(inicial.ameaca)
   const [agentes, setAgentes] = useState('4')
   const [nex, setNex] = useState('10')
-  /** Só no celular: lista e ficha não cabem juntas, então uma de cada vez. */
-  const [painelMovel, setPainelMovel] = useState<'lista' | 'detalhe'>(inicial.ameaca ? 'detalhe' : 'lista')
   const [carregado, setCarregado] = useState<{ slug: string; ameaca: Ameaca | null; erro: string | null } | null>(null)
   const itens = useRef(new Map<string, HTMLButtonElement>())
   const detalheRef = useRef<HTMLElement>(null)
@@ -357,7 +356,6 @@ export function AmeacasClient({ ameacas, inicial }: { ameacas: AmeacaResumo[]; i
   const tipoDe = (a: AmeacaResumo) => a.tipoSer ?? 'Outro'
 
   const filtradas = useMemo(() => {
-    const q = busca.trim().toLowerCase()
     const lista = ameacas.filter(
       (a) =>
         (categoria === 'todas' || a.categoria === categoria) &&
@@ -367,11 +365,11 @@ export function AmeacasClient({ ameacas, inicial }: { ameacas: AmeacaResumo[]; i
         (minimo === null || (a.vd !== null && a.vd >= minimo)) &&
         (maximo === null || (a.vd !== null && a.vd <= maximo)) &&
         (!comArte || a.temImagem) &&
-        (!q || a.nome.toLowerCase().includes(q) || a.descritores.some((d) => d.toLowerCase().includes(q))),
+        combina([a.nome, ...a.descritores], busca),
     )
     const porNome = (a: AmeacaResumo, b: AmeacaResumo) => a.nome.localeCompare(b.nome, 'pt-BR')
     const vd = (a: AmeacaResumo) => a.vd ?? Number.MAX_SAFE_INTEGER
-    return [...lista].sort((a, b) => {
+    const ordenada = [...lista].sort((a, b) => {
       switch (ordem) {
         case 'nome': return porNome(a, b)
         case 'nome-desc': return porNome(b, a)
@@ -383,9 +381,8 @@ export function AmeacasClient({ ameacas, inicial }: { ameacas: AmeacaResumo[]; i
         default: return vd(a) - vd(b) || porNome(a, b)
       }
     })
+    return nomePrimeiro(ordenada, busca, (a) => a.nome)
   }, [ameacas, busca, categoria, elementos, tamanhos, tipos, minimo, maximo, comArte, ordem])
-
-  const slugAtual = escolhida && filtradas.some((a) => a.slug === escolhida) ? escolhida : (filtradas[0]?.slug ?? null)
 
   const temFiltro =
     busca.trim() !== '' || categoria !== 'todas' || comArte || minimo !== null || maximo !== null || [elementos, tamanhos, tipos].some((l) => l.length > 0)
@@ -395,21 +392,35 @@ export function AmeacasClient({ ameacas, inicial }: { ameacas: AmeacaResumo[]; i
   }
 
   // O endereço guarda filtros e ameaça aberta: dá para compartilhar o link e o botão "voltar" não perde o contexto.
-  useEffect(() => {
-    const p = new URLSearchParams()
-    if (slugAtual) p.set('ameaca', slugAtual)
-    if (busca.trim()) p.set('q', busca.trim())
-    if (categoria !== 'todas') p.set('categoria', categoria)
-    if (elementos.length) p.set('elementos', elementos.join(','))
-    if (tamanhos.length) p.set('tamanhos', tamanhos.join(','))
-    if (tipos.length) p.set('tipos', tipos.join(','))
-    if (minimo !== null) p.set('vdmin', String(minimo))
-    if (maximo !== null) p.set('vdmax', String(maximo))
-    if (comArte) p.set('arte', '1')
-    if (ordem !== 'vd-asc') p.set('ordem', ordem)
-    const qs = p.toString()
-    window.history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname)
-  }, [slugAtual, busca, categoria, elementos, tamanhos, tipos, minimo, maximo, comArte, ordem])
+  const { escolhida, aberto, abrir, destacar, fechar } = useItemNoEndereco({
+    parametro: 'ameaca',
+    inicial: inicial.ameaca,
+    filtros: {
+      q: busca.trim(),
+      categoria: categoria !== 'todas' ? categoria : undefined,
+      elementos: elementos.join(','),
+      tamanhos: tamanhos.join(','),
+      tipos: tipos.join(','),
+      vdmin: minimo !== null ? String(minimo) : undefined,
+      vdmax: maximo !== null ? String(maximo) : undefined,
+      arte: comArte ? '1' : undefined,
+      ordem: ordem !== 'vd-asc' ? ordem : undefined,
+    },
+    visivel: (slug) => filtradas.some((a) => a.slug === slug),
+    limparFiltros,
+    buscar: setBusca,
+    detalhe: detalheRef,
+    linha: (slug) => itens.current.get(slug),
+    aoChegar: (slug) => {
+      // Rola só a lista (scrollIntoView puxaria a página inteira).
+      const el = itens.current.get(slug)
+      const lista = listaRef.current
+      if (el && lista) lista.scrollTop += el.getBoundingClientRect().top - lista.getBoundingClientRect().top - lista.clientHeight / 2
+    },
+  })
+  /** Só no celular: lista e ficha não cabem juntas, então uma de cada vez. */
+  const painelMovel = aberto ? 'detalhe' : 'lista'
+  const slugAtual = escolhida && filtradas.some((a) => a.slug === escolhida) ? escolhida : (filtradas[0]?.slug ?? null)
 
   useEffect(() => {
     if (!slugAtual) return
@@ -420,19 +431,9 @@ export function AmeacasClient({ ameacas, inicial }: { ameacas: AmeacaResumo[]; i
     return () => { vivo = false }
   }, [slugAtual])
 
-  // Chegando por um link, a ameaça aberta precisa estar visível na lista.
-  useEffect(() => {
-    // Rola só a lista (scrollIntoView puxaria a página inteira).
-    const el = inicial.ameaca ? itens.current.get(inicial.ameaca) : undefined
-    const lista = listaRef.current
-    if (el && lista) lista.scrollTop = Math.max(0, el.getBoundingClientRect().top - lista.getBoundingClientRect().top - lista.clientHeight / 2)
-    // Só na montagem.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  function abrir(slug: string) {
-    setEscolhida(slug)
-    setPainelMovel('detalhe')
+  function abrirDaLista(slug: string) {
+    abrir(slug)
+    // Na tela larga a ficha já está ao lado. No celular ela ainda está escondida: quem rola é o useItemNoEndereco.
     detalheRef.current?.scrollIntoView({ block: 'start' })
   }
 
@@ -454,7 +455,7 @@ export function AmeacasClient({ ameacas, inicial }: { ameacas: AmeacaResumo[]; i
     if (alvo < 0 || !filtradas[alvo]) return
     e.preventDefault()
     const slug = filtradas[alvo].slug
-    setEscolhida(slug)
+    destacar(slug)
     itens.current.get(slug)?.focus()
   }
 
@@ -467,11 +468,13 @@ export function AmeacasClient({ ameacas, inicial }: { ameacas: AmeacaResumo[]; i
       const alvo = filtradas[e.key === 'k' ? i + 1 : i - 1]
       if (!alvo) return
       e.preventDefault()
-      setEscolhida(alvo.slug)
+      destacar(alvo.slug)
       itens.current.get(alvo.slug)?.focus()
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
+    // `destacar` só usa setState.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtradas, slugAtual])
 
   const contar = (fn: (a: AmeacaResumo) => boolean) => ameacas.filter((a) => (categoria === 'todas' || a.categoria === categoria) && fn(a)).length
@@ -557,11 +560,11 @@ export function AmeacasClient({ ameacas, inicial }: { ameacas: AmeacaResumo[]; i
                 {COLUNAS.map((c) => {
                   const ativa = c.ordens?.includes(ordem) ?? false
                   return (
-                    <th key={c.rotulo} scope="col" aria-sort={ativa ? (crescente(ordem) ? 'ascending' : 'descending') : undefined} className={cn('px-2 py-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground', c.className)}>
+                    <th key={c.rotulo} scope="col" aria-sort={ativa ? (crescente(ordem) ? 'ascending' : 'descending') : undefined} className={cn('px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground', c.className)}>
                       {c.ordens ? (
-                        <button type="button" onClick={() => setOrdem(ordem === c.ordens![0] ? c.ordens![1] : c.ordens![0])} className={cn('uppercase hover:text-foreground', ativa && 'text-foreground')}>
+                        <button type="button" onClick={() => setOrdem(ordem === c.ordens![0] ? c.ordens![1] : c.ordens![0])} aria-label={`Ordenar por ${c.rotulo}`} className={cn('inline-flex min-h-8 items-center gap-0.5 uppercase hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', ativa && 'text-foreground')}>
                           {c.rotulo}
-                          {ativa && <span aria-hidden="true">{crescente(ordem) ? ' ▲' : ' ▼'}</span>}
+                          {ativa && <span aria-hidden="true">{crescente(ordem) ? '▲' : '▼'}</span>}
                         </button>
                       ) : (
                         c.rotulo
@@ -583,7 +586,7 @@ export function AmeacasClient({ ameacas, inicial }: { ameacas: AmeacaResumo[]; i
               {filtradas.map((a) => {
                 const ativa = a.slug === slugAtual
                 return (
-                  <tr key={a.slug} onClick={() => abrir(a.slug)} className={cn('cursor-pointer border-b border-border/50 transition-colors', ativa ? 'bg-primary/15' : 'hover:bg-accent/40')}>
+                  <tr key={a.slug} onClick={() => abrirDaLista(a.slug)} className={cn('cursor-pointer border-b border-border/50 transition-colors', ativa ? 'bg-primary/15' : 'hover:bg-accent/40')}>
                     <td className="px-2">
                       <button
                         type="button"
@@ -613,9 +616,9 @@ export function AmeacasClient({ ameacas, inicial }: { ameacas: AmeacaResumo[]; i
           aria-label="Ficha da ameaça"
           aria-live="polite"
           aria-busy={!carregado || carregado.slug !== slugAtual}
-          className={cn('min-h-[24rem] scroll-mt-4 rounded-lg border border-border bg-card p-4 sm:p-6 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto', painelMovel === 'lista' && 'hidden lg:block')}
+          className={cn('min-h-[24rem] scroll-mt-[68px] rounded-lg lg:scroll-mt-4 border border-border bg-card p-4 sm:p-6 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto', painelMovel === 'lista' && 'hidden lg:block')}
         >
-          <button type="button" onClick={() => setPainelMovel('lista')} className={cn(chip(false), "mb-3 flex h-10 items-center gap-1.5 lg:hidden")}>
+          <button type="button" onClick={fechar} className={cn(chip(false), "mb-3 flex h-10 items-center gap-1.5 lg:hidden")}>
             <ArrowLeft aria-hidden="true" className="h-4 w-4" />
             Voltar à lista
           </button>

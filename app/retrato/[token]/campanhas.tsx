@@ -336,10 +336,11 @@ export function Campanha({ campanha, retrato, foto, naFoto }: CampanhaProps) {
   const caido = retrato.pv.max > 0 && retrato.pv.atual <= 0
 
   const desenharFoto: Cena['foto'] = (em, { mascara, filtro, sobre } = {}) => (
-    // O brilho fica por fora da máscara, senão ela o cortaria.
+    // O brilho fica por fora da máscara, senão ela o cortaria. A respiração fica por fora do brilho:
+    // assim a foto pronta só é movida, em vez de o brilho ser recalculado a cada quadro.
     <>
-    <div style={{ ...area(em), zIndex: 3, filter: filtro }}>
-      <div className={`relative h-full w-full ${caido ? '' : 'respira'}`} style={{ ...mascara, filter: caido ? 'grayscale(1) brightness(0.3)' : undefined, transition: 'filter 2s' }}>
+    <div className={caido ? undefined : 'respira'} style={{ ...area(em), zIndex: 3, filter: filtro }}>
+      <div className="relative h-full w-full" style={{ ...mascara, filter: caido ? 'grayscale(1) brightness(0.3)' : undefined, transition: 'filter 2s' }}>
         {foto ? (
           <img src={foto} alt="" className="h-full w-full object-cover" />
         ) : (

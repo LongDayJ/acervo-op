@@ -1,14 +1,20 @@
 'use client'
 
+import { combina } from '@/lib/busca'
 import { useConfirmacao } from '@/components/ConfirmDialog'
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronDown, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, Plus } from 'lucide-react'
+import { useDesfazer } from '../DesfazerContext'
 import { useFicha } from '../FichaContext'
 import { CabecalhoHabilidade } from '../HabilidadeVisual'
 import { CorpoRitual, nomeDoRitual } from '../RitualVisual'
 import SeletorCatalogo from '../SeletorCatalogo'
+import RodapeDoCartao from '../RodapeDoCartao'
+import UsarHabilidade from '../UsarHabilidade'
+import EditorDeHabilidade, { type HabilidadeEditada } from '../EditorDeHabilidade'
 import { catalogoPoderes, type ItemCatalogo } from '@/actions/catalogo'
 import { CLASSES } from '@/lib/criacao'
+import { usaDeterminacao } from '@/lib/ficha-rules'
 
 const igual = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
@@ -21,6 +27,7 @@ interface Habilidade {
   nome: string
   descricao: string
   elemento: string
+  custo?: number
 }
 
 const FILTROS_DE_TIPO: { valor: Origem | null; rotulo: string }[] = [
@@ -35,17 +42,20 @@ const FILTROS_DE_TIPO: { valor: Origem | null; rotulo: string }[] = [
  */
 export default function PoderesSection() {
   const { pedir, dialogo } = useConfirmacao()
-  const { ficha, update } = useFicha()
+  const { ficha, update, podeEditar } = useFicha()
+  const { mudar } = useDesfazer()
   const [filtro, setFiltro] = useState('')
   const [acervo, setAcervo] = useState(false)
   const [nova, setNova] = useState(false)
   const [aberto, setAberto] = useState<string | null>(null)
+  /** Só o cartão aberto pode estar em edição. */
+  const [editando, setEditando] = useState(false)
   const [tipo, setTipo] = useState<Origem | null>(null)
 
   const habilidades: Habilidade[] = useMemo(
     () => [
-      ...ficha.poderesClasse.map((p, indice) => ({ origem: 'classe' as const, indice, nome: p.nome, descricao: p.descricao, elemento: '' })),
-      ...ficha.poderesParanormais.map((p, indice) => ({ origem: 'paranormal' as const, indice, nome: p.nome, descricao: p.descricao, elemento: p.elemento })),
+      ...ficha.poderesClasse.map((p, indice) => ({ origem: 'classe' as const, indice, nome: p.nome, descricao: p.descricao, elemento: '', custo: p.custo })),
+      ...ficha.poderesParanormais.map((p, indice) => ({ origem: 'paranormal' as const, indice, nome: p.nome, descricao: p.descricao, elemento: p.elemento, custo: p.custo })),
     ],
     [ficha.poderesClasse, ficha.poderesParanormais],
   )
@@ -73,8 +83,8 @@ export default function PoderesSection() {
     return (daFicha ?? inatas[0])?.nome ?? tipoNoAcervo.get(h.nome.trim().toLowerCase()) ?? 'Classe'
   }
 
-  const termo = filtro.trim().toLowerCase()
-  const visiveis = habilidades.filter((h) => (!tipo || h.origem === tipo) && (!termo || `${h.nome} ${h.descricao}`.toLowerCase().includes(termo)))
+  const termo = filtro.trim()
+  const visiveis = habilidades.filter((h) => (!tipo || h.origem === tipo) && (!termo || combina([h.nome, h.descricao], termo)))
 
   function adicionar(origem: Origem, nome: string, descricao: string, elemento = '') {
     if (origem === 'classe') update({ poderesClasse: [...ficha.poderesClasse, { nome, descricao }] })
@@ -82,9 +92,17 @@ export default function PoderesSection() {
   }
 
   function remover(h: Habilidade) {
-    if (h.origem === 'classe') update({ poderesClasse: ficha.poderesClasse.filter((_, i) => i !== h.indice) })
-    else update({ poderesParanormais: ficha.poderesParanormais.filter((_, i) => i !== h.indice) })
+    const texto = `Removeu ${h.nome}`
+    if (h.origem === 'classe') mudar(texto, { poderesClasse: ficha.poderesClasse.filter((_, i) => i !== h.indice) })
+    else mudar(texto, { poderesParanormais: ficha.poderesParanormais.filter((_, i) => i !== h.indice) })
     setAberto(null)
+  }
+
+  function salvar(h: Habilidade, { elemento, ...editada }: HabilidadeEditada) {
+    const { indice } = h
+    if (h.origem === 'classe') update({ poderesClasse: ficha.poderesClasse.map((p, i) => (i === indice ? { ...p, ...editada } : p)) })
+    else update({ poderesParanormais: ficha.poderesParanormais.map((p, i) => (i === indice ? { ...p, ...editada, elemento } : p)) })
+    setEditando(false)
   }
 
   function enviarNova(e: React.FormEvent<HTMLFormElement>) {
@@ -112,6 +130,7 @@ export default function PoderesSection() {
           aria-label="Filtrar habilidades"
           className="min-h-9 min-w-0 flex-1 border-0 border-b border-muted-foreground/60 bg-transparent px-0 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
         />
+        {podeEditar && <>
         <button
           type="button"
           onClick={() => setAcervo(true)}
@@ -130,6 +149,7 @@ export default function PoderesSection() {
           <Plus className="h-4 w-4" aria-hidden="true" />
           Nova
         </button>
+        </>}
       </div>
 
       {habilidades.length > 0 && (
@@ -192,7 +212,7 @@ export default function PoderesSection() {
       )}
 
       {habilidades.length === 0 && !nova && (
-        <p className="text-sm text-muted-foreground">Nenhuma habilidade ainda. Use "Adicionar" para escolher do acervo ou "Nova" para cadastrar uma.</p>
+        <p className="text-sm text-muted-foreground">Nenhuma habilidade ainda.{podeEditar && ' Use "Adicionar" para escolher do acervo ou "Nova" para cadastrar uma.'}</p>
       )}
       {habilidades.length > 0 && visiveis.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma habilidade com esse filtro.</p>}
 
@@ -200,38 +220,52 @@ export default function PoderesSection() {
         {visiveis.map((h) => {
           const chave = `${h.origem}-${h.indice}`
           const expandida = aberto === chave
-          const alternar = () => setAberto(expandida ? null : chave)
+          const alternar = () => {
+            setAberto(expandida ? null : chave)
+            setEditando(false)
+          }
           return (
-            <li key={chave} className="overflow-hidden rounded-lg border border-border bg-muted/20">
+            // O nome entra na chave para o "usada" não passar à vizinha quando uma é removida.
+            <li key={`${chave}-${h.nome}`} className="overflow-hidden rounded-lg border border-border bg-muted/20">
               <CabecalhoHabilidade
                 simples
                 elemento={h.elemento || undefined}
                 marcas={[marcaDe(h)]}
-                acoes={
-                  <button
-                    type="button"
-                    onClick={() => pedir({ titulo: `Remover ${h.nome}?`, confirmar: 'Remover', perigo: true, aoConfirmar: () => remover(h) })}
-                    aria-label={`Remover ${h.nome}`}
-                    title="Remover"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center self-start rounded text-muted-foreground hover:bg-red-500/10 hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                }
+                acoes={null}
               >
                 <button type="button" onClick={alternar} aria-expanded={expandida} className="flex items-center gap-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <span className={nomeDoRitual}>{h.nome}</span>
                   <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${expandida ? 'rotate-180' : ''}`} aria-hidden="true" />
                 </button>
               </CabecalhoHabilidade>
-              {expandida ? (
-                <CorpoRitual dados={[]} descricao={h.descricao || 'Sem descrição.'} modificacoes={[]} />
+              {expandida && editando ? (
+                <EditorDeHabilidade
+                  habilidade={h}
+                  paranormal={h.origem === 'paranormal'}
+                  moeda={usaDeterminacao(ficha) ? 'PD' : 'PE'}
+                  onSalvar={(editada) => salvar(h, editada)}
+                  onCancelar={() => setEditando(false)}
+                />
               ) : (
-                h.descricao && (
-                  <p onClick={alternar} className="cursor-pointer truncate px-3 py-2 text-[13px] text-foreground dark:text-slate-100">
-                    {h.descricao}
-                  </p>
-                )
+                <>
+                  {expandida ? (
+                    <CorpoRitual dados={[]} descricao={h.descricao || 'Sem descrição.'} modificacoes={[]} />
+                  ) : (
+                    h.descricao && (
+                      <p onClick={alternar} className="cursor-pointer truncate px-3 py-2 text-[13px] text-foreground dark:text-slate-100">
+                        {h.descricao}
+                      </p>
+                    )
+                  )}
+                  <UsarHabilidade nome={h.nome} descricao={h.descricao} custo={h.custo} />
+                  {expandida && (
+                    <RodapeDoCartao
+                      nome={h.nome}
+                      onRemover={() => pedir({ titulo: `Remover ${h.nome}?`, confirmar: 'Remover', perigo: true, aoConfirmar: () => remover(h) })}
+                      onEditar={() => setEditando(true)}
+                    />
+                  )}
+                </>
               )}
             </li>
           )

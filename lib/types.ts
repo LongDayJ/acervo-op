@@ -134,12 +134,16 @@ export interface PericiaEntry {
 export interface PoderFichaItem {
   nome: string
   descricao: string
+  /** Custo em PE confirmado pelo jogador. Ausente = ainda não confirmou; zero = não custa nada. */
+  custo?: number
 }
 
 export interface PoderParanormalItem {
   nome: string
   elemento: string
   descricao: string
+  /** Custo em PE confirmado pelo jogador. Ausente = ainda não confirmou; zero = não custa nada. */
+  custo?: number
 }
 
 export interface RitualFichaItem {
@@ -157,7 +161,10 @@ export interface RituaisData {
 export interface ArmaFichaItem {
   /** Arma do inventário usada neste ataque: traz as modificações dela. */
   itemId?: string
+  /** Nome do livro (ou o dado a um ataque criado à mão): é por ele que a ficha reconhece a arma. */
   nome: string
+  /** Nome dado pelo jogador, só para mostrar. */
+  apelido?: string
   dano: string
   critico: string
   alcance: string
@@ -210,7 +217,10 @@ export interface EquipItem {
   id?: string
   /** A categoria efetiva é a do item mais o que as modificações somam. */
   modificacoes?: ModificacaoItem[]
+  /** Nome do livro: é por ele que a ficha reconhece o item. */
   nome: string
+  /** Nome dado pelo jogador, só para mostrar. */
+  apelido?: string
   descricao: string
   espacos: number
   /** Ausente em itens antigos (= 0). */
@@ -271,6 +281,10 @@ export interface FichaPersonagem {
   peMax: number
   sanMax: number
   pvAtual: number | null
+  /** Curar PV não encerra: só estabilizar. */
+  morrendo: boolean
+  /** Turnos iniciados morrendo na cena; com 3, morre. */
+  turnosMorrendo: number
   peAtual: number | null
   sanAtual: number | null
   /** Total, mantido em sincronia: 10 + AGI + defesaEquip + defesaOutros. */
@@ -311,6 +325,8 @@ export interface FichaPersonagem {
   /** Texto livre: Baixo, Médio, Alto, Ilimitado. */
   limiteCredito: string | null
   sanPerdida: number
+  /** Sanidade perdida para sempre. Já está descontada de `sanMax`. */
+  sanPermanente?: number
   transtornos: string | null
   notas: string | null
   background: string | null
@@ -325,7 +341,11 @@ export interface FichaPersonagem {
   updatedAt: string
 }
 
-export type FichaListItem = Pick<FichaPersonagem, 'id' | 'nome' | 'classe' | 'nex' | 'campanhaId' | 'updatedAt'>
+export type FichaListItem = Pick<
+  FichaPersonagem,
+  | 'id' | 'nome' | 'classe' | 'nex' | 'campanhaId' | 'updatedAt' | 'origem' | 'trilha'
+  | 'pvMax' | 'pvAtual' | 'peMax' | 'peAtual' | 'sanMax' | 'sanPerdida' | 'regraSemSanidade' | 'regraPatente'
+> & { temAvatar: boolean }
 
 // ——— Campanhas ———
 
@@ -349,7 +369,9 @@ export interface CampanhaResumo {
   regras: RegrasCampanha | null
   papel: PapelCampanha
   totalJogadores: number
+  temCapa: boolean
   createdAt: string
+  updatedAt: string
 }
 
 export interface MembroCampanha {
@@ -418,12 +440,27 @@ export interface ParticipanteCombate {
   nome: string
   tipo: 'agente' | 'inimigo'
   fichaId?: number
+  /** Ameaça do acervo de onde o inimigo veio. */
+  ameacaSlug?: string
+  /** Inimigo que os jogadores ainda não veem. */
+  oculto?: boolean
   iniciativa: number
+  /** Agente que ainda não rolou: o 0 da iniciativa não é resultado. */
+  semIniciativa?: boolean
+  /** Atrasou a vez ou tem ação preparada. O texto dos inimigos só vai para o mestre. */
+  espera?: { tipo: 'atrasar' | 'preparar'; texto?: string }
+  /** Não age na 1ª rodada e fica desprevenido nela; depois, não vale mais. */
+  surpreendido?: boolean
   pvAtual: number
   pvMax: number
+  /** Só agentes: vêm da ficha. */
+  morrendo?: boolean
+  turnosMorrendo?: number
   defesa?: number
   /** Marcadas pelo mestre. */
   condicoes: string[]
+  /** Rodadas que faltam para cada condição do mestre com prazo; ela sai sozinha. Jogador não recebe a dos inimigos. */
+  duracoes?: Record<string, number>
   /** Marcadas pelo jogador na ficha; só mudam pela rota própria. */
   condicoesJogador?: string[]
   notas?: string
@@ -446,9 +483,11 @@ export interface Combate {
   campanhaId: number
   nome: string
   rodada: number
-  /** Índice do participante que está agindo, na ordem de iniciativa. */
+  /** Índice do participante que está agindo, na ordem de iniciativa. −1 para o jogador quando é um inimigo oculto. */
   turnoAtual: number
   ativo: boolean
+  /** false = em preparação: ninguém age ainda. */
+  iniciado: boolean
   participantes: ParticipanteCombate[]
   createdAt: string
   updatedAt: string
@@ -477,11 +516,15 @@ export interface ResumoFicha {
   pvMax: number
   peAtual: number | null
   peMax: number
-  sanAtual: number | null
+  sanAtual: number
   sanMax: number
   /** Sanidade vira Pontos de Determinação (ficam em peAtual/peMax). */
   regraSemSanidade: boolean
+  /** A regra de patentes também usa PD. */
+  regraPatente: boolean
   defesa: number
+  morrendo: boolean
+  turnosMorrendo: number
 }
 
 // ——— Proteções e modificações (catálogo) ———

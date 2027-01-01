@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Plus, X } from 'lucide-react'
 import { catalogoModificacoes, type CatalogoModificacoes } from '@/actions/catalogo'
+import { nomeDoItem } from '@/lib/item'
 import { categoriaEfetiva, nivelDeCategoria } from '@/lib/ficha-rules'
 import type { AplicaA, CategoriaItem, EquipItem, ModificacaoCatalogo, ModificacaoItem } from '@/lib/types'
 
@@ -80,7 +81,7 @@ export default function EditorDeItem({ item, onMudar, onFechar }: Props) {
       <header className="space-y-3 border-b border-border px-5 pt-4">
         <div className="flex items-center justify-between gap-3">
           <h2 id="editor-item-titulo" className="truncate text-lg font-semibold">
-            {item.nome}
+            {nomeDoItem(item)}
           </h2>
           <button
             type="button"

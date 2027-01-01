@@ -11,7 +11,7 @@ type TextoField = 'nome' | 'origem' | 'classe' | 'trilha'
 const rotuloCls = 'text-[11px] font-semibold uppercase leading-none tracking-wider text-foreground dark:text-slate-100'
 
 /** Campo de texto com o rótulo em caixa alta em cima e o valor sublinhado embaixo, como numa ficha de papel. */
-function Campo({ rotulo, campo, dica }: { rotulo: string; campo: TextoField; dica: string }) {
+function Campo({ rotulo, campo, dica, maxLength = 100 }: { rotulo: string; campo: TextoField; dica: string; maxLength?: number }) {
   const { ficha, update } = useFicha()
   return (
     <label className="flex min-w-0 flex-col gap-1">
@@ -20,6 +20,7 @@ function Campo({ rotulo, campo, dica }: { rotulo: string; campo: TextoField; dic
         type="text"
         value={ficha[campo] ?? ''}
         placeholder={dica}
+        maxLength={maxLength}
         onChange={(e) => update({ [campo]: e.target.value || null } as Partial<FichaPersonagem>)}
         className="h-8 min-w-0 border-0 border-b border-muted-foreground/60 bg-transparent px-0 text-sm text-foreground placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none"
       />
@@ -57,7 +58,7 @@ export default function HeaderSection({ donoNome }: { donoNome: string | null })
         />
         <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-3">
           <div className="col-span-2">
-            <Campo rotulo="Personagem" campo="nome" dica="Nome do personagem" />
+            <Campo rotulo="Personagem" campo="nome" dica="Nome do personagem" maxLength={255} />
           </div>
         </div>
       </div>

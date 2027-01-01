@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getRituais, getPoderes, getOrigens, getTrilhas, getArmas, getItens, getProtecoes, getAmeacas } from '@/lib/data'
+import { getRituais, getPoderes, getOrigens, getTrilhas, getArmas, getItens, getProtecoes, getAmeacas, getModificacoes, getCondicoes } from '@/lib/data'
 import { getSession } from '@/lib/session'
 
 export async function GET() {
@@ -9,7 +9,7 @@ export async function GET() {
 
   try {
     // Fontes novas não derrubam a busca inteira se alguma falhar.
-    const [rituais, poderes, origens, trilhas, armas, itens, protecoes, ameacas] = await Promise.all([
+    const [rituais, poderes, origens, trilhas, armas, itens, protecoes, ameacas, modificacoes, condicoes] = await Promise.all([
       getRituais(),
       getPoderes(),
       getOrigens(),
@@ -18,6 +18,8 @@ export async function GET() {
       getItens().catch(() => []),
       getProtecoes().catch(() => []),
       getAmeacas().catch(() => []),
+      getModificacoes().catch(() => []),
+      getCondicoes().catch(() => []),
     ])
 
     return NextResponse.json({
@@ -49,9 +51,9 @@ export async function GET() {
         fonte: t.fonte.abreviacao ?? t.fonte.nome,
         href: `/trilhas?item=${t.slug}`,
       })),
-      // O href leva direto à ficha do item (o cliente de Equipamentos identifica por a/i/p + id).
+      // O href leva direto à ficha do item (o cliente de Equipamentos identifica por a/i/p/m + id).
+      armas: armas.map((a) => ({ nome: a.nome, slug: a.slug, tipo: 'Arma', fonte: a.fonte.abreviacao ?? a.fonte.nome, href: `/armas?item=a${a.id}` })),
       equipamentos: [
-        ...armas.map((a) => ({ nome: a.nome, slug: a.slug, tipo: 'Arma', fonte: a.fonte.abreviacao ?? a.fonte.nome, href: `/armas?item=a${a.id}` })),
         ...itens.map((i) => ({ nome: i.nome, slug: i.slug, tipo: i.tipo, fonte: i.fonte?.abreviacao ?? i.fonte?.nome ?? '', href: `/equipamentos?item=i${i.id}` })),
         ...protecoes.map((p) => ({ nome: p.nome, slug: p.slug, tipo: 'Proteção', fonte: p.fonte?.abreviacao ?? p.fonte?.nome ?? '', href: `/equipamentos?item=p${p.id}` })),
       ],
@@ -62,12 +64,24 @@ export async function GET() {
         fonte: a.fonte?.abreviacao ?? a.fonte?.nome ?? '',
         href: `/ameacas?ameaca=${a.slug}`,
       })),
+      modificacoes: modificacoes.map((m) => ({
+        nome: m.nome,
+        slug: m.slug,
+        tipo: m.maldicao ? ['Maldição', m.elemento].filter(Boolean).join(' · ') : 'Modificação',
+        fonte: m.fonte?.abreviacao ?? m.fonte?.nome ?? '',
+        href: `/modificacoes?item=m${m.id}`,
+      })),
+      // Sem página própria: o texto vai junto e abre na própria busca.
+      condicoes: condicoes.map((c) => ({
+        nome: c.nome,
+        slug: c.slug,
+        tipo: c.tipo ?? undefined,
+        fonte: c.fonte?.abreviacao ?? c.fonte?.nome ?? '',
+        descricao: c.descricao,
+      })),
     })
   } catch (err) {
     console.error('[/api/search] falha ao buscar dados:', err)
-    return NextResponse.json(
-      { rituais: [], poderes: [], origens: [], trilhas: [], equipamentos: [], ameacas: [] },
-      { status: 503 },
-    )
+    return NextResponse.json({ message: 'Busca indisponível' }, { status: 503 })
   }
 }

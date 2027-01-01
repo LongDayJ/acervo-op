@@ -1,154 +1,204 @@
+import { Suspense, type ReactNode } from 'react'
 import Link from 'next/link'
-import { BookOpen, Users, Zap, Route, Sword, Backpack, Wrench, Skull, ScrollText, Compass, ArrowRight } from 'lucide-react'
 import { getSession } from '@/lib/session'
+import { getCampanhas, getFichas } from '@/lib/data'
+import { getTotais, type Totais } from '@/lib/totais'
+import type { CampanhaResumo, FichaListItem } from '@/lib/types'
+import FichaAvatarImg from '@/components/ficha/FichaAvatarImg'
+import IconeDaClasse from '@/components/icone-da-classe'
+import { ICONE_DA_SECAO } from '@/components/icones-de-secao'
+import { corDaClasse, secaoTitulo } from '@/components/ui-classes'
+import { cn } from '@/lib/utils'
 
-const sections = [
-  {
-    href: '/rituais',
-    icon: BookOpen,
-    label: 'Rituais',
-    description: 'Consulte e filtre todos os rituais por círculo e elemento.',
-    accent: 'text-primary',
-    bg: 'bg-primary/5 hover:bg-primary/10',
-    border: 'border-primary/20 hover:border-primary/40',
-  },
-  {
-    href: '/poderes',
-    icon: Zap,
-    label: 'Poderes',
-    description: 'Poderes de Combatente, Especialista, Ocultista e gerais do sistema.',
-    accent: 'text-primary',
-    bg: 'bg-primary/5 hover:bg-primary/10',
-    border: 'border-primary/20 hover:border-primary/40',
-  },
-  {
-    href: '/trilhas',
-    icon: Route,
-    label: 'Trilhas',
-    description: 'Especializações de classe com habilidades por NEX ou nível.',
-    accent: 'text-primary',
-    bg: 'bg-primary/5 hover:bg-primary/10',
-    border: 'border-primary/20 hover:border-primary/40',
-  },
-  {
-    href: '/origens',
-    icon: Users,
-    label: 'Origens',
-    description: 'Todas as origens disponíveis com habilidades e perícias.',
-    accent: 'text-primary',
-    bg: 'bg-primary/5 hover:bg-primary/10',
-    border: 'border-primary/20 hover:border-primary/40',
-  },
-  {
-    href: '/armas',
-    icon: Sword,
-    label: 'Armas',
-    description: 'Dano, crítico, alcance, categoria e habilidades de cada arma.',
-    accent: 'text-red-600 dark:text-red-400',
-    bg: 'bg-red-50 hover:bg-red-100 dark:bg-red-950/35 dark:hover:bg-red-950/55',
-    border: 'border-red-200 hover:border-red-300 dark:border-red-900/35 dark:hover:border-red-700/45',
-  },
-  {
-    href: '/equipamentos',
-    icon: Backpack,
-    label: 'Equipamentos',
-    description: 'Itens e proteções, com categoria, espaços e descrição.',
-    accent: 'text-amber-600 dark:text-amber-400',
-    bg: 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/35 dark:hover:bg-amber-950/55',
-    border: 'border-amber-200 hover:border-amber-300 dark:border-amber-900/35 dark:hover:border-amber-700/45',
-  },
-  {
-    href: '/modificacoes',
-    icon: Wrench,
-    label: 'Modificações e Maldições',
-    description: 'Melhorias de armas, proteções e acessórios, e as maldições por elemento.',
-    accent: 'text-red-600 dark:text-red-400',
-    bg: 'bg-red-50 hover:bg-red-100 dark:bg-red-950/35 dark:hover:bg-red-950/55',
-    border: 'border-red-200 hover:border-red-300 dark:border-red-900/35 dark:hover:border-red-700/45',
-  },
-  {
-    href: '/ameacas',
-    icon: Skull,
-    label: 'Ameaças',
-    description: 'Criaturas paranormais e ameaças da Realidade, com ficha completa, arte e filtro por VD.',
-    accent: 'text-rose-600 dark:text-rose-400',
-    bg: 'bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/35 dark:hover:bg-rose-950/55',
-    border: 'border-rose-200 hover:border-rose-300 dark:border-rose-900/35 dark:hover:border-rose-700/45',
-  },
+export const dynamic = 'force-dynamic'
+
+const ELEMENTOS = ['Sangue', 'Morte', 'Conhecimento', 'Energia', 'Medo'] as const
+
+const ACERVO: ReadonlyArray<{ href: keyof typeof ICONE_DA_SECAO; nome: string; total: Exclude<keyof Totais, 'rituaisPorElemento'> }> = [
+  { href: '/rituais', nome: 'Rituais', total: 'rituais' },
+  { href: '/poderes', nome: 'Poderes', total: 'poderes' },
+  { href: '/trilhas', nome: 'Trilhas', total: 'trilhas' },
+  { href: '/origens', nome: 'Origens', total: 'origens' },
+  { href: '/armas', nome: 'Armas', total: 'armas' },
+  { href: '/equipamentos', nome: 'Equipamentos', total: 'equipamentos' },
+  { href: '/modificacoes', nome: 'Modificações e maldições', total: 'modificacoes' },
+  { href: '/ameacas', nome: 'Ameaças', total: 'ameacas' },
 ]
 
-/** Atalhos só para quem está logado. */
-const secoesPessoais = [
-  {
-    href: '/fichas',
-    icon: ScrollText,
-    label: 'Minhas fichas',
-    description: 'Suas fichas de personagem, com dados e histórico de rolagens.',
-    accent: 'text-sky-600 dark:text-sky-300',
-    bg: 'bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/35 dark:hover:bg-sky-950/55',
-    border: 'border-sky-200 hover:border-sky-300 dark:border-sky-900/35 dark:hover:border-sky-700/45',
-  },
-  {
-    href: '/campanhas',
-    icon: Compass,
-    label: 'Campanhas',
-    description: 'Mesas que você mestra ou joga: agentes, combates e Escudo do Mestre.',
-    accent: 'text-emerald-600 dark:text-emerald-300',
-    bg: 'bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/35 dark:hover:bg-emerald-950/55',
-    border: 'border-emerald-200 hover:border-emerald-300 dark:border-emerald-900/35 dark:hover:border-emerald-700/45',
-  },
-]
+/** As mais recentes; o resto fica em /fichas. */
+const MAXIMO_DE_FICHAS = 8
 
-type Secao = (typeof sections)[number]
+const foco = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+const linha = `flex min-h-11 items-center gap-3 border-b border-border/60 px-2 text-[15px] transition-colors hover:bg-accent ${foco}`
 
-function CartaoSecao({ href, icon: Icon, label, description, accent, bg, border }: Secao) {
+/** Número que chega depois da página: a contagem não pode atrasar as fichas. */
+async function Total({ de, depois = '' }: { de: (t: Totais) => number | undefined; depois?: string }) {
+  const totais = await getTotais()
+  const valor = totais && de(totais)
+  return valor == null ? null : <>{valor + depois}</>
+}
+
+function Faixa({ comTotais, className }: { comTotais: boolean; className?: string }) {
   return (
-    <Link href={href} className={`group flex flex-col gap-3 p-4 rounded border transition-colors ${bg} ${border}`}>
-      <div className="flex items-center justify-between">
-        <Icon className={`h-5 w-5 ${accent}`} />
-        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground/40 group-hover:text-muted-foreground transition-colors" />
+    <nav aria-label="Rituais por elemento" className={className}>
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-5 lg:gap-6">
+        {ELEMENTOS.map((nome) => {
+          const arquivo = nome.toLowerCase()
+          const mascara = `url(/elementos/${arquivo}-384.webp) center / contain no-repeat`
+          return (
+            <li key={nome} className="max-sm:last:col-span-2">
+              {/* A mesma textura dos cartões de ritual, aqui em imagem. O véu garante a leitura sobre a parte clara. */}
+              <Link
+                href={`/rituais?elementos=${nome}`}
+                className="group relative isolate flex h-full items-center gap-2.5 overflow-hidden rounded-lg border border-white/20 bg-neutral-900 p-2.5 text-white transition-colors hover:border-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:flex-col sm:justify-center sm:gap-4 sm:px-2 sm:py-6 sm:text-center lg:py-8"
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 -z-10 bg-cover bg-center transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none"
+                  style={{ backgroundImage: `linear-gradient(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.55)), url(/elementos/${arquivo}-fundo.webp)` }}
+                />
+                <span aria-hidden="true" className="h-10 w-10 shrink-0 bg-current sm:h-20 sm:w-20 lg:h-32 lg:w-32" style={{ mask: mascara, WebkitMask: mascara }} />
+                <span className="min-w-0">
+                  <span className="block font-titulo text-lg font-bold sm:text-xl leading-tight lg:text-3xl">{nome}</span>
+                  {/* Altura fixa: o quadro não cresce quando o número chega. */}
+                  {comTotais && (
+                    <span className="block h-5 text-sm tabular-nums">
+                      <Suspense>
+                        <Total de={(t) => t.rituaisPorElemento[nome]} depois=" rituais" />
+                      </Suspense>
+                    </span>
+                  )}
+                </span>
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
+  )
+}
+
+function Secao({ titulo, acao, children }: { titulo: string; acao?: { href: string; texto: string }; children: ReactNode }) {
+  return (
+    <section>
+      <div className="flex min-h-11 items-center justify-between gap-3 border-b border-border">
+        <h2 className={secaoTitulo}>{titulo}</h2>
+        {acao && (
+          <Link href={acao.href} className={`flex min-h-11 items-center rounded px-2 text-[15px] font-medium text-primary hover:underline ${foco}`}>
+            {acao.texto}
+          </Link>
+        )}
       </div>
-      <div>
-        <div className={`text-sm font-semibold ${accent}`}>{label}</div>
-        <div className="text-xs text-muted-foreground mt-0.5 leading-snug">{description}</div>
-      </div>
-    </Link>
+      {children}
+    </section>
+  )
+}
+
+const Aviso = ({ children }: { children: ReactNode }) => <p className="px-2 py-3 text-[15px] text-muted-foreground">{children}</p>
+
+function Fichas({ fichas }: { fichas: FichaListItem[] | null }) {
+  const recentes = fichas ? [...fichas].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).slice(0, MAXIMO_DE_FICHAS) : []
+  return (
+    <Secao titulo="Fichas" acao={{ href: '/fichas/nova', texto: 'Criar agente' }}>
+      {fichas === null && <Aviso>Não deu para carregar as fichas. Recarregue a página.</Aviso>}
+      {fichas?.length === 0 && <Aviso>Você ainda não tem agentes.</Aviso>}
+      <ul>
+        {recentes.map((f) => (
+          <li key={f.id}>
+            <Link href={`/fichas/${f.id}`} className={linha}>
+              <FichaAvatarImg fichaId={f.id} temAvatar={f.temAvatar} nome={f.nome} size={36} />
+              <span className="min-w-0 flex-1 truncate font-semibold">{f.nome ?? 'Sem nome'}</span>
+              <span className={cn('flex shrink-0 items-center gap-2 sm:w-36', corDaClasse(f.classe).texto)}>
+                <IconeDaClasse classe={f.classe} className="size-[22px] shrink-0" />
+                {/* No celular sobra pouco para o nome do agente: fica só o ícone. */}
+                <span className={cn(f.classe && 'max-sm:sr-only')}>{f.classe ?? 'Sem classe'}</span>
+              </span>
+              <span className="w-16 shrink-0 text-right tabular-nums">{f.nex != null && `NEX ${f.nex}%`}</span>
+              <span className="w-14 shrink-0 text-right tabular-nums text-muted-foreground max-sm:hidden">
+                {new Date(f.updatedAt).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {fichas && fichas.length > MAXIMO_DE_FICHAS && (
+        <Link href="/fichas" className={`${linha} text-primary`}>
+          Ver as {fichas.length} fichas
+        </Link>
+      )}
+    </Secao>
+  )
+}
+
+function Campanhas({ campanhas }: { campanhas: CampanhaResumo[] | null }) {
+  return (
+    <Secao titulo="Campanhas" acao={{ href: '/campanhas', texto: 'Criar ou entrar' }}>
+      {campanhas === null && <Aviso>Não deu para carregar as campanhas. Recarregue a página.</Aviso>}
+      {campanhas?.length === 0 && <Aviso>Você ainda não está em uma campanha.</Aviso>}
+      <ul>
+        {campanhas?.map((c) => (
+          <li key={c.id}>
+            <Link href={`/campanhas/${c.id}`} className={linha}>
+              <span className="min-w-0 flex-1 truncate font-semibold">{c.nome}</span>
+              <span className="shrink-0 text-muted-foreground">{c.papel === 'mestre' ? 'Você mestra' : 'Você joga'}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Secao>
+  )
+}
+
+function Acervo({ comTotais }: { comTotais: boolean }) {
+  return (
+    <Secao titulo="Acervo">
+      <ul className="grid gap-x-6 sm:grid-cols-2">
+        {ACERVO.map(({ href, nome, total }) => (
+          <li key={href}>
+            <Link href={href} className={`group ${linha}`}>
+              <span className="shrink-0 text-muted-foreground group-hover:text-primary [&_svg]:size-[26px]">{ICONE_DA_SECAO[href]}</span>
+              <span className="min-w-0 flex-1 font-semibold">{nome}</span>
+              <span className="shrink-0 tabular-nums text-muted-foreground">
+                {comTotais && (
+                  <Suspense>
+                    <Total de={(t) => t[total]} />
+                  </Suspense>
+                )}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Secao>
   )
 }
 
 export default async function HomePage() {
   const session = await getSession()
+  // A página abre mesmo se uma das listas falhar.
+  const [fichas, campanhas] = session ? await Promise.all([getFichas().catch(() => null), getCampanhas().catch(() => null)]) : [null, null]
+
   return (
-    <main className="min-h-[calc(100vh-52px)] flex items-center justify-center px-4">
-      <div className="w-full max-w-2xl space-y-8">
-        <div className="text-center space-y-2">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Compêndio
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Referência rápida para Ordem Paranormal RPG
-          </p>
-        </div>
+    <main className="space-y-8 px-4 py-4 sm:py-6">
+      <h1 className="sr-only">Acervo Paranormal</h1>
+      <Faixa comTotais={session !== null} className={session ? 'max-sm:hidden' : undefined} />
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {sections.map((sec) => (
-            <CartaoSecao key={sec.href} {...sec} />
-          ))}
+      {session ? (
+        // Cinco colunas, as mesmas da faixa: as bordas das seções caem na borda dos quadros.
+        <div className="grid grid-cols-1 items-start gap-y-8 lg:grid-cols-5 lg:gap-x-6">
+          <div className="lg:col-span-3">
+            <Fichas fichas={fichas} />
+          </div>
+          <div className="space-y-8 lg:col-span-2">
+            <Campanhas campanhas={campanhas} />
+            {/* No celular as fichas vêm antes. Duas cópias, e não `order`: a ordem do teclado acompanha a da tela. */}
+            <Faixa comTotais className="sm:hidden" />
+            <Acervo comTotais />
+          </div>
         </div>
-
-        {session && (
-          <section aria-labelledby="pessoal" className="space-y-3">
-            <h2 id="pessoal" className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/70">
-              Sua mesa
-            </h2>
-            <div className="grid grid-cols-2 gap-3">
-              {secoesPessoais.map((sec) => (
-                <CartaoSecao key={sec.href} {...sec} />
-              ))}
-            </div>
-          </section>
-        )}
-      </div>
+      ) : (
+        <Acervo comTotais={false} />
+      )}
     </main>
   )
 }

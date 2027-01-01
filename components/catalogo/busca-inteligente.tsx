@@ -2,6 +2,7 @@
 
 import { Check, Search } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
+import { combina, normalizar } from '@/lib/busca'
 import { cn } from '@/lib/utils'
 
 export interface OpcaoFiltro {
@@ -32,8 +33,6 @@ interface Sugestao {
   marcada?: boolean
   escolher: () => void
 }
-
-const normalizar = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
 /** Separa "faca tipo:ger" em texto livre ("faca"), grupo (Tipo) e valor procurado ("ger"). */
 function interpretar(texto: string, grupos: GrupoBusca[]): { livre: string; grupo: GrupoBusca | null; procurado: string } {
@@ -94,7 +93,7 @@ export function BuscaInteligente({ valor, onChange, placeholder, rotulo, grupos 
     },
   })
 
-  const combina = (o: OpcaoFiltro, q: string) => normalizar(o.rotulo ?? o.valor).includes(normalizar(q))
+  const casa = (o: OpcaoFiltro, q: string) => combina([o.rotulo ?? o.valor], q)
   const comecarFiltro = (g: GrupoBusca): Sugestao => ({
     id: `grupo-${g.rotulo}`,
     texto: `${normalizar(g.rotulo)}:`,
@@ -104,13 +103,13 @@ export function BuscaInteligente({ valor, onChange, placeholder, rotulo, grupos 
 
   const q = livre.trim()
   const sugestoes: Sugestao[] = grupo
-    ? grupo.opcoes.filter((o) => combina(o, procurado.trim())).map((o) => opcao(grupo, o, livre))
+    ? grupo.opcoes.filter((o) => casa(o, procurado.trim())).map((o) => opcao(grupo, o, livre))
     : !q
       ? grupos.map(comecarFiltro)
       : [
           { id: 'texto', texto: `Buscar “${q}”`, detalhe: 'no nome e na descrição', escolher: () => setAberto(false) },
           ...grupos.filter((g) => normalizar(g.rotulo).startsWith(normalizar(q))).map(comecarFiltro),
-          ...grupos.flatMap((g) => g.opcoes.filter((o) => combina(o, q)).map((o) => opcao(g, o, ''))).slice(0, 8),
+          ...grupos.flatMap((g) => g.opcoes.filter((o) => casa(o, q)).map((o) => opcao(g, o, ''))).slice(0, 8),
         ]
   const ativa = Math.min(destaque, sugestoes.length - 1)
   const idOpcao = (i: number) => `${idLista}-${i}`

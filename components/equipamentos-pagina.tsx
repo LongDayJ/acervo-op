@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { getArmas, getItens, getModificacoes, getProtecoes } from '@/lib/data'
 import { EquipamentosClient, type EstadoInicialEquipamentos, type PaginaEquipamentos } from '@/components/equipamentos-client'
+import { PaginaIndisponivel } from '@/components/pagina-indisponivel'
 
 export type Busca = Record<string, string | string[] | undefined>
 const um = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v)
@@ -53,14 +54,7 @@ export async function EquipamentosPagina({ pagina, searchParams }: { pagina: Pag
     ordem: um(q.ordem) ?? 'nome',
   }
   const dados = await carregar(pagina).catch(() => null)
-  if (!dados) {
-    return (
-      <div className="flex flex-col items-center justify-center h-[60vh] gap-3 text-center px-4">
-        <p className="text-sm font-medium text-foreground">{TITULO[pagina]}: página indisponível</p>
-        <p className="text-xs text-muted-foreground">API não está respondendo. Inicie o servidor em localhost:3001.</p>
-      </div>
-    )
-  }
+  if (!dados) return <PaginaIndisponivel titulo={TITULO[pagina]} />
   return (
     <main>
       <EquipamentosClient pagina={pagina} inicial={inicial} {...dados} />

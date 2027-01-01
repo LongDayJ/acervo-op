@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useCallback, useContext, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
 import { rolarFormula, rolarMonte, rolarPericia, type GrupoDeDados, type ModoMonte, type Resultado, type ResultadoFormula, type ResultadoPericia } from '@/lib/dice'
 
 const MAX_HISTORICO = 20
@@ -13,8 +13,8 @@ interface RollContextValue {
   rolarFormula: (texto: string, rotulo?: string) => boolean
   /** Rola dados montados por botões. Retorna false se o monte estiver vazio. */
   rolarMonte: (monte: GrupoDeDados[], bonus: number, modo: ModoMonte) => boolean
-  /** Coloca no histórico uma rolagem feita fora da ficha (ex.: iniciativa rolada no combate). */
-  registrarPericia: (r: ResultadoPericia, hora?: string) => void
+  /** Coloca no histórico uma rolagem feita pelo servidor (iniciativa do combate). `transmitir` = conta como feita aqui. */
+  registrarPericia: (r: ResultadoPericia, opcoes?: { hora?: string; transmitir?: boolean }) => void
   limpar: () => void
 }
 
@@ -76,15 +76,19 @@ export function RollProvider({ children, aoTestar }: RollProviderProps) {
   )
 
   const registrarPericia = useCallback(
-    (r: ResultadoPericia, hora?: string) => adicionar({ ...r, ...(hora ? { hora } : {}) }),
-    [adicionar],
+    (r: ResultadoPericia, { hora, transmitir }: { hora?: string; transmitir?: boolean } = {}) => {
+      adicionar({ ...r, ...(hora ? { hora } : {}) })
+      if (transmitir) aoTestar?.(r)
+    },
+    [adicionar, aoTestar],
   )
 
   const limpar = useCallback(() => setHistorico([]), [])
 
-  return (
-    <RollContext.Provider value={{ historico, rolarPericia: rolarPericiaCb, rolarFormula: rolarFormulaCb, rolarMonte: rolarMonteCb, registrarPericia, limpar }}>
-      {children}
-    </RollContext.Provider>
+  const valor = useMemo(
+    () => ({ historico, rolarPericia: rolarPericiaCb, rolarFormula: rolarFormulaCb, rolarMonte: rolarMonteCb, registrarPericia, limpar }),
+    [historico, rolarPericiaCb, rolarFormulaCb, rolarMonteCb, registrarPericia, limpar],
   )
+
+  return <RollContext.Provider value={valor}>{children}</RollContext.Provider>
 }

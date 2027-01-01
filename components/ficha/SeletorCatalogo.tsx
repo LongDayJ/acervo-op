@@ -1,5 +1,6 @@
 'use client'
 
+import { combina } from '@/lib/busca'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronDown, Plus, Search, X } from 'lucide-react'
 import type { ActionResult } from '@/lib/api'
@@ -101,9 +102,9 @@ export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem
 
   const encontrados = useMemo(() => {
     if (!lista) return []
-    const t = termo.trim().toLowerCase()
+    const t = termo.trim()
     return lista
-      .filter((i) => !t || `${i.nome} ${i.descricao}`.toLowerCase().includes(t))
+      .filter((i) => !t || combina([i.nome, i.descricao], t))
       .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
   }, [lista, termo])
 

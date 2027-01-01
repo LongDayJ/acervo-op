@@ -1,4 +1,5 @@
 import { getAmeacas } from '@/lib/data'
+import { PaginaIndisponivel } from '@/components/pagina-indisponivel'
 import { AmeacasClient, type EstadoInicialAmeacas } from '@/components/ameacas-client'
 
 export const metadata = { title: 'Ameaças' }
@@ -30,11 +31,6 @@ export default async function AmeacasPage({ searchParams }: { searchParams: Prom
       </main>
     )
   } catch {
-    return (
-      <div className="flex flex-col items-center justify-center h-[60vh] gap-3 text-center px-4">
-        <p className="text-sm font-medium text-foreground">Ameaças indisponível</p>
-        <p className="text-xs text-muted-foreground">API não está respondendo. Inicie o servidor em localhost:3001.</p>
-      </div>
-    )
+    return <PaginaIndisponivel titulo="Ameaças" />
   }
 }

@@ -127,23 +127,7 @@ export function EsqueletoFichas() {
           <Osso className="h-8 w-64 max-w-full" />
           <Osso className="h-10 w-32" />
         </div>
-        <div className="space-y-3">
-          <Osso className="h-6 w-28" />
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-3">
-            {Array.from({ length: 10 }, (_, i) => (
-              <div key={i} className="space-y-4 rounded-lg border border-l-4 border-border bg-card p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <Osso className="h-5 w-32" />
-                  <Osso className="h-6 w-16" />
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <Osso className="h-4 w-20" />
-                  <Osso className="h-3 w-16" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <Tabela linhas={8} colunas={5} />
       </div>
     </div>
   )
@@ -229,27 +213,27 @@ function Cartoes({ total, className }: { total: number; className: string }) {
 /** Lista de campanhas: título, botão e um cartão por linha. */
 export function EsqueletoCampanhas() {
   return (
-    <Pagina className="max-w-4xl">
+    <Pagina className="py-4">
       <div className="flex items-center justify-between gap-3">
         <Osso className="h-8 w-40" />
         <Osso className="h-10 w-36" />
       </div>
-      <div className="grid gap-3">
-        <Cartoes total={3} className="h-16" />
-      </div>
+      <Tabela linhas={4} />
     </Pagina>
   )
 }
 
-/** Campanha aberta: capa, título, abas e conteúdo. */
+/** Campanha aberta: nome e abas no topo; combate à esquerda e agentes à direita. */
 export function EsqueletoCampanha() {
   return (
-    <Pagina className="max-w-5xl">
-      <Osso className="h-48 w-full rounded-lg" />
-      <Osso className="h-8 w-64 max-w-full" />
+    <Pagina className="py-4">
+      <Osso className="h-16 w-80 max-w-full" />
       <Abas total={4} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Cartoes total={4} className="h-28" />
+      <div className="grid items-start gap-4 min-[1300px]:grid-cols-[20rem_minmax(0,1fr)]">
+        <Osso className="h-64 rounded-lg max-[1299px]:hidden" />
+        <div className="space-y-4">
+          <Cartoes total={5} className="h-24" />
+        </div>
       </div>
     </Pagina>
   )

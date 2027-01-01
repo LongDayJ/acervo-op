@@ -4,14 +4,7 @@
 
 import { useState } from 'react'
 import { Search } from 'lucide-react'
-import { selosDaCondicao } from '@/lib/condicoes-efeitos'
-import IconeDeTipo from './IconeDeTipo'
-
-export interface OpcaoDeCondicao {
-  nome: string
-  descricao: string
-  tipo: string | null
-}
+import GradeDeCondicoes, { SelosDaCondicao, agruparCondicoes, type OpcaoDeCondicao } from './GradeDeCondicoes'
 
 interface Props {
   opcoes: OpcaoDeCondicao[]
@@ -31,14 +24,8 @@ export default function SeletorDeCondicoes({ opcoes, ativas, onEscolher, onAnota
 
   const digitado = texto.trim()
   const busca = semAcento(digitado)
-  const visiveis = opcoes
-    .filter((o) => !ativas.has(semAcento(o.nome)) && semAcento(o.nome).includes(busca))
-    .map((o) => ({ ...o, selos: selosDaCondicao(o.nome) }))
-  const grupos = [
-    { titulo: 'Mexem nos números', itens: visiveis.filter((o) => o.selos.length > 0) },
-    { titulo: 'Só texto', itens: visiveis.filter((o) => o.selos.length === 0) },
-  ].filter((g) => g.itens.length > 0)
-  const detalhe = visiveis.find((o) => o.nome === apontada) ?? (busca ? grupos[0]?.itens[0] : undefined)
+  const grupos = agruparCondicoes(opcoes.filter((o) => !ativas.has(semAcento(o.nome)) && semAcento(o.nome).includes(busca)))
+  const detalhe = grupos.flatMap((g) => g.itens).find((o) => o.nome === apontada) ?? (busca ? grupos[0]?.itens[0] : undefined)
   const podeAnotar = busca !== '' && !ativas.has(busca) && !opcoes.some((o) => semAcento(o.nome) === busca)
 
   function enviar(e: React.FormEvent) {
@@ -73,30 +60,7 @@ export default function SeletorDeCondicoes({ opcoes, ativas, onEscolher, onAnota
       </form>
 
       <div className="max-h-72 overflow-y-auto p-2">
-        {grupos.map((g) => (
-          <div key={g.titulo} className="mb-2 last:mb-0">
-            <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{g.titulo}</p>
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-1.5">
-              {g.itens.map((o) => (
-                <li key={o.nome}>
-                  <button
-                    type="button"
-                    onClick={() => onEscolher(o.nome)}
-                    onMouseEnter={() => setApontada(o.nome)}
-                    onFocus={() => setApontada(o.nome)}
-                    aria-label={[o.nome, ...o.selos].join(', ')}
-                    className={`flex h-full w-full flex-col items-center gap-1 rounded border px-1 py-1.5 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:h-8 [&_svg]:w-8 ${
-                      o.selos.length > 0 ? 'border-amber-500/60' : 'border-border'
-                    }`}
-                  >
-                    <IconeDeTipo nome={o.nome} tipo={o.tipo} />
-                    <span className="w-full break-words text-center text-[10px] leading-tight text-foreground">{o.nome}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        <GradeDeCondicoes grupos={grupos} onEscolher={onEscolher} onApontar={setApontada} />
         {podeAnotar && (
           <button
             type="button"
@@ -115,11 +79,7 @@ export default function SeletorDeCondicoes({ opcoes, ativas, onEscolher, onAnota
           <>
             <p className="flex flex-wrap items-center gap-1">
               <b className="text-xs text-foreground">{detalhe.nome}</b>
-              {detalhe.selos.map((selo) => (
-                <span key={selo} className="rounded bg-amber-500/20 px-1 text-[10px] font-bold text-amber-700 dark:text-amber-400">
-                  {selo}
-                </span>
-              ))}
+              <SelosDaCondicao selos={detalhe.selos} />
             </p>
             <p className="mt-1 line-clamp-3 leading-relaxed">{detalhe.descricao}</p>
           </>

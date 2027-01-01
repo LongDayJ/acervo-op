@@ -1,11 +1,17 @@
 import { notFound } from 'next/navigation'
+import { API_URL, getJwt } from '@/lib/api'
 import type { FichaPersonagem } from '@/lib/types'
-
-const API = process.env.API_URL ?? 'http://localhost:3001'
+import BotaoImprimir from './BotaoImprimir'
 
 async function getPublicFicha(shareToken: string): Promise<FichaPersonagem | null> {
-  const res = await fetch(`${API}/fichas/public/${shareToken}`, { cache: 'no-store' })
-  if (!res.ok) return null
+  const jwt = await getJwt()
+  const res = await fetch(`${API_URL}/fichas/public/${encodeURIComponent(shareToken)}`, {
+    cache: 'no-store',
+    headers: jwt ? { Authorization: `Bearer ${jwt}` } : undefined,
+  })
+  if (res.status === 404) return null
+  // Outra falha não quer dizer que o link é inválido: cai na tela de erro, com "tentar de novo".
+  if (!res.ok) throw new Error(`Falha ao abrir a ficha compartilhada (${res.status})`)
   return res.json()
 }
 
@@ -29,12 +35,7 @@ export default async function PublicFichaPage({ params }: Props) {
             {ficha.nex != null ? ` · NEX ${ficha.nex}%` : ''}
           </p>
         </div>
-        <button
-          onClick={() => window.print()}
-          className="rounded border border-border px-3 py-1.5 text-sm hover:bg-accent print:hidden"
-        >
-          Imprimir
-        </button>
+        <BotaoImprimir />
       </div>
 
       {/* Atributos */}

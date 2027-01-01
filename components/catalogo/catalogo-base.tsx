@@ -1,8 +1,9 @@
 'use client'
 
 import { ArrowLeft, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { BuscaInteligente, type GrupoBusca, type OpcaoFiltro } from '@/components/catalogo/busca-inteligente'
+import { useItemNoEndereco } from '@/components/catalogo/usar-item-no-endereco'
 import { MenuFiltro, chip } from '@/components/menu-filtro'
 import { cn } from '@/lib/utils'
 
@@ -136,35 +137,31 @@ export function CatalogoBase<T>({
   titulo, filtrados, totalGeral, chaveDe, itemInicial, renderFicha, busca, grupos, temFiltro, onLimpar, params,
   colunas, rotuloLista, rotuloFicha, textoVazio = 'Nada encontrado com esses filtros.', filtrosExtras, telaCheia,
 }: CatalogoBaseProps<T>) {
-  const [escolhida, setEscolhida] = useState<string | null>(itemInicial)
-  /** Só no celular: lista e ficha não cabem juntas, então uma de cada vez. */
-  const [painelMovel, setPainelMovel] = useState<'lista' | 'detalhe'>(itemInicial ? 'detalhe' : 'lista')
   const itensRef = useRef(new Map<string, HTMLButtonElement>())
   const detalheRef = useRef<HTMLElement>(null)
   const tabelaRef = useRef<HTMLDivElement>(null)
 
+  const { escolhida, aberto, abrir, destacar, fechar } = useItemNoEndereco({
+    parametro: 'item',
+    inicial: itemInicial,
+    filtros: params,
+    visivel: (chave) => filtrados.some((t) => chaveDe(t) === chave),
+    limparFiltros: onLimpar,
+    buscar: busca.onChange,
+    detalhe: detalheRef,
+    linha: (chave) => itensRef.current.get(chave),
+    aoChegar: (chave) => {
+      // Rola só a tabela (scrollIntoView puxaria a página inteira).
+      const caixa = tabelaRef.current
+      const linha = itensRef.current.get(chave)?.closest('tr')
+      if (linha && caixa) caixa.scrollTop = Math.max(0, linha.offsetTop - caixa.clientHeight / 2)
+    },
+  })
+  /** Só no celular: lista e ficha não cabem juntas, então uma de cada vez. */
+  const painelMovel = aberto ? 'detalhe' : 'lista'
+
   const atual = escolhida && filtrados.some((t) => chaveDe(t) === escolhida) ? escolhida : (filtrados[0] ? chaveDe(filtrados[0]) : null)
   const itemAtual = filtrados.find((t) => chaveDe(t) === atual) ?? null
-  const paramsKey = JSON.stringify(params)
-
-  // O endereço guarda filtros e item aberto: dá para compartilhar o link e o botão "voltar" não perde o contexto.
-  useEffect(() => {
-    const p = new URLSearchParams()
-    if (atual) p.set('item', atual)
-    for (const [k, v] of Object.entries(JSON.parse(paramsKey) as Record<string, string | undefined>)) if (v) p.set(k, v)
-    const qs = p.toString()
-    window.history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname)
-  }, [atual, paramsKey])
-
-  useEffect(() => {
-    const el = itemInicial ? itensRef.current.get(itemInicial) : undefined
-    // Rola só a tabela (scrollIntoView puxaria a página inteira).
-    const caixa = tabelaRef.current
-    const linha = el?.closest('tr')
-    if (linha && caixa) caixa.scrollTop = Math.max(0, linha.offsetTop - caixa.clientHeight / 2)
-    // Só na montagem.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
 
   // Mesmos atalhos de Ameaças: K avança, J volta.
   useEffect(() => {
@@ -176,16 +173,18 @@ export function CatalogoBase<T>({
       if (!alvo) return
       e.preventDefault()
       const chave = chaveDe(alvo)
-      setEscolhida(chave)
+      destacar(chave)
       itensRef.current.get(chave)?.scrollIntoView({ block: 'nearest' })
     }
     document.addEventListener('keydown', tecla)
     return () => document.removeEventListener('keydown', tecla)
+    // `destacar` só usa setState.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtrados, atual, chaveDe])
 
-  function abrir(chave: string) {
-    setEscolhida(chave)
-    setPainelMovel('detalhe')
+  function abrirDaLista(chave: string) {
+    abrir(chave)
+    // Na tela larga a ficha já está ao lado. No celular ela ainda está escondida: quem rola é o useItemNoEndereco.
     detalheRef.current?.scrollIntoView({ block: 'start' })
   }
 
@@ -199,7 +198,7 @@ export function CatalogoBase<T>({
     if (alvo < 0 || !filtrados[alvo]) return
     e.preventDefault()
     const chave = chaveDe(filtrados[alvo])
-    setEscolhida(chave)
+    destacar(chave)
     itensRef.current.get(chave)?.focus()
   }
 
@@ -208,9 +207,9 @@ export function CatalogoBase<T>({
       ref={detalheRef}
       aria-label={rotuloFicha}
       aria-live="polite"
-      className={cn('min-h-[24rem] scroll-mt-4 rounded-lg border border-border bg-card p-4 sm:p-6 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto', telaCheia && 'lg:h-[calc(100vh-11rem)] lg:max-h-none', painelMovel === 'lista' && 'hidden lg:block')}
+      className={cn('min-h-[24rem] scroll-mt-[68px] rounded-lg lg:scroll-mt-4 border border-border bg-card p-4 sm:p-6 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto', telaCheia && 'lg:h-[calc(100vh-11rem)] lg:max-h-none', painelMovel === 'lista' && 'hidden lg:block')}
     >
-      <button type="button" onClick={() => setPainelMovel('lista')} className="mb-3 flex h-10 items-center gap-1.5 rounded border border-border bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden">
+      <button type="button" onClick={fechar} className="mb-3 flex h-10 items-center gap-1.5 rounded border border-border bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden">
         <ArrowLeft aria-hidden="true" className="h-4 w-4" />
         Voltar à lista
       </button>
@@ -233,11 +232,11 @@ export function CatalogoBase<T>({
             <thead className="sticky top-0 z-10 bg-card">
               <tr className="border-b border-border">
                 {colunas.map((c) => (
-                  <th key={c.rotulo} scope="col" aria-sort={c.ordenacao?.direcao} className={cn('px-2 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-muted-foreground dark:text-slate-100', c.className)}>
+                  <th key={c.rotulo} scope="col" aria-sort={c.ordenacao?.direcao} className={cn('px-2 py-0.5 text-left text-[11px] font-bold uppercase tracking-wide text-muted-foreground dark:text-slate-100', c.className)}>
                     {c.ordenacao ? (
-                      <button type="button" onClick={c.ordenacao.alternar} className={cn('uppercase hover:text-foreground', c.ordenacao.direcao && 'text-foreground')}>
+                      <button type="button" onClick={c.ordenacao.alternar} aria-label={`Ordenar por ${c.rotulo}`} className={cn('inline-flex min-h-8 items-center gap-0.5 uppercase hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', c.ordenacao.direcao && 'text-foreground')}>
                         {c.rotulo}
-                        {c.ordenacao.direcao && <span aria-hidden="true">{c.ordenacao.direcao === 'ascending' ? ' ▲' : ' ▼'}</span>}
+                        {c.ordenacao.direcao && <span aria-hidden="true">{c.ordenacao.direcao === 'ascending' ? '▲' : '▼'}</span>}
                       </button>
                     ) : (
                       c.rotulo
@@ -258,7 +257,7 @@ export function CatalogoBase<T>({
                 const chave = chaveDe(t)
                 const ativa = chave === atual
                 return (
-                  <tr key={chave} onClick={() => abrir(chave)} className={cn('cursor-pointer border-b border-border/50 transition-colors', ativa ? 'bg-primary/15' : 'hover:bg-accent/40')}>
+                  <tr key={chave} onClick={() => abrirDaLista(chave)} className={cn('cursor-pointer border-b border-border/50 transition-colors', ativa ? 'bg-primary/15' : 'hover:bg-accent/40')}>
                     {colunas.map((c, i) => (
                       <td key={c.rotulo} className={cn('px-2', c.className)}>
                         {i === 0 ? (

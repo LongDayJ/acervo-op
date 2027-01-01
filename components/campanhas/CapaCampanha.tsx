@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { btnDanger, btnGhost } from '@/components/ui-classes'
 
-/** Faixa de capa no topo da campanha. Sem capa, não ocupa espaço. */
+/** Capa pequena ao lado do nome da campanha. Sem capa, não ocupa espaço; em tela estreita não aparece nem é baixada. */
 export function CapaBanner({ campanhaId, temCapa, versao }: { campanhaId: number; temCapa: boolean; versao: number }) {
   const [falhou, setFalhou] = useState(false)
   if (!temCapa || falhou) return null
@@ -15,7 +15,8 @@ export function CapaBanner({ campanhaId, temCapa, versao }: { campanhaId: number
       alt=""
       width={1200}
       height={400}
-      className="aspect-[3/1] w-full rounded-lg border border-border object-cover"
+      loading="lazy"
+      className="aspect-[3/1] w-48 shrink-0 rounded border border-border object-cover max-lg:hidden"
       onError={() => setFalhou(true)}
     />
   )

@@ -120,7 +120,7 @@ function Cartao({ r, onFechar, animar = false }: { r: Resultado; onFechar?: () =
       <p className="flex shrink-0 items-baseline gap-2">
         <span aria-hidden="true" className="text-xs text-muted-foreground">=</span>
         <span
-          className={`inline-block min-w-[2ch] text-center text-3xl font-black tabular-nums leading-none ${cor} ${animar && !rolando ? 'animate-dado-parou' : ''}`}
+          className={`inline-block min-w-[2ch] text-center text-3xl font-black tabular-nums leading-none ${cor} ${animar && !rolando ? 'animate-dado-parou motion-reduce:animate-none' : ''}`}
           aria-label={rolando ? 'Rolando' : `Total ${r.total}`}
         >
           {enfeite ?? r.total}
@@ -131,7 +131,7 @@ function Cartao({ r, onFechar, animar = false }: { r: Resultado; onFechar?: () =
           type="button"
           onClick={onFechar}
           aria-label="Fechar resultado"
-          className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           ✕
         </button>
@@ -146,28 +146,45 @@ export function RollToast() {
   const ultimo = historico[0]
   const vistoRef = useRef<number | null>(ultimo?.id ?? null)
   const [mostrando, setMostrando] = useState<Resultado[]>([])
+  const [anunciados, setAnunciados] = useState<Resultado[]>([])
 
   useEffect(() => {
     if (!ultimo || ultimo.id === vistoRef.current) return
     const visto = vistoRef.current ?? 0
     vistoRef.current = ultimo.id
     // O histórico vem do mais novo para o mais antigo: inverte para ler na ordem em que rolou.
-    setMostrando(historico.filter((r) => r.id > visto).reverse())
-    const t = setTimeout(() => setMostrando([]), TEMPO_DO_TOAST_MS)
-    return () => clearTimeout(t)
+    const novos = historico.filter((r) => r.id > visto).reverse()
+    setMostrando(novos)
+    const fim = setTimeout(() => setMostrando([]), TEMPO_DO_TOAST_MS)
+    // O leitor de tela só ouve o total, quando o dado para.
+    const anuncio = setTimeout(() => setAnunciados(novos), DURACAO_DA_ROLAGEM_MS)
+    return () => {
+      clearTimeout(fim)
+      clearTimeout(anuncio)
+    }
     // Só uma rolagem nova reabre o aviso; o resto do histórico não importa aqui.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ultimo])
 
-  if (mostrando.length === 0) return null
   return (
-    <div role="status" aria-live="polite" className="fixed bottom-4 left-1/2 z-50 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 print:hidden">
-      <div className="space-y-2">
-        {mostrando.map((r) => (
-          <Cartao key={r.id} r={r} animar onFechar={() => setMostrando((atual) => atual.filter((x) => x.id !== r.id))} />
+    <>
+      {/* Sempre montada: região criada junto com o texto costuma não ser lida. */}
+      <div role="status" aria-live="polite" className="sr-only">
+        {anunciados.map((r) => (
+          <p key={r.id}>
+            {titulo(r)}: {r.total}
+          </p>
         ))}
       </div>
-    </div>
+      {mostrando.length > 0 && (
+        // Abaixo de xl fica acima do botão "Dados", que ocupa o canto de baixo.
+        <div className="fixed bottom-[calc(5rem+var(--pe))] left-1/2 z-50 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 space-y-2 print:hidden xl:bottom-4">
+          {mostrando.map((r) => (
+            <Cartao key={r.id} r={r} animar onFechar={() => setMostrando((atual) => atual.filter((x) => x.id !== r.id))} />
+          ))}
+        </div>
+      )}
+    </>
   )
 }
 
@@ -209,7 +226,7 @@ export function PainelHistorico({ aberto, onFechar, podeLimpar = true }: { abert
   return (
     <section
       aria-label="Resultados"
-      className="fixed bottom-16 right-2 z-40 flex max-h-[75vh] w-[min(22rem,calc(100vw-1rem))] flex-col border border-border bg-card shadow-2xl print:hidden xl:bottom-4"
+      className="fixed bottom-[calc(4rem+var(--pe))] right-2 z-40 flex max-h-[min(75vh,calc(100dvh-8rem-var(--pe)))] w-[min(22rem,calc(100vw-1rem))] flex-col border border-border bg-card shadow-2xl print:hidden xl:bottom-4"
     >
       <header className="flex items-center justify-between border-b border-border px-3 py-2">
         <h2 className="text-sm font-bold text-foreground">Resultados</h2>
@@ -235,7 +252,7 @@ export function PainelHistorico({ aberto, onFechar, podeLimpar = true }: { abert
       </div>
       {podeLimpar && historico.length > 0 && (
         <footer className="border-t border-border px-3 py-2">
-          <button type="button" onClick={limpar} className="text-xs text-muted-foreground hover:text-foreground">
+          <button type="button" onClick={limpar} className="min-h-8 text-xs text-muted-foreground hover:text-foreground">
             Limpar histórico
           </button>
         </footer>

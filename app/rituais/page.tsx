@@ -1,5 +1,6 @@
 import { getRituais, getCirculos, getElementosRituais } from '@/lib/data'
 import { RituaisClient } from '@/components/rituais-client'
+import { PaginaIndisponivel } from '@/components/pagina-indisponivel'
 import { achatarParams } from '@/lib/catalogo-url'
 
 export const metadata = { title: 'Rituais' }
@@ -23,15 +24,6 @@ export default async function RituaisPage({ searchParams }: Props) {
       </main>
     )
   } catch {
-    return <ApiOfflinePage section="Rituais" />
+    return <PaginaIndisponivel titulo="Rituais" />
   }
-}
-
-function ApiOfflinePage({ section }: { section: string }) {
-  return (
-    <div className="flex flex-col items-center justify-center h-[60vh] gap-3 text-center px-4">
-      <p className="text-sm font-medium text-foreground">{section} indisponível</p>
-      <p className="text-xs text-muted-foreground">API não está respondendo. Inicie o servidor em localhost:3001.</p>
-    </div>
-  )
 }

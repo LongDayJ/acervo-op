@@ -3,6 +3,7 @@
 import { cookies } from 'next/headers'
 import type { FichaListItem, FichaPersonagem, FichaVisao } from '@/lib/types'
 import { apiRequest, type ActionResult } from '@/lib/api'
+import type { EnvioDaFicha, ResultadoDeSalvar } from '@/components/ficha/salvar-ficha'
 
 const API = process.env.API_URL ?? 'http://localhost:3001'
 
@@ -55,20 +56,31 @@ export async function createFicha(nome?: string): Promise<FichaPersonagem> {
  * Não lança: erro de server action é mascarado no navegador, então o motivo da API (por exemplo,
  * "property nivelExperiencia should not exist") viaja como dado e a ficha o mostra ao usuário.
  */
-export async function updateFicha(id: number, data: Partial<FichaPersonagem>): Promise<ActionResult<FichaPersonagem>> {
-  const r = await apiRequest<FichaPersonagem>(`/fichas/${id}`, 'PATCH', data)
-  if (!r.ok) console.error('[updateFicha] API recusou o PATCH:', r.error, '| campos:', Object.keys(data).join(', '))
-  return r
+export async function updateFicha(id: number, data: EnvioDaFicha): Promise<ResultadoDeSalvar> {
+  let res: Response
+  try {
+    res = await authFetch(`/fichas/${id}`, 'PATCH', data)
+  } catch {
+    return { ok: false, error: 'Servidor indisponível', recusado: false }
+  }
+  if (res.ok) {
+    const salva = (await res.json()) as Pick<FichaPersonagem, 'pvAtual' | 'morrendo'>
+    return { ok: true, pvAtual: salva.pvAtual, morrendo: salva.morrendo }
+  }
+
+  const corpo = (await res.json().catch(() => null)) as { message?: unknown } | null
+  const motivo = Array.isArray(corpo?.message) ? corpo.message.join('; ') : corpo?.message
+  const error = typeof motivo === 'string' && motivo ? motivo : `Erro ${res.status}`
+  console.error('[updateFicha] API recusou o PATCH:', error, '| campos:', Object.keys(data).join(', '))
+  return { ok: false, error, recusado: res.status === 400 || res.status === 413 }
 }
 
-export async function shareFicha(id: number): Promise<{ shareToken: string }> {
-  const res = await authFetch(`/fichas/${id}/share`, 'POST')
-  if (!res.ok) throw new Error('Erro ao compartilhar ficha')
-  return res.json()
+export async function shareFicha(id: number): Promise<ActionResult<{ shareToken: string }>> {
+  return apiRequest(`/fichas/${id}/share`, 'POST')
 }
 
-export async function unshareFicha(id: number): Promise<void> {
-  await authFetch(`/fichas/${id}/share`, 'DELETE')
+export async function unshareFicha(id: number): Promise<ActionResult> {
+  return apiRequest(`/fichas/${id}/share`, 'DELETE')
 }
 
 /** O link do retrato para transmissão (OBS). Só o dono. */
@@ -81,9 +93,8 @@ export async function revogarRetrato(id: number): Promise<boolean> {
   return res.ok
 }
 
-export async function deleteFicha(id: number): Promise<void> {
-  const res = await authFetch(`/fichas/${id}`, 'DELETE')
-  if (!res.ok) throw new Error('Erro ao excluir ficha')
+export async function deleteFicha(id: number): Promise<ActionResult> {
+  return apiRequest(`/fichas/${id}`, 'DELETE')
 }
 
 export async function criarFichaNaCampanha(
@@ -117,10 +128,13 @@ export async function criarFichaGuiada(
 }
 
 /** Manda um teste com d20 para o retrato do OBS. Falha é silenciosa: a rolagem na ficha já valeu. */
-export async function enviarRolagemAoRetrato(fichaId: number, dado: number, bonus: number): Promise<void> {
+export async function enviarRolagemAoRetrato(fichaId: number, dado: number, bonus: number): Promise<boolean> {
   try {
-    await authFetch(`/fichas/${fichaId}/retrato/rolagem`, 'POST', { dado, bonus })
+    const res = await authFetch(`/fichas/${fichaId}/retrato/rolagem`, 'POST', { dado, bonus })
+    // Só um "não" claro da API conta como ficha sem link; falha passageira segue tentando.
+    return res.status !== 200 || ((await res.json()) as { ativo: boolean }).ativo
   } catch (erro) {
     console.error('[enviarRolagemAoRetrato]', erro)
+    return true
   }
 }

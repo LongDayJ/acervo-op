@@ -31,7 +31,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     },
   }).catch(() => null)
 
-  if (!upstream) return NextResponse.json({ message: 'Servidor indisponivel' }, { status: 502 })
+  if (!upstream) return NextResponse.json({ message: 'Servidor indisponível. Tente de novo em instantes.' }, { status: 502 })
 
   if (upstream.status === 304) {
     return new NextResponse(null, {
@@ -75,7 +75,7 @@ export async function PUT(req: NextRequest, ctx: Ctx) {
     body: form,
   }).catch(() => null)
 
-  if (!upstream) return NextResponse.json({ message: 'Servidor indisponivel' }, { status: 502 })
+  if (!upstream) return NextResponse.json({ message: 'Servidor indisponível. Tente de novo em instantes.' }, { status: 502 })
   if (upstream.ok) return new NextResponse(null, { status: 204 })
 
   const body: unknown = await upstream.json().catch(() => null)
@@ -92,7 +92,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx) {
     headers: { Authorization: `Bearer ${ctxOk.jwt}` },
   }).catch(() => null)
 
-  if (!upstream) return NextResponse.json({ message: 'Servidor indisponivel' }, { status: 502 })
+  if (!upstream) return NextResponse.json({ message: 'Servidor indisponível. Tente de novo em instantes.' }, { status: 502 })
   if (upstream.ok) return new NextResponse(null, { status: 204 })
 
   const body: unknown = await upstream.json().catch(() => null)

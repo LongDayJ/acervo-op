@@ -5,6 +5,7 @@
 import { useState } from 'react'
 import { MonitorPlay } from 'lucide-react'
 import { criarRetrato, revogarRetrato } from '@/actions/fichas'
+import { linkDoRetratoCriado } from '@/lib/rolagem-obs'
 import { TEMAS_DE_RETRATO, type TemaDeRetrato } from '@/lib/retrato-temas'
 
 export default function RetratoObs({ fichaId, className, rotulo }: { fichaId: number; className: string; rotulo?: string }) {
@@ -36,6 +37,7 @@ export default function RetratoObs({ fichaId, className, rotulo }: { fichaId: nu
     setAviso('Gerando o link…')
     const r = await criarRetrato(fichaId)
     if (!r.ok) return setAviso(r.error)
+    linkDoRetratoCriado(fichaId)
     const url = `${window.location.origin}/retrato/${r.data.retratoToken}`
     setBase(url)
     await copiar(linkDe(url, tema))

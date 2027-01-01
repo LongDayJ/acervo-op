@@ -1,14 +1,17 @@
 'use client'
 
+import { combina } from '@/lib/busca'
 import { useConfirmacao } from '@/components/ConfirmDialog'
 import { useEffect, useState } from 'react'
 import { Search } from 'lucide-react'
 import { GiSecretBook } from 'react-icons/gi'
 import FiltroDeRituais from '@/components/FiltroDeRituais'
+import { useDesfazer } from '../DesfazerContext'
 import { useFicha } from '../FichaContext'
 import type { RituaisData, RitualFichaItem } from '@/lib/types'
 import SeletorCatalogo from '../SeletorCatalogo'
 import { limitePePorRodada } from '@/lib/ficha-rules'
+import CampoDeAfinidade from '../CampoDeAfinidade'
 import { catalogoRituais, type ItemCatalogo } from '@/actions/catalogo'
 import CartaoRitual, { type RitualEditado } from '../CartaoRitual'
 import { lerRitual } from '@/lib/ritual-da-ficha'
@@ -36,7 +39,8 @@ const CIRCULO = 'url(/elementos/circulo.png) center / contain no-repeat'
 
 export default function RituaisSection() {
   const { pedir, dialogo } = useConfirmacao()
-  const { ficha, update } = useFicha()
+  const { ficha, update, podeEditar } = useFicha()
+  const { mudar } = useDesfazer()
   const [catalogo, setCatalogo] = useState(false)
   const [manual, setManual] = useState(false)
 
@@ -71,7 +75,7 @@ export default function RituaisSection() {
   }
 
   function removeRitual(circulo: Circulo, i: number) {
-    update({ rituais: { ...ficha.rituais, [circulo]: ficha.rituais[circulo].filter((_, idx) => idx !== i) } as RituaisData })
+    mudar(`Removeu ${ficha.rituais[circulo][i].nome}`, { rituais: { ...ficha.rituais, [circulo]: ficha.rituais[circulo].filter((_, idx) => idx !== i) } as RituaisData })
   }
 
   /** Edição feita no cartão; se o círculo mudou, o ritual muda de lista. */
@@ -98,10 +102,10 @@ export default function RituaisSection() {
   const todos = CIRCULOS.flatMap(({ key }) =>
     ficha.rituais[key].map((r, i) => ({ key, i, r, elementos: lerRitual(r.descricao ?? '').elementos })),
   )
-  const termo = busca.trim().toLowerCase()
+  const termo = busca.trim()
   const visiveis = todos.filter(
     (v) =>
-      (!termo || v.r.nome.toLowerCase().includes(termo)) &&
+      (!termo || combina([v.r.nome], termo)) &&
       (elementos.length === 0 || v.elementos.some((e) => elementos.includes(e))) &&
       (circulos.length === 0 || circulos.includes(Number(v.key.slice(1)))),
   )
@@ -126,7 +130,7 @@ export default function RituaisSection() {
   // Os botões ficam na linha do primeiro círculo à vista; sem nenhum, numa linha própria.
   const primeiro = CIRCULOS.find((c) => visiveis.some((v) => v.key === c.key))?.key
 
-  const acoes = (
+  const acoes = podeEditar && (
     <div className="flex shrink-0 items-center gap-1.5">
       <button
         type="button"
@@ -164,6 +168,7 @@ export default function RituaisSection() {
 
   return (
     <div className="-mt-2 space-y-4">
+      {total === 0 && <CampoDeAfinidade />}
       {total === 0 && (
         <p className="rounded-lg border border-dashed border-border py-6 text-center text-sm text-muted-foreground">Nenhum ritual aprendido.</p>
       )}
@@ -176,6 +181,7 @@ export default function RituaisSection() {
             <span className="relative text-6xl font-black leading-none tabular-nums">{dt}</span>
             <span className="relative text-sm font-extrabold uppercase tracking-[0.18em]">DT de ritual</span>
           </p>
+          <CampoDeAfinidade />
           <label className="flex min-h-12 items-center gap-2 rounded border border-border bg-background px-2 focus-within:ring-1 focus-within:ring-ring">
             <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar ritual" aria-label="Buscar ritual" className="min-w-0 flex-1 bg-transparent text-xs text-foreground focus:outline-none" />

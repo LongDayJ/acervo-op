@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import type { CondicaoCatalogo } from '@/lib/types'
 import { Plus, Trash2 } from 'lucide-react'
 import { resumoDosEfeitos, selosDaCondicao } from '@/lib/condicoes-efeitos'
+import { textoDaDuracao } from '@/lib/combate-da-ficha'
 import SeletorDeCondicoes, { semAcento } from './SeletorDeCondicoes'
 import IconeDeTipo from './IconeDeTipo'
 import { useCondicoes } from './CondicoesContext'
+import { useFicha } from './FichaContext'
 
 // Usadas só se o catálogo não carregar; o campo aceita qualquer texto (efeitos de itens, rituais etc.).
 const SUGESTOES = [
@@ -24,6 +26,7 @@ const MAX_TEXTO = 40
  */
 export default function CondicoesCard({ catalogo }: { catalogo: CondicaoCatalogo[] }) {
   const { combate, marcarNoCombate, anotacoes, anotar, apagar, calcular, alternarCalculo, efeitos } = useCondicoes()
+  const { podeEditar } = useFicha()
   const [erro, setErro] = useState<string | null>(null)
   const [adicionando, setAdicionando] = useState(false)
   /** Condição com o balão aberto; `seta` é o meio do ícone dela, em px. */
@@ -50,11 +53,14 @@ export default function CondicoesCard({ catalogo }: { catalogo: CondicaoCatalogo
   const doJogador = combate.doJogador.filter((c) => !doMestre.some((m) => m.toLowerCase() === c.toLowerCase()))
   // Cada condição uma vez só; vale a origem mais forte (mestre, depois combate, depois anotação).
   const lista = [
-    ...doMestre.map((nome) => ({ nome, origem: 'Marcada pelo mestre', remover: null })),
-    ...doJogador.map((nome) => ({ nome, origem: 'No combate, por você', remover: () => void marcar(nome, false) })),
+    ...doMestre.map((nome) => {
+      const faltam = combate.duracoes[nome] ?? null
+      return { nome, faltam, origem: `Marcada pelo mestre${faltam === null ? '' : `: ${textoDaDuracao(faltam)}`}`, remover: null }
+    }),
+    ...doJogador.map((nome) => ({ nome, faltam: null, origem: 'No combate, por você', remover: () => void marcar(nome, false) })),
     ...anotacoes
       .filter((nome) => ![...doMestre, ...doJogador].some((c) => semAcento(c) === semAcento(nome)))
-      .map((nome) => ({ nome, origem: 'Anotação sua', remover: () => apagar(nome) })),
+      .map((nome) => ({ nome, faltam: null, origem: 'Anotação sua', remover: () => apagar(nome) })),
   ]
   const selecionada = lista.find((c) => c.nome === aberta?.nome) ?? null
   const resumo = resumoDosEfeitos(efeitos)
@@ -86,7 +92,7 @@ export default function CondicoesCard({ catalogo }: { catalogo: CondicaoCatalogo
             role="switch"
             aria-checked={calcular}
             onClick={alternarCalculo}
-            className="flex items-center gap-2 text-[11px] text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-8 items-center gap-2 text-[11px] text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Aplicar nos números
             <span className={`flex h-4 w-7 rounded-full p-0.5 ${calcular ? 'justify-end bg-primary' : 'justify-start bg-muted-foreground/40'}`}>
@@ -101,18 +107,19 @@ export default function CondicoesCard({ catalogo }: { catalogo: CondicaoCatalogo
           {lista.map((c) => {
             const selos = selosDaCondicao(c.nome)
             const marcada = c.nome === selecionada?.nome
-            const alternar = (icone: HTMLElement) => {
+            const alternar = ({ parentElement: icone }: HTMLElement) => {
+              if (!icone) return
               setAdicionando(false)
               setAberta(marcada ? null : { nome: c.nome, seta: icone.offsetLeft + icone.offsetWidth / 2 })
             }
             return (
-              <li key={c.nome}>
+              <li key={c.nome} className="relative">
                 {/* div, e não button: numa ficha só de leitura o fieldset desativaria a consulta. */}
                 <div
                   role="button"
                   tabIndex={0}
-                  title={c.nome}
-                  aria-label={[c.nome, ...selos].join(', ')}
+                  title={c.faltam === null ? c.nome : `${c.nome}: ${textoDaDuracao(c.faltam)}`}
+                  aria-label={[c.nome, ...selos, ...(c.faltam === null ? [] : [textoDaDuracao(c.faltam)])].join(', ')}
                   aria-expanded={marcada}
                   onClick={(e) => alternar(e.currentTarget)}
                   onKeyDown={(e) => {
@@ -126,10 +133,15 @@ export default function CondicoesCard({ catalogo }: { catalogo: CondicaoCatalogo
                 >
                   {icone(c.nome)}
                 </div>
+                {c.faltam !== null && (
+                  <span aria-hidden="true" className="pointer-events-none absolute -bottom-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full border border-border bg-card px-1 text-[11px] font-bold tabular-nums text-foreground">
+                    {c.faltam}
+                  </span>
+                )}
               </li>
             )
           })}
-          <li>
+          {podeEditar && <li>
             <button
               type="button"
               onClick={() => {
@@ -143,7 +155,7 @@ export default function CondicoesCard({ catalogo }: { catalogo: CondicaoCatalogo
             >
               <Plus className="h-5 w-5" aria-hidden="true" />
             </button>
-          </li>
+          </li>}
         </ul>
 
         {selecionada && aberta && (
@@ -159,7 +171,7 @@ export default function CondicoesCard({ catalogo }: { catalogo: CondicaoCatalogo
             />
             <div className="flex items-center justify-between gap-2">
               <b className="text-sm text-foreground">{selecionada.nome}</b>
-              {selecionada.remover && (
+              {podeEditar && selecionada.remover && (
                 <button
                   type="button"
                   onClick={() => {

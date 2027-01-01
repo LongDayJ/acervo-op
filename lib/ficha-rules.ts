@@ -80,6 +80,34 @@ export const PERICIAS: ReadonlyArray<PericiaInfo> = PERICIAS_BASE.map((p) => ({
 
 export const limitar = (n: number, min: number, max: number): number => Math.min(max, Math.max(min, n))
 
+// ——— Valor atual de PV, PE e SAN ———
+
+export type Recurso = 'pv' | 'pe' | 'san'
+
+const maximoDoRecurso = (ficha: FichaPersonagem, recurso: Recurso): number => (recurso === 'pv' ? ficha.pvMax : recurso === 'pe' ? ficha.peMax : ficha.sanMax)
+
+export function valorDoRecurso(ficha: Pick<FichaPersonagem, 'pvAtual' | 'pvMax' | 'peAtual' | 'peMax' | 'sanMax' | 'sanPerdida'>, recurso: Recurso): number {
+  if (recurso === 'pv') return ficha.pvAtual ?? ficha.pvMax
+  if (recurso === 'pe') return ficha.peAtual ?? ficha.peMax
+  return ficha.sanMax - ficha.sanPerdida
+}
+
+/** O que gravar para o recurso ficar em `valor`, entre 0 e o máximo. */
+export function patchDoRecurso(ficha: FichaPersonagem, recurso: Recurso, valor: number): Partial<FichaPersonagem> {
+  const v = limitar(valor, 0, maximoDoRecurso(ficha, recurso))
+  if (recurso === 'pv') return { pvAtual: v }
+  if (recurso === 'pe') return { peAtual: v }
+  return { sanPerdida: ficha.sanMax - v }
+}
+
+/** "23" é o novo valor; "-7" e "+5" mudam o atual. Nulo quando não é número (inclusive vazio). */
+export function lerValorDigitado(texto: string, atual: number, max: number): number | null {
+  const m = texto.replace(/\s+/g, '').replace('−', '-').match(/^([+-]?)(\d{1,5})$/)
+  if (!m) return null
+  const n = Number(m[2])
+  return limitar(m[1] === '-' ? atual - n : m[1] === '+' ? atual + n : n, 0, max)
+}
+
 /** Grau de treinamento: 0 destreinado, 1 treinado, 2 veterano, 3 expert. */
 export type Grau = 0 | 1 | 2 | 3
 
@@ -123,14 +151,14 @@ export function bonusDaPericia(entry: { treinada: boolean; grau?: number; bonus:
 export type EstadoFicha = 'normal' | 'machucado' | 'morrendo' | 'enlouquecendo'
 
 /**
- * Machucado: PV na metade ou menos. Morrendo: PV 0. Enlouquecendo: SAN 0.
+ * Machucado: PV na metade ou menos. Morrendo: PV 0, ou já curado mas ainda não estabilizado. Enlouquecendo: SAN 0.
  * Morrendo e enlouquecendo vencem machucado; morrendo vence enlouquecendo.
  */
 export function estadoDaFicha(
-  ficha: Pick<FichaPersonagem, 'pvMax' | 'pvAtual' | 'sanMax' | 'sanPerdida' | 'regraSemSanidade' | 'regraPatente'>,
+  ficha: Pick<FichaPersonagem, 'pvMax' | 'pvAtual' | 'sanMax' | 'sanPerdida' | 'regraSemSanidade' | 'regraPatente' | 'morrendo'>,
 ): EstadoFicha {
   const pvAtual = ficha.pvAtual ?? ficha.pvMax
-  if (ficha.pvMax > 0 && pvAtual <= 0) return 'morrendo'
+  if (ficha.pvMax > 0 && (pvAtual <= 0 || ficha.morrendo)) return 'morrendo'
   // Sem Sanidade não existe "enlouquecendo": o dano mental gasta PD.
   if (!ficha.regraSemSanidade && !ficha.regraPatente && ficha.sanMax > 0 && ficha.sanMax - ficha.sanPerdida <= 0) return 'enlouquecendo'
   if (ficha.pvMax > 0 && pvAtual * 2 <= ficha.pvMax) return 'machucado'
@@ -210,7 +238,7 @@ function semTreinoDe(ficha: Pick<FichaPersonagem, 'classe'>) {
   return SEM_TREINO[ficha.classe?.trim().toLowerCase() ?? ''] ?? null
 }
 
-function slugDaClasse(classe: string | null): ClasseSlug | null {
+export function slugDaClasse(classe: string | null): ClasseSlug | null {
   if (!classe) return null
   const normal = classe
     .normalize('NFD')
@@ -236,12 +264,14 @@ export interface SugestaoRecursos {
 /**
  * Calcula PV, PE e SAN máximos pela classe, NEX, Vigor e Presença.
  * Não considera origem, trilha, poderes nem itens: é um ponto de partida.
+ * A Sanidade perdida para sempre já sai do máximo.
  * Jogando sem Sanidade, `peMax` é o total de PD; `sanMax` segue calculado para quando a regra for desligada.
  * Retorna null para classe sem tabela aqui ou sem NEX. No Sobrevivente, o estágio faz o papel do nível.
  */
 export function sugerirRecursos(
-  ficha: Pick<FichaPersonagem, 'classe' | 'nex' | 'vig' | 'pre' | 'regraNexExperiencia' | 'nivelExperiencia' | 'regraSemSanidade' | 'estagio' | 'trilha'>,
+  ficha: Pick<FichaPersonagem, 'classe' | 'nex' | 'vig' | 'pre' | 'regraNexExperiencia' | 'nivelExperiencia' | 'regraSemSanidade' | 'estagio' | 'trilha' | 'sanPermanente'>,
 ): SugestaoRecursos | null {
+  const permanente = ficha.sanPermanente ?? 0
   const base = semTreinoDe(ficha)
   if (base) {
     const sobrevivente = base === SEM_TREINO.sobrevivente
@@ -254,7 +284,7 @@ export function sugerirRecursos(
       pvMax:
         base.pv + ficha.vig + extra * GANHO_POR_ESTAGIO.pv + (sobrevivente ? pvDaTrilhaDurao(ficha.trilha, estagio) : 0),
       peMax: pe + ficha.pre + extra * (ficha.regraSemSanidade ? GANHO_POR_ESTAGIO.pd : GANHO_POR_ESTAGIO.pe),
-      sanMax: base.san + extra * GANHO_POR_ESTAGIO.san,
+      sanMax: Math.max(0, base.san + extra * GANHO_POR_ESTAGIO.san - permanente),
     }
   }
 
@@ -272,7 +302,7 @@ export function sugerirRecursos(
     peMax: ficha.regraSemSanidade
       ? DETERMINACAO[slug].inicial + ficha.pre + extra * (DETERMINACAO[slug].porNivel + ficha.pre)
       : p.peInicial + ficha.pre + extra * (p.pePorNivel + ficha.pre),
-    sanMax: p.sanInicial + extra * p.sanPorNivel,
+    sanMax: Math.max(0, p.sanInicial + extra * p.sanPorNivel - permanente),
   }
 }
 
@@ -348,6 +378,23 @@ export function limitePePorRodada(
   if (semTreinoDe(ficha)) return 1
   const nivel = nivelDaFicha(ficha)
   return nivel === null ? 0 : Math.max(1, nivel)
+}
+
+const mesmoNome = (a: string | null, b: string): boolean => !!a && a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }) === 0
+
+/**
+ * PE (ou PD) que dá para gastar por turno: o limite do nível ou da patente, +1 da origem Universitário
+ * (Dedicação). Em rituais, o Intuitivo soma a Presença a partir do nível 8, NEX 40% (Presença Poderosa).
+ * Nada disso entra na DT, que usa limitePePorRodada. Zero = ficha sem NEX.
+ */
+export function limiteDeGasto(
+  ficha: Pick<FichaPersonagem, 'classe' | 'nex' | 'regraNexExperiencia' | 'nivelExperiencia' | 'regraPatente' | 'prestigio' | 'origem' | 'trilha' | 'pre'>,
+  { ritual = false }: { ritual?: boolean } = {},
+): number {
+  const base = ficha.regraPatente ? patenteDaFicha(ficha.prestigio).limitePd : limitePePorRodada(ficha)
+  if (base === 0) return 0
+  const presenca = ritual && base >= 8 && mesmoNome(ficha.trilha?.trim() ?? null, 'Intuitivo') ? Math.max(0, ficha.pre) : 0
+  return base + (mesmoNome(ficha.origem?.trim() ?? null, 'Universitário') ? 1 : 0) + presenca
 }
 
 /** Defesa = 10 + Agilidade + bônus de equipamento + outros bônus. */
@@ -602,7 +649,8 @@ export function categoriaEfetiva(item: Pick<EquipItem, 'categoria' | 'modificaco
  * Proteção do inventário entra na Defesa pela diferença, para não apagar o bônus digitado à mão.
  */
 function recalculoDaProtecao(ficha: FichaPersonagem, patch: Partial<FichaPersonagem>): Partial<FichaPersonagem> {
-  if (!patch.itens) return {}
+  // Bônus já no patch (desfazer) vale como está.
+  if (!patch.itens || patch.defesaEquip !== undefined) return {}
   const diferenca = defesaDoInventario(patch.itens) - defesaDoInventario(ficha.itens)
   if (diferenca === 0) return {}
   const defesaEquip = Math.max(0, ficha.defesaEquip + diferenca)

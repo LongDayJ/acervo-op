@@ -66,24 +66,30 @@ export function rolarPericia(nome: string, atributo: number, bonus: number, pena
   return { tipo: 'pericia', nome, dados, modo, escolhido, bonus, total: escolhido + bonus }
 }
 
-const FORMULA = /^(\d{1,2})d(\d{1,3})([+-]\d{1,4})?$/i
+const FORMULA = /^\d{1,2}d\d{1,3}(\+\d{1,2}d\d{1,3}|[+-]\d{1,4})*$/i
+const PARTES = /([+-]?)(\d+)(?:d(\d+))?/gi
+
+export const AJUDA_DA_FORMULA = 'Use algo como 2d6, 1d8+3 ou 2d6+1d8+3.'
 
 interface FormulaAnalisada {
-  quantidade: number
-  lados: number
+  grupos: GrupoDeDados[]
   bonus: number
 }
 
-/** Valida e decompõe "2d6", "1d20+5", "3d8-2" sem rolar nada. Máx. 50 dados, lados de 2 a 100. */
+/** Valida e decompõe "2d6", "1d20+5", "2d6+1d8-2" sem rolar nada. Máx. 50 dados no total, lados de 2 a 100. */
 function analisarFormula(texto: string): FormulaAnalisada | null {
-  const m = texto.replace(/\s+/g, '').match(FORMULA)
-  if (!m) return null
+  const limpo = texto.replace(/\s+/g, '')
+  if (!FORMULA.test(limpo)) return null
 
-  const quantidade = Number(m[1])
-  const lados = Number(m[2])
-  const bonus = m[3] ? Number(m[3]) : 0
-  if (quantidade < 1 || quantidade > 50 || lados < 2 || lados > 100) return null
-  return { quantidade, lados, bonus }
+  const grupos: GrupoDeDados[] = []
+  let bonus = 0
+  for (const [, sinal, numero, lados] of limpo.matchAll(PARTES)) {
+    if (lados === undefined) bonus += Number(`${sinal}${numero}`)
+    else grupos.push({ quantidade: Number(numero), lados: Number(lados) })
+  }
+  if (grupos.some((g) => g.quantidade < 1 || g.lados < 2 || g.lados > 100)) return null
+  if (grupos.reduce((n, g) => n + g.quantidade, 0) > MAX_DADOS_NO_MONTE) return null
+  return { grupos, bonus }
 }
 
 export function formulaValida(texto: string): boolean {
@@ -94,10 +100,10 @@ export function rolarFormula(texto: string): ResultadoFormula | null {
   const f = analisarFormula(texto)
   if (!f) return null
 
-  const dados = Array.from({ length: f.quantidade }, () => rolarDado(f.lados))
+  const dados = f.grupos.flatMap((g) => Array.from({ length: g.quantidade }, () => rolarDado(g.lados)))
   const soma = dados.reduce((a, b) => a + b, 0)
   const sufixo = f.bonus ? (f.bonus > 0 ? `+${f.bonus}` : `${f.bonus}`) : ''
-  return { tipo: 'formula', formula: `${f.quantidade}d${f.lados}${sufixo}`, dados, bonus: f.bonus, total: soma + f.bonus }
+  return { tipo: 'formula', formula: `${f.grupos.map((g) => `${g.quantidade}d${g.lados}`).join('+')}${sufixo}`, dados, bonus: f.bonus, total: soma + f.bonus }
 }
 
 /** Dados disponíveis nos botões. */

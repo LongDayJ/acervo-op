@@ -6,7 +6,7 @@ import { useModoJogo } from '../JogoContext'
 import { useEdicao } from '../EdicaoContext'
 import SimboloAtributos from '../SimboloAtributos'
 import CampoTexto from '../CampoTexto'
-import { useEffect, useState, type ElementType } from 'react'
+import { useEffect, useRef, useState, type ElementType } from 'react'
 import {
   ATRIBUTO_NOME,
   calcularDefesa,
@@ -16,19 +16,22 @@ import {
   estadoDaFicha,
   PATENTES,
   indiceDaPatente,
+  lerValorDigitado,
   patenteDaFicha,
   usaDeterminacao,
   limitar,
-  limitePePorRodada,
+  limiteDeGasto,
   sugerirRecursos,
   ehSobrevivente,
   semTreinamento,
   valorBloqueio,
+  valorDoRecurso,
   valorEsquiva,
   type Atributo,
 } from '@/lib/ficha-rules'
 import type { FichaPersonagem } from '@/lib/types'
 import { useFicha } from '../FichaContext'
+import { useDesfazer } from '../DesfazerContext'
 import { useRoll } from '../RollContext'
 import { useCondicoes } from '../CondicoesContext'
 import { deslocamentoComCondicao } from '@/lib/condicoes-efeitos'
@@ -81,17 +84,15 @@ function HexagonoAtributo({ atributo: a, valor, travado, onValor, onRolar }: Hex
           edita ? 'pointer-events-none ring-2 ring-primary/70' : 'hover:bg-primary/15'
         }`}
       />
-      <input
-        type="number"
-        min={0}
-        max={99}
-        value={valor}
-        onChange={(e) => onValor(limitar(Math.trunc(Number(e.target.value)) || 0, 0, 99))}
+      <CampoComRascunho
+        valor={valor}
+        ler={lerInteiro(0, 99)}
+        onMudar={onValor}
         readOnly={!edita}
         tabIndex={edita ? 0 : -1}
-        aria-label={`Valor de ${ATRIBUTO_NOME[a]}`}
-        className={`relative z-10 w-3/4 bg-transparent p-0 text-center text-[clamp(1.2rem,5vw,1.9rem)] font-bold leading-none text-foreground focus:outline-none dark:text-white [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
-          edita ? 'rounded bg-primary/20 ring-1 ring-primary' : 'pointer-events-none select-none'
+        rotulo={`Valor de ${ATRIBUTO_NOME[a]}`}
+        className={`relative z-10 w-3/4 bg-transparent p-0 text-center text-[clamp(1.2rem,5vw,1.9rem)]! font-bold leading-none text-foreground focus:outline-none dark:text-white [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
+          edita ? 'rounded max-sm:h-11 bg-primary/20 ring-1 ring-primary' : 'pointer-events-none select-none'
         }`}
       />
     </>
@@ -147,13 +148,75 @@ function Caixa({ rotulo, children }: { rotulo?: string; children: React.ReactNod
   )
 }
 
+interface CampoComRascunhoProps {
+  valor: number
+  /** Lê o texto digitado; nulo = não muda nada. */
+  ler: (texto: string) => number | null
+  onMudar: (v: number) => void
+  readOnly?: boolean
+  rotulo: string
+  dica?: string
+  className: string
+  tabIndex?: number
+}
+
+/** Só vale no Enter ou ao sair do campo: digitar "45" não pode passar pelo 4. Esc cancela. */
+export function CampoComRascunho({ valor, ler, onMudar, readOnly, rotulo, dica, className, tabIndex }: CampoComRascunhoProps) {
+  // Nulo enquanto nada foi digitado: sair do campo sem mexer não desfaz o que o mestre mudou.
+  const [rascunho, setRascunho] = useState<string | null>(null)
+  const cancelado = useRef(false)
+
+  function confirmar() {
+    const novo = rascunho === null || cancelado.current ? null : ler(rascunho)
+    cancelado.current = false
+    setRascunho(null)
+    if (novo !== null && novo !== valor) onMudar(novo)
+  }
+
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      enterKeyHint="done"
+      autoComplete="off"
+      maxLength={6}
+      value={rascunho ?? valor}
+      readOnly={readOnly}
+      onChange={(e) => setRascunho(e.target.value)}
+      onFocus={(e) => e.target.select()}
+      onClick={(e) => {
+        if (rascunho === null) e.currentTarget.select()
+      }}
+      onBlur={confirmar}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== 'Escape') return
+        cancelado.current = e.key === 'Escape'
+        e.currentTarget.blur()
+      }}
+      aria-label={rotulo}
+      title={dica}
+      tabIndex={tabIndex}
+      className={className}
+    />
+  )
+}
+
+/** Inteiro sem sinal dentro dos limites; vazio ou texto não muda nada. */
+export const lerInteiro = (min: number, max: number) => (texto: string): number | null =>
+  /^\s*\d+\s*$/.test(texto) ? limitar(Number(texto), min, max) : null
+
+const lerMaximo = (texto: string): number | null => (/^\s*\d{1,4}\s*$/.test(texto) ? Number(texto) : null)
+
 interface BarraProps {
   rotulo: string
   /** Classe da cor sólida do preenchimento da barra. */
   cor: { fundo: string }
   atual: number
   max: number
-  onAtual: (v: number) => void
+  /** Verbos de tirar e de devolver uma quantidade. */
+  acoes: readonly [string, string]
+  /** `emSequencia`: veio das setas, e toques seguidos contam como uma mudança só. */
+  onAtual: (v: number, emSequencia?: boolean) => void
   onMax: (v: number) => void
   /** Modo de jogo: o máximo não muda, só o valor atual. */
   travarMax?: boolean
@@ -161,17 +224,48 @@ interface BarraProps {
   marcasMorrendo?: React.ReactNode
 }
 
-function Barra({ rotulo, cor, atual, max, onAtual, onMax, travarMax, marcasMorrendo }: BarraProps) {
+function Barra({ rotulo, cor, atual, max, acoes, onAtual, onMax, travarMax, marcasMorrendo }: BarraProps) {
+  const { podeEditar } = useFicha()
+  const [quantidade, setQuantidade] = useState<string | null>(null)
+  const botaoDeQuantidade = useRef<HTMLButtonElement>(null)
   const pct = max > 0 ? limitar((atual / max) * 100, 0, 100) : 0
-  const passo = (n: number) => onAtual(limitar(atual + n, 0, max))
+  const passo = (n: number) => onAtual(limitar(atual + n, 0, max), true)
+
+  function fecharQuantidade() {
+    setQuantidade(null)
+    botaoDeQuantidade.current?.focus()
+  }
+
+  function aplicar(sinal: 1 | -1) {
+    const n = Number(quantidade)
+    if (!n) return
+    onAtual(limitar(atual + sinal * n, 0, max))
+    fecharQuantidade()
+  }
+
+  const botaoDeAplicar = 'min-h-9 flex-1 rounded border px-2 text-xs font-bold uppercase tracking-wider text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 dark:text-slate-100'
   const btn = 'relative z-10 flex w-9 shrink-0 items-center justify-center text-xl text-white hover:bg-black/20'
 
   return (
     <div>
-      <div className="mb-1 text-center">
+      <div className="relative mb-1 text-center">
         <span className="text-xs font-bold uppercase tracking-wider text-foreground dark:text-slate-100">{rotulo}</span>
+        {podeEditar && (
+          // Sobe pelo espaço entre as barras: alvo de 32px sem aumentar a linha.
+          <button
+            ref={botaoDeQuantidade}
+            type="button"
+            onClick={() => setQuantidade((q) => (q === null ? '' : null))}
+            aria-expanded={quantidade !== null}
+            aria-label={`${rotulo}: ${acoes[0]} ou ${acoes[1]} uma quantidade`}
+            title={`${acoes[0]} ou ${acoes[1]} uma quantidade`}
+            className="absolute bottom-0 right-0 flex h-8 items-end rounded px-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            ± {acoes[0]}
+          </button>
+        )}
       </div>
-      <div className="relative flex h-9 overflow-hidden border border-border bg-muted">
+      <div className="relative flex h-9 max-sm:h-11 overflow-hidden border border-border bg-muted">
         {/* Preenchimento sólido, como na ficha de referência */}
         <div className={`absolute inset-y-0 left-0 transition-[width] ${cor.fundo}`} style={{ width: `${pct}%` }} />
         {marcasMorrendo ? (
@@ -180,7 +274,7 @@ function Barra({ rotulo, cor, atual, max, onAtual, onMax, travarMax, marcasMorre
             onClick={() => onAtual(limitar(1, 0, max))}
             className="relative z-10 flex shrink-0 items-center gap-1 px-3 text-xs font-bold uppercase tracking-wider text-emerald-400 hover:bg-black/20"
             aria-label="Curar: voltar a 1 PV"
-            title="Curar: voltar a 1 PV (encerra a condição inconsciente)"
+            title="Curar: voltar a 1 PV (acorda, mas continua morrendo até ser estabilizado)"
           >
             <span aria-hidden="true" className="text-base leading-none">+</span> Curar
           </button>
@@ -191,23 +285,23 @@ function Barra({ rotulo, cor, atual, max, onAtual, onMax, travarMax, marcasMorre
           </>
         )}
         <div className="relative z-10 flex flex-1 items-center justify-center gap-1 text-sm font-semibold text-white">
-          <input
-            type="number"
-            value={atual}
-            onChange={(e) => onAtual(limitar(Math.trunc(Number(e.target.value)) || 0, 0, max))}
-            aria-label={`${rotulo}: atual`}
-            className="w-10 bg-transparent text-right focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          <CampoComRascunho
+            valor={atual}
+            ler={(texto) => lerValorDigitado(texto, atual, max)}
+            onMudar={(v) => onAtual(v)}
+            rotulo={`${rotulo}: atual`}
+            dica="Digite o novo valor, ou −7 e +5 para tirar e somar"
+            className="h-full w-10 bg-transparent focus:outline-none text-right"
           />
           <span className="text-white/80">/</span>
-          <input
-            type="number"
-            min={0}
-            value={max}
-            onChange={(e) => onMax(Math.max(0, Math.trunc(Number(e.target.value)) || 0))}
+          <CampoComRascunho
+            valor={max}
+            ler={lerMaximo}
+            onMudar={onMax}
             readOnly={travarMax}
-            aria-label={`${rotulo}: máximo`}
-            title={travarMax ? 'Máximo travado no modo de jogo' : 'Máximo'}
-            className="w-10 bg-transparent text-left text-white/80 focus:text-white focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            rotulo={`${rotulo}: máximo`}
+            dica={travarMax ? 'Máximo travado no modo de jogo' : 'Máximo'}
+            className="h-full w-10 bg-transparent focus:outline-none text-left text-white/80 focus:text-white"
           />
         </div>
         {marcasMorrendo ? (
@@ -219,6 +313,37 @@ function Barra({ rotulo, cor, atual, max, onAtual, onMax, travarMax, marcasMorre
           </>
         )}
       </div>
+      {quantidade !== null && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            aplicar(-1)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') fecharQuantidade()
+          }}
+          className="mt-1.5 flex items-center gap-1.5"
+        >
+          <input
+            type="text"
+            inputMode="numeric"
+            autoFocus
+            autoComplete="off"
+            maxLength={4}
+            value={quantidade}
+            onChange={(e) => setQuantidade(e.target.value.replace(/\D/g, ''))}
+            placeholder="Quanto?"
+            aria-label={`${rotulo}: quantidade`}
+            className="h-9 w-24 min-w-0 rounded border border-border bg-background px-2 text-center text-base text-foreground focus:outline-none focus:ring-1 focus:ring-ring sm:text-sm"
+          />
+          <button type="submit" disabled={!Number(quantidade)} className={`${botaoDeAplicar} border-red-500/60 hover:bg-red-500/10`}>
+            {acoes[0]}
+          </button>
+          <button type="button" onClick={() => aplicar(1)} disabled={!Number(quantidade)} className={`${botaoDeAplicar} border-emerald-500/60 hover:bg-emerald-500/10`}>
+            {acoes[1]}
+          </button>
+        </form>
+      )}
     </div>
   )
 }
@@ -247,33 +372,36 @@ function Caveira() {
   )
 }
 
-/**
- * Regra: quem inicia três turnos morrendo na mesma cena (não necessariamente seguidos) morre.
- * A contagem vale só para a cena atual, então fica neste navegador (sem coluna no banco)
- * e some quando a ficha deixa de estar morrendo (PV > 0).
- */
-function TurnosMorrendo({ fichaId }: { fichaId: number }) {
-  const chave = `ficha-morrendo-${fichaId}`
-  const [turnos, setTurnos] = useState(0)
+/** Fora de "morrendo": lembra as marcas da cena, que voltam se o personagem cair de novo. */
+function MarcasDaCena() {
+  const { ficha, update, podeEditar } = useFicha()
+  const turnos = ficha.turnosMorrendo
+  if (turnos === 0) return null
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 text-xs text-muted-foreground">
+      <span title="Três turnos iniciados morrendo na mesma cena, mesmo com cura no meio, matam">
+        <strong className="text-red-700 dark:text-red-400">
+          {turnos} de {TURNOS_PARA_MORRER}
+        </strong>{' '}
+        turnos morrendo nesta cena
+      </span>
+      {podeEditar && (
+        <button
+          type="button"
+          onClick={() => update({ turnosMorrendo: 0 })}
+          className="min-h-9 rounded px-2 font-semibold text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          A cena acabou: zerar
+        </button>
+      )}
+    </div>
+  )
+}
 
-  useEffect(() => {
-    try {
-      const n = Number(localStorage.getItem(chave))
-      setTurnos(Number.isInteger(n) ? limitar(n, 0, TURNOS_PARA_MORRER) : 0)
-    } catch {
-      /* armazenamento indisponível: segue só em memória */
-    }
-  }, [chave])
-
-  const definir = (n: number) => {
-    setTurnos(n)
-    try {
-      localStorage.setItem(chave, String(n))
-    } catch {
-      /* ignore */
-    }
-  }
-
+/** Regra: quem inicia três turnos morrendo na mesma cena, seguidos ou não, morre. Curar não zera a contagem. */
+function TurnosMorrendo() {
+  const { ficha, update, podeEditar } = useFicha()
+  const turnos = ficha.turnosMorrendo
   const morreu = turnos >= TURNOS_PARA_MORRER
   return (
     <div
@@ -290,7 +418,8 @@ function TurnosMorrendo({ fichaId }: { fichaId: number }) {
             type="button"
             aria-pressed={marcado}
             aria-label={`Turno ${i + 1} morrendo`}
-            onClick={() => definir(marcado && i === turnos - 1 ? i : i + 1)}
+            disabled={!podeEditar}
+            onClick={() => update({ turnosMorrendo: marcado && i === turnos - 1 ? i : i + 1 })}
             className={`flex h-8 w-7 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               marcado ? 'text-red-500' : 'text-muted-foreground/50 hover:text-muted-foreground'
             }`}
@@ -299,6 +428,29 @@ function TurnosMorrendo({ fichaId }: { fichaId: number }) {
           </button>
         )
       })}
+    </div>
+  )
+}
+
+/** Curar PV acorda; "morrendo" só termina aqui (Medicina DT 20 ou um efeito que diga isso). */
+function Morrendo({ inconsciente, onEstabilizar, children }: { inconsciente: boolean; onEstabilizar: () => void; children?: React.ReactNode }) {
+  const { podeEditar } = useFicha()
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 text-xs text-muted-foreground">
+      <span>
+        <strong className="text-red-700 dark:text-red-400">Morrendo</strong> {inconsciente ? 'e inconsciente' : 'mesmo acordado'}
+      </span>
+      {children}
+      {podeEditar && (
+        <button
+          type="button"
+          onClick={onEstabilizar}
+          title={`Medicina (DT 20, +5 por vez já estabilizado na cena) ou efeito que encerre morrendo${inconsciente ? '. Fica com 1 PV' : ''}`}
+          className="min-h-9 rounded px-2 font-semibold text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Estabilizar
+        </button>
+      )}
     </div>
   )
 }
@@ -318,14 +470,12 @@ function PainelPatente() {
         {ficha.patenteAutomatica !== false && (
           <label className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
             Prestígio
-            <input
-              type="number"
-              min={0}
-              max={99999}
-              value={ficha.prestigio}
-              onChange={(e) => update({ prestigio: limitar(Math.trunc(Number(e.target.value)) || 0, 0, 99999) })}
+            <CampoComRascunho
+              valor={ficha.prestigio}
+              ler={lerInteiro(0, 99999)}
+              onMudar={(prestigio) => update({ prestigio })}
               readOnly={jogo}
-              aria-label="Pontos de prestígio"
+              rotulo="Pontos de prestígio"
               className="w-16 border-0 border-b border-muted-foreground/60 bg-transparent text-center text-sm text-foreground focus:border-primary focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
             />
           </label>
@@ -362,6 +512,7 @@ export function SugestaoDeRecursos() {
   const { jogo } = useModoJogo()
   const sugestao = sugerirRecursos(ficha)
   const usaPd = usaDeterminacao(ficha)
+  const permanente = ficha.sanPermanente ?? 0
   // Sobrevivente evolui por estágios, não por NEX.
   const porEstagio = !ficha.regraPatente && ehSobrevivente(ficha)
   const jaCalculado =
@@ -405,6 +556,14 @@ export function SugestaoDeRecursos() {
       ) : (
         <span>Preencha Classe (Combatente, Especialista, Ocultista, Mundano ou Sobrevivente) e NEX para ver os valores sugeridos.</span>
       )}
+      {!usaPd && permanente > 0 && (
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+          <span>Sanidade perdida para sempre: {permanente} (já fora do máximo).</span>
+          <button type="button" onClick={() => update({ sanPermanente: permanente - 1, sanMax: ficha.sanMax + 1 })} className="bg-muted px-2 py-1 text-foreground hover:bg-accent">
+            Devolver 1
+          </button>
+        </div>
+      )}
       {porEstagio && ficha.estagio > 1 && (
         <p className="mt-1">{GANHOS_DO_ESTAGIO[ficha.estagio]}</p>
       )}
@@ -415,26 +574,71 @@ export function SugestaoDeRecursos() {
   )
 }
 
+export type Recurso = 'pv' | 'pe' | 'san'
+
+export const COR_DO_RECURSO: Record<Recurso, string> = { pv: 'bg-red-600', pe: 'bg-orange-700', san: 'bg-sky-700' }
+
+const ACOES_DO_RECURSO: Record<Recurso, readonly [string, string]> = {
+  pv: ['Dano', 'Cura'],
+  pe: ['Gastar', 'Recuperar'],
+  san: ['Perder', 'Recuperar'],
+}
+
+export function nomeDoRecurso(ficha: FichaPersonagem, recurso: Recurso): string {
+  if (recurso === 'pv') return 'Vida'
+  if (recurso === 'san') return 'Sanidade'
+  return usaDeterminacao(ficha) ? 'Determinação' : 'Esforço'
+}
+
+/** Barra de um recurso ligada à ficha: no quadro de recursos e na faixa do topo do celular. */
+export function BarraDoRecurso({ recurso }: { recurso: Recurso }) {
+  const { ficha, update } = useFicha()
+  const { mudarRecurso } = useDesfazer()
+  const { jogo } = useModoJogo()
+  const nome = nomeDoRecurso(ficha, recurso)
+  const atual = valorDoRecurso(ficha, recurso)
+  const semPv = recurso === 'pv' && atual <= 0 && estadoDaFicha(ficha) === 'morrendo'
+
+  function mudarMaximo(v: number) {
+    if (recurso === 'pv') update({ pvMax: v, pvAtual: ficha.pvAtual === null ? null : Math.min(ficha.pvAtual, v) })
+    else if (recurso === 'pe') update({ peMax: v, peAtual: ficha.peAtual === null ? null : Math.min(ficha.peAtual, v) })
+    else update({ sanMax: v, sanPerdida: Math.min(ficha.sanPerdida, v) })
+  }
+
+  return (
+    <Barra
+      rotulo={nome}
+      marcasMorrendo={semPv ? <TurnosMorrendo /> : undefined}
+      cor={{ fundo: COR_DO_RECURSO[recurso] }}
+      atual={atual}
+      max={{ pv: ficha.pvMax, pe: ficha.peMax, san: ficha.sanMax }[recurso]}
+      acoes={ACOES_DO_RECURSO[recurso]}
+      onAtual={(v, emSequencia) => mudarRecurso(recurso, nome, v, emSequencia)}
+      travarMax={jogo}
+      onMax={mudarMaximo}
+    />
+  )
+}
+
 export function RecursosCard() {
   const { ficha, update } = useFicha()
+  const { mudar, mudarRecurso } = useDesfazer()
   const { jogo } = useModoJogo()
-  const estado = estadoDaFicha(ficha)
+  const pv = valorDoRecurso(ficha, 'pv')
+  const morrendo = estadoDaFicha(ficha) === 'morrendo'
+  const semPv = morrendo && pv <= 0
+
+  function estabilizar() {
+    if (semPv) mudarRecurso('pv', 'Vida', 1, false, { morrendo: false })
+    else mudar('Estabilizado', { morrendo: false })
+  }
+
   const usaPd = usaDeterminacao(ficha)
   const patente = ficha.regraPatente
   // Sobrevivente evolui por estágios, não por NEX (com patente ou NEX & Experiência, o seletor de NEX fica).
   const porEstagio = !patente && ehSobrevivente(ficha)
   const nivelMinimo = semTreinamento(ficha) ? 0 : 1
   const patenteAtual = patenteDaFicha(ficha.prestigio)
-
-  // Curou (PV > 0): a contagem de turnos morrendo da cena termina.
-  useEffect(() => {
-    if (estado === 'morrendo') return
-    try {
-      localStorage.removeItem(`ficha-morrendo-${ficha.id}`)
-    } catch {
-      /* ignore */
-    }
-  }, [estado, ficha.id])
 
   // Cada quadrado do mapa tem 1,5 m: "9m" vira "6q".
   // Fora da edição o campo mostra o valor já com a carga; ao digitar, volta o valor gravado.
@@ -445,11 +649,6 @@ export function RecursosCard() {
   const textoDeslocamento = editandoDeslocamento ? ficha.deslocamento : naMesa
   const metros = /(\d+(?:[.,]\d+)?)\s*m/i.exec(naMesa)
   const quadrados = metros ? Math.round(Number(metros[1].replace(',', '.')) / 1.5) : null
-
-  const pvAtual = ficha.pvAtual ?? ficha.pvMax
-  const peAtual = ficha.peAtual ?? ficha.peMax
-  const sanAtual = ficha.sanMax - ficha.sanPerdida
-
 
   return (
     <section className={`${painel} space-y-4`} aria-label="Recursos">
@@ -503,15 +702,12 @@ export function RecursosCard() {
             {ficha.regraNexExperiencia ? (
               // Com NEX & Experiência o NEX sobe de 1 em 1% por exposição: campo livre.
               <>
-                <input
-                  type="number"
-                  min={0}
-                  max={99}
-                  value={ficha.nex ?? ''}
-                  placeholder="0"
-                  onChange={(e) => update({ nex: e.target.value === '' ? null : limitar(Math.trunc(Number(e.target.value)) || 0, 0, 99) })}
+                <CampoComRascunho
+                  valor={ficha.nex ?? 0}
+                  ler={lerInteiro(0, 99)}
+                  onMudar={(nex) => update({ nex })}
                   readOnly={jogo}
-                  aria-label="NEX"
+                  rotulo="NEX"
                   className="w-7 bg-transparent text-center focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
                 />
                 <span>%</span>
@@ -542,19 +738,20 @@ export function RecursosCard() {
             </Caixa>
           </>
         )}
-        <Caixa rotulo={usaPd ? 'PD / turno' : 'PE / turno'}>{patente ? patenteAtual.limitePd : limitePePorRodada(ficha)}</Caixa>
+        <Caixa rotulo={usaPd ? 'PD / turno' : 'PE / turno'}>{limiteDeGasto(ficha)}</Caixa>
         <Caixa rotulo="Deslocamento">
           <span className="flex items-center gap-1.5 whitespace-nowrap">
             <input
               type="text"
               value={textoDeslocamento}
+              maxLength={20}
               onChange={(e) => update({ deslocamento: e.target.value })}
               onFocus={() => setEditandoDeslocamento(!jogo)}
               onBlur={() => setEditandoDeslocamento(false)}
               readOnly={jogo}
               aria-label="Deslocamento"
               style={{ width: `${Math.max(3, textoDeslocamento.length + 1)}ch` }}
-              className="bg-transparent text-center focus:outline-none"
+              className="bg-transparent text-center focus:outline-none max-sm:h-9"
             />
             {quadrados !== null && (
               <>
@@ -574,36 +771,16 @@ export function RecursosCard() {
         </Caixa>
       </div>
 
-      <Barra
-        rotulo="Vida"
-        marcasMorrendo={estado === 'morrendo' ? <TurnosMorrendo fichaId={ficha.id} /> : undefined}
-        cor={{ fundo: 'bg-red-600' }}
-        atual={pvAtual}
-        max={ficha.pvMax}
-        onAtual={(v) => update({ pvAtual: v })}
-        travarMax={jogo}
-        onMax={(v) => update({ pvMax: v, pvAtual: ficha.pvAtual === null ? null : Math.min(ficha.pvAtual, v) })}
-      />
-      {!usaPd && (
-      <Barra
-        rotulo="Sanidade"
-        cor={{ fundo: 'bg-sky-600' }}
-        atual={sanAtual}
-        max={ficha.sanMax}
-        onAtual={(v) => update({ sanPerdida: ficha.sanMax - v })}
-        travarMax={jogo}
-        onMax={(v) => update({ sanMax: v, sanPerdida: Math.min(ficha.sanPerdida, v) })}
-      />
+      <BarraDoRecurso recurso="pv" />
+      {morrendo ? (
+        <Morrendo inconsciente={semPv} onEstabilizar={estabilizar}>
+          {!semPv && <TurnosMorrendo />}
+        </Morrendo>
+      ) : (
+        <MarcasDaCena />
       )}
-      <Barra
-        rotulo={usaPd ? 'Determinação' : 'Esforço'}
-        cor={{ fundo: 'bg-orange-500' }}
-        atual={peAtual}
-        max={ficha.peMax}
-        onAtual={(v) => update({ peAtual: v })}
-        travarMax={jogo}
-        onMax={(v) => update({ peMax: v, peAtual: ficha.peAtual === null ? null : Math.min(ficha.peAtual, v) })}
-      />
+      {!usaPd && <BarraDoRecurso recurso="san" />}
+      <BarraDoRecurso recurso="pe" />
 
       {patente && <PainelPatente />}
 
@@ -626,7 +803,7 @@ function CampoLinha({ rotulo, campo, maxLength, className = '' }: { rotulo: stri
         value={ficha[campo] ?? ''}
         maxLength={maxLength}
         onChange={(e) => update({ [campo]: e.target.value || null } as Partial<FichaPersonagem>)}
-        className="h-6 min-w-0 border-0 border-b border-muted-foreground/60 bg-transparent px-0 text-sm text-foreground focus:border-primary focus:outline-none"
+        className="h-6 max-sm:h-9 min-w-0 border-0 border-b border-muted-foreground/60 bg-transparent px-0 text-sm text-foreground focus:border-primary focus:outline-none"
       />
     </label>
   )
@@ -695,7 +872,7 @@ export function DefesaCard() {
         readOnly={!editando}
         tabIndex={editando ? 0 : -1}
         aria-label={`Defesa: ${rotulo}`}
-        className={`h-6 w-9 rounded border border-border bg-background text-center text-sm font-bold text-foreground focus:border-primary focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none ${
+        className={`h-6 w-9 max-sm:h-9 rounded border border-border bg-background text-center text-sm font-bold text-foreground focus:border-primary focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none ${
           editando ? '' : 'pointer-events-none select-none bg-transparent'
         }`}
       />
@@ -704,10 +881,10 @@ export function DefesaCard() {
 
   /** Ícone grande: dá para achar a defesa sem ler o rótulo. */
   const bloco = (rotulo: string, Icone: ElementType, valor: number | string, dica: string) => (
-    <div title={dica} className="flex min-w-0 items-center justify-center gap-2.5 rounded-md border border-border bg-muted/40 px-2 py-2">
-      <Icone className="h-8 w-8 shrink-0 text-primary" aria-hidden="true" {...(Icone === Shield ? { strokeWidth: 2.25 } : {})} />
+    <div title={dica} className="flex min-w-0 items-center justify-center gap-2.5 rounded-md border border-border bg-muted/40 px-2 py-2 max-sm:gap-1.5 max-sm:px-1">
+      <Icone className="h-8 w-8 shrink-0 text-primary max-sm:h-6 max-sm:w-6" aria-hidden="true" {...(Icone === Shield ? { strokeWidth: 2.25 } : {})} />
       <div className="min-w-0 space-y-1">
-        <p className="text-[10px] font-extrabold uppercase leading-none tracking-wider text-foreground dark:text-slate-100">{rotulo}</p>
+        <p className="text-[10px] font-extrabold uppercase leading-none tracking-wider text-foreground max-sm:tracking-normal dark:text-slate-100">{rotulo}</p>
         <p className="text-2xl font-extrabold leading-none tabular-nums text-foreground dark:text-slate-100">{valor}</p>
       </div>
     </div>

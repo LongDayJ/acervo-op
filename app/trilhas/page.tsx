@@ -1,4 +1,5 @@
 import { getClasses, getTrilhas, getPoderes } from '@/lib/data'
+import { PaginaIndisponivel } from '@/components/pagina-indisponivel'
 import { TrilhasClient } from '@/components/trilhas-client'
 import { achatarParams } from '@/lib/catalogo-url'
 import type { Poder } from '@/lib/types'
@@ -19,11 +20,6 @@ export default async function TrilhasPage({ searchParams }: { searchParams: Prom
       </main>
     )
   } catch {
-    return (
-      <div className="flex flex-col items-center justify-center h-[60vh] gap-3 text-center px-4">
-        <p className="text-sm font-medium text-foreground">Trilhas indisponível</p>
-        <p className="text-xs text-muted-foreground">API não está respondendo. Inicie o servidor em localhost:3001.</p>
-      </div>
-    )
+    return <PaginaIndisponivel titulo="Trilhas" />
   }
 }

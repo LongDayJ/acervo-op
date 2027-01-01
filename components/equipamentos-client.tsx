@@ -1,10 +1,12 @@
 'use client'
 
 import { ChevronRight } from 'lucide-react'
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { BarraFiltros, CatalogoBase, Etiqueta, ordenacaoDe, type ColunaCatalogo } from '@/components/catalogo/catalogo-base'
 import type { GrupoBusca } from '@/components/catalogo/busca-inteligente'
+import { useItemNoEndereco } from '@/components/catalogo/usar-item-no-endereco'
 import { MenuFiltro } from '@/components/menu-filtro'
+import { combina, nomePrimeiro } from '@/lib/busca'
 import { cn, getElementStyle } from '@/lib/utils'
 import { ALCANCE, EMPUNHADURA, PROFICIENCIA, SUBTIPO, TIPO_DANO } from '@/lib/arma-rotulos'
 import type { AplicaA, Arma, ItemCatalogoApi, ModificacaoCatalogo, ProtecaoCatalogo } from '@/lib/types'
@@ -38,14 +40,6 @@ interface Entrada {
 }
 
 const TIPO_ROTULO: Record<Tipo, string> = { arma: 'Arma', item: 'Item', protecao: 'Proteção', modificacao: 'Modificação', maldicao: 'Maldição' }
-const TIPO_COR: Record<Tipo, string> = {
-  arma: 'bg-red-500/15 text-red-600 dark:text-red-300',
-  item: 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
-  protecao: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300',
-  modificacao: 'bg-amber-500/15 text-amber-600 dark:text-amber-300',
-  maldicao: 'bg-rose-500/15 text-rose-600 dark:text-rose-300',
-}
-
 
 const APLICA_ROTULO: Record<AplicaA, string> = {
   arma_corpo_a_corpo: 'Corpo a corpo',
@@ -198,9 +192,9 @@ function ElementoTag({ nome }: { nome: string }) {
 function Selos({ e }: { e: Entrada }) {
   return (
     <>
-      {e.amaldicoado && <span className="text-[10px] font-semibold text-rose-400">amaldiçoado</span>}
+      {e.amaldicoado && <span className="text-[10px] font-semibold text-rose-700 dark:text-rose-400">amaldiçoado</span>}
       {e.amaldicoado && e.elemento && <ElementoTag nome={e.elemento} />}
-      {!e.amaldicoado && e.paranormal && <span className="text-[10px] font-semibold text-violet-400">paranormal</span>}
+      {!e.amaldicoado && e.paranormal && <span className="text-[10px] font-semibold text-violet-600 dark:text-violet-400">paranormal</span>}
     </>
   )
 }
@@ -229,7 +223,7 @@ const COL_NOME: Coluna = {
 const COL_CAT: Coluna = {
   rotulo: 'Cat.',
   ordem: ['cat-asc', 'cat-desc'],
-  className: 'w-16 whitespace-nowrap font-bold tabular-nums text-primary',
+  className: 'w-16 whitespace-nowrap font-semibold tabular-nums text-foreground',
   celula: (e) => e.categoria ?? '—',
 }
 const COL_ESP: Coluna = {
@@ -240,47 +234,24 @@ const COL_ESP: Coluna = {
 }
 const COL_ELEMENTO: Coluna = { rotulo: 'Elemento', className: 'w-28', celula: (e) => (e.elemento ? <ElementoTag nome={e.elemento} /> : '—') }
 const COL_DESCRICAO: Coluna = { rotulo: 'Descrição', previa: true, className: 'min-w-[18rem]', celula: (e) => <span className="line-clamp-2 text-muted-foreground">{e.descricao || '—'}</span> }
-/** Cores das colunas em badge: coluna → valor. Classes por extenso para o Tailwind gerar. */
-const CORES_BADGE: Record<string, Record<string, string>> = {
-  Proficiência: {
-    Simples: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300',
-    Tática: 'bg-amber-500/15 text-amber-600 dark:text-amber-300',
-    Pesada: 'bg-rose-500/15 text-rose-600 dark:text-rose-300',
-    Leve: 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
-  },
-  Alcance: {
-    'Corpo a corpo': 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300',
-    Curto: 'bg-teal-500/15 text-teal-600 dark:text-teal-300',
-    Médio: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-300',
-    Longo: 'bg-blue-500/15 text-blue-600 dark:text-blue-300',
-    Extremo: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300',
-  },
-  'Tipo de dano': {
-    Corte: 'bg-red-500/15 text-red-600 dark:text-red-300',
-    Impacto: 'bg-orange-500/15 text-orange-600 dark:text-orange-300',
-    Perfuração: 'bg-blue-500/15 text-blue-600 dark:text-blue-300',
-    Balístico: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300',
-    Fogo: 'bg-amber-500/15 text-amber-600 dark:text-amber-300',
-  },
-  Empunhadura: {
-    Leve: 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
-    'Uma mão': 'bg-violet-500/15 text-violet-600 dark:text-violet-300',
-    'Duas mãos': 'bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-300',
-    Versátil: 'bg-teal-500/15 text-teal-600 dark:text-teal-300',
-  },
+/** Só a proficiência leva selo: três tons da cor do tema, do mais fraco ao mais forte. */
+const COR_PROFICIENCIA: Record<string, string> = {
+  Simples: 'border-muted-foreground/40 text-foreground',
+  Tática: 'border-transparent bg-primary/20 text-[color-mix(in_oklab,var(--primary)_30%,var(--foreground))]',
+  Pesada: 'border-transparent bg-primary text-primary-foreground',
 }
-const colBadge = (rotulo: string, valor: (e: Entrada) => string = (e) => dado(e, rotulo)): Coluna => ({
-  rotulo,
+const COL_PROFICIENCIA: Coluna = {
+  rotulo: 'Proficiência',
   className: 'whitespace-nowrap',
-  celula: (e) => {
-    const v = valor(e)
-    return <span className={cn('rounded px-1.5 py-0.5 text-[11px] font-medium', CORES_BADGE[rotulo]?.[v] ?? 'bg-muted text-muted-foreground')}>{v}</span>
-  },
-})
-const COL_PROFICIENCIA = colBadge('Proficiência', (e) => e.grupo)
+  celula: (e) => (
+    <span className={cn('inline-block min-w-[4.25rem] rounded border px-2 py-0.5 text-center text-[13px] font-semibold leading-snug', COR_PROFICIENCIA[e.grupo] ?? COR_PROFICIENCIA.Simples)}>
+      {e.grupo}
+    </span>
+  ),
+}
 const colDado = (rotulo: string, className = 'whitespace-nowrap', chave = rotulo): Coluna => ({ rotulo, className, celula: (e) => dado(e, chave) })
 
-const COL_TIPO: Coluna = { rotulo: 'Tipo', className: 'w-24', celula: (e) => <span className={cn('rounded px-1.5 py-0.5 text-[11px] font-medium', TIPO_COR[e.tipo])}>{TIPO_ROTULO[e.tipo]}</span> }
+const COL_TIPO: Coluna = { rotulo: 'Tipo', className: 'w-24', celula: (e) => <span className={cn(e.tipo === 'maldicao' && 'font-semibold text-rose-700 dark:text-rose-400')}>{TIPO_ROTULO[e.tipo]}</span> }
 
 /** Tabelas largas. Equipamentos ('todos') usa a lista com ficha ao lado. */
 const COLUNAS: Record<Exclude<Aba, 'todos'>, Coluna[]> = {
@@ -288,11 +259,11 @@ const COLUNAS: Record<Exclude<Aba, 'todos'>, Coluna[]> = {
     COL_NOME,
     COL_CAT,
     COL_PROFICIENCIA,
-    colDado('Dano', 'whitespace-nowrap font-mono'),
-    colDado('Crítico', 'whitespace-nowrap font-mono'),
-    colBadge('Alcance'),
-    colBadge('Tipo de dano'),
-    colBadge('Empunhadura'),
+    colDado('Dano', 'whitespace-nowrap text-base font-bold tabular-nums text-foreground'),
+    colDado('Crítico', 'whitespace-nowrap tabular-nums'),
+    colDado('Alcance'),
+    colDado('Tipo de dano'),
+    colDado('Empunhadura'),
     COL_ESP,
     colDado('Habilidades', 'min-w-[8rem]'),
   ],
@@ -302,7 +273,7 @@ const COLUNAS: Record<Exclude<Aba, 'todos'>, Coluna[]> = {
 }
 
 /** Linha aberta: descrição inteira e o que não coube nas colunas. */
-function Detalhe({ e }: { e: Entrada }) {
+function Detalhe({ e, colunas }: { e: Entrada; colunas: Coluna[] }) {
   const extras = [
     ...e.propriedades.filter((p) => ['Subtipo', 'Capacidade'].includes(p.rotulo)),
     ...(e.fonte ? [{ rotulo: 'Fonte', valor: e.fonte }] : []),
@@ -310,6 +281,15 @@ function Detalhe({ e }: { e: Entrada }) {
   return (
     // Uma coluna com medida de leitura: linha longa demais ou texto partido em colunas cansa.
     <div className="max-w-[80ch] space-y-3">
+      {/* Em tela estreita estas colunas ficam fora da vista: aqui elas aparecem sem rolar de lado. */}
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-3 xl:hidden">
+        {colunas.filter((c) => c.rotulo !== 'Nome' && !c.previa).map((c) => (
+          <div key={c.rotulo} className="min-w-0">
+            <dt className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{c.rotulo}</dt>
+            <dd className="break-words text-foreground">{c.celula(e)}</dd>
+          </div>
+        ))}
+      </dl>
       {e.descricao ? (
         <p className="whitespace-pre-line text-[14px] leading-7 text-foreground/85">{e.descricao}</p>
       ) : (
@@ -332,32 +312,15 @@ function Detalhe({ e }: { e: Entrada }) {
 const chaveDaEntrada = (e: Entrada) => e.chave
 const tipoDeEquipamento = (e: Entrada) => (e.tipo === 'protecao' ? 'Proteção' : e.grupo)
 
-// Classes por extenso para o Tailwind gerar. Grupo novo no banco cai no cinza.
+/** Só o que é sobrenatural leva cor; os outros grupos ficam no texto normal. */
 const COR_GRUPO: Record<string, string> = {
-  Acessórios: 'bg-amber-500/15 text-amber-600 dark:text-amber-300',
-  Explosivos: 'bg-orange-500/15 text-orange-600 dark:text-orange-300',
-  'Itens amaldiçoados': 'bg-rose-500/15 text-rose-600 dark:text-rose-300',
-  'Itens operacionais': 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
-  'Itens paranormais': 'bg-violet-500/15 text-violet-600 dark:text-violet-300',
-  Medicamentos: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300',
-  Munição: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300',
-  Proteção: 'bg-teal-500/15 text-teal-600 dark:text-teal-300',
-}
-/** A cor "esquenta" conforme a categoria sobe. */
-const COR_CATEGORIA: Record<string, string> = {
-  '0': 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300',
-  I: 'bg-sky-500/15 text-sky-600 dark:text-sky-300',
-  II: 'bg-violet-500/15 text-violet-600 dark:text-violet-300',
-  III: 'bg-amber-500/15 text-amber-600 dark:text-amber-300',
-  IV: 'bg-rose-500/15 text-rose-600 dark:text-rose-300',
+  'Itens amaldiçoados': 'font-semibold text-rose-700 dark:text-rose-400',
+  'Itens paranormais': 'font-semibold text-violet-600 dark:text-violet-400',
 }
 
-function Badge({ cor, children, title }: { cor?: string; children: React.ReactNode; title?: string }) {
-  return (
-    <span title={title} className={cn('inline-block max-w-full truncate rounded px-1.5 py-0.5 align-middle text-[11px] font-medium', cor ?? 'bg-muted text-muted-foreground')}>
-      {children}
-    </span>
-  )
+function Grupo({ e, className }: { e: Entrada; className?: string }) {
+  const grupo = tipoDeEquipamento(e)
+  return <span title={grupo} className={cn('inline-block max-w-full truncate align-middle', COR_GRUPO[grupo], className)}>{grupo}</span>
 }
 
 /** Ficha ao lado da lista (itens e proteções). */
@@ -374,7 +337,7 @@ function FichaEquipamento({ e }: { e: Entrada }) {
       <header className="flex flex-wrap items-stretch justify-between gap-4 rounded-lg border border-primary/30 bg-primary/10 p-4">
         <div className="min-w-0 flex-[1_1_14rem] space-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge cor={COR_GRUPO[tipoDeEquipamento(e)]}>{tipoDeEquipamento(e)}</Badge>
+            <Grupo e={e} className="text-sm" />
             {e.elemento && <span className={cn(selo, getElementStyle(e.elemento).pill)}>{e.elemento}</span>}
             {/* O grupo já diz quando é amaldiçoado ou paranormal; o selo só aparece quando não diz. */}
             {e.paranormal && !e.amaldicoado && e.grupo !== 'Itens paranormais' && <span className={cn(selo, 'bg-violet-500/15 text-violet-600 dark:text-violet-300')}>Paranormal</span>}
@@ -425,8 +388,6 @@ export function EquipamentosClient({
   const [espMin, setEspMin] = useState(inicial.espMin)
   const [espMax, setEspMax] = useState(inicial.espMax)
   const [ordem, setOrdem] = useState<Ordem>(ORDENS.some((o) => o.id === inicial.ordem) ? (inicial.ordem as Ordem) : 'nome')
-  const [aberta, setAberta] = useState<string | null>(inicial.item)
-  const linhasRef = useRef(new Map<string, HTMLButtonElement>())
 
   const tiposDaAba = (abas.find((a) => a.id === aba) ?? abas[0]).tipos
   // Nas abas que misturam tipos, o filtro "Tipo" agrupa por tipo; em Equipamentos, pelo grupo do livro.
@@ -457,7 +418,7 @@ export function EquipamentosClient({
   // Trocar de aba descarta filtros que não existem nela.
   function trocarAba(nova: Aba) {
     setAba(nova); setGrupos([]); setCaracteristicas([]); setElementos([]); setCategorias([]); setNaturezas([]); setEspMin(''); setEspMax('')
-    setAberta(null)
+    soltar()
   }
 
   const minEsp = numero(espMin)
@@ -465,7 +426,6 @@ export function EquipamentosClient({
   const natureza = (e: Entrada) => (e.amaldicoado ? 'amaldicoado' : e.paranormal ? 'paranormal' : 'comum')
 
   const filtradas = useMemo(() => {
-    const q = busca.trim().toLowerCase()
     const lista = daAba.filter((e) => {
       const grupoChave = chaveGrupo(e)
       return (
@@ -476,11 +436,11 @@ export function EquipamentosClient({
         (caracteristicas.length === 0 || caracteristicas.every((c) => e.caracteristicas.includes(c))) &&
         (minEsp === null || (e.espacos !== null && e.espacos >= minEsp)) &&
         (maxEsp === null || (e.espacos !== null && e.espacos <= maxEsp)) &&
-        (!q || `${e.nome} ${e.grupo} ${e.resumo} ${e.descricao}`.toLowerCase().includes(q))
+        combina([e.nome, e.grupo, e.resumo, e.descricao], busca)
       )
     })
     const porNome = (a: Entrada, b: Entrada) => a.nome.localeCompare(b.nome, 'pt-BR')
-    return [...lista].sort((a, b) => {
+    const ordenada = [...lista].sort((a, b) => {
       switch (ordem) {
         case 'nome-desc': return porNome(b, a)
         case 'cat-asc': return catPeso(a.categoria) - catPeso(b.categoria) || porNome(a, b)
@@ -490,6 +450,7 @@ export function EquipamentosClient({
         default: return porNome(a, b)
       }
     })
+    return nomePrimeiro(ordenada, busca, (e) => e.nome)
   }, [daAba, mistura, busca, categorias, grupos, elementos, naturezas, caracteristicas, minEsp, maxEsp, ordem])
 
   const temFiltro =
@@ -511,23 +472,24 @@ export function EquipamentosClient({
     espmax: maxEsp !== null ? String(maxEsp) : undefined,
     ordem: ordem !== 'nome' ? ordem : undefined,
   }
-  const paramsKey = JSON.stringify(params)
 
-  // Em Equipamentos quem cuida do endereço é o CatalogoBase.
-  useEffect(() => {
-    if (pagina === 'equipamentos') return
-    const p = new URLSearchParams()
-    if (aberta) p.set('item', aberta)
-    for (const [k, v] of Object.entries(JSON.parse(paramsKey) as typeof params)) if (v) p.set(k, v)
-    const qs = p.toString()
-    window.history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname)
-  }, [pagina, aberta, paramsKey])
-
-  useEffect(() => {
-    if (inicial.item) linhasRef.current.get(inicial.item)?.scrollIntoView({ block: 'center' })
-    // Só na montagem.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  const linhasRef = useRef(new Map<string, HTMLButtonElement>())
+  const detalheRef = useRef<HTMLDivElement>(null)
+  const { escolhida, aberto, abrir, fechar, soltar } = useItemNoEndereco({
+    parametro: 'item',
+    // Em Equipamentos quem cuida do endereço é o CatalogoBase.
+    ativo: pagina !== 'equipamentos',
+    inicial: inicial.item,
+    filtros: params,
+    visivel: (chave) => filtradas.some((e) => e.chave === chave),
+    limparFiltros: () => { limpar(); setAba(abas[0].id) },
+    buscar: setBusca,
+    detalhe: detalheRef,
+    rolagem: 'nearest',
+    linha: (chave) => linhasRef.current.get(chave),
+    aoChegar: (chave) => linhasRef.current.get(chave)?.scrollIntoView({ block: 'center' }),
+  })
+  const aberta = aberto ? escolhida : null
 
   function teclaLista(ev: React.KeyboardEvent) {
     const i = filtradas.findIndex((e) => linhasRef.current.get(e.chave) === ev.target)
@@ -607,8 +569,8 @@ export function EquipamentosClient({
   if (pagina === 'equipamentos') {
     const colunasLista: ColunaCatalogo<Entrada>[] = [
       { rotulo: 'Nome', ordenacao: ordenacaoDe(ordem, setOrdem, 'nome', 'nome-desc'), celula: (e) => e.nome },
-      { rotulo: 'Tipo', className: 'w-44 max-sm:hidden lg:max-xl:hidden', celula: (e) => <Badge cor={COR_GRUPO[tipoDeEquipamento(e)]} title={tipoDeEquipamento(e)}>{tipoDeEquipamento(e)}</Badge> },
-      { rotulo: 'Cat.', className: 'w-16', ordenacao: ordenacaoDe(ordem, setOrdem, 'cat-asc', 'cat-desc'), celula: (e) => (e.categoria === null ? '—' : <Badge cor={COR_CATEGORIA[e.categoria]}>{e.categoria}</Badge>) },
+      { rotulo: 'Tipo', className: 'w-44 max-sm:hidden lg:max-xl:hidden', celula: (e) => <Grupo e={e} /> },
+      { rotulo: 'Cat.', className: 'w-16', ordenacao: ordenacaoDe(ordem, setOrdem, 'cat-asc', 'cat-desc'), celula: (e) => (e.categoria === null ? '—' : <span className="font-semibold text-foreground">{e.categoria}</span>) },
       { rotulo: 'Esp.', className: 'w-16', ordenacao: ordenacaoDe(ordem, setOrdem, 'esp-asc', 'esp-desc'), celula: (e) => e.espacos ?? '—' },
     ]
     return (
@@ -660,16 +622,16 @@ export function EquipamentosClient({
 
       <div className={cn('flex flex-col overflow-hidden rounded-lg border border-border bg-card', abas.length > 1 ? 'max-h-[calc(100vh-14.5rem)]' : 'max-h-[calc(100vh-11rem)]')}>
       <div className="min-h-0 overflow-auto">
-        <table className="w-full border-collapse text-[13px]" onKeyDown={teclaLista}>
+        <table className={cn('w-full border-collapse', aba === 'armas' ? 'text-sm' : 'text-[13px]')} onKeyDown={teclaLista}>
           <thead className="sticky top-0 z-20 bg-card">
             <tr className="border-b border-border">
               {colunas.map((c, i) => {
                 const par = c.ordem
                 const direcao = par ? (ordem === par[0] ? 'ascending' : ordem === par[1] ? 'descending' : undefined) : undefined
                 return (
-                  <th key={c.rotulo} scope="col" aria-sort={direcao} className={cn('whitespace-nowrap bg-card px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-muted-foreground', i === 0 && 'sticky left-0 z-10')}>
+                  <th key={c.rotulo} scope="col" aria-sort={direcao} className={cn('whitespace-nowrap bg-card px-3 py-0.5 text-left text-[11px] font-bold uppercase tracking-wide text-muted-foreground', i === 0 && 'sticky left-0 z-10')}>
                     {par ? (
-                      <button type="button" onClick={() => setOrdem(ordem === par[0] ? par[1] : par[0])} className={cn('uppercase hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', direcao && 'text-primary')}>
+                      <button type="button" onClick={() => setOrdem(ordem === par[0] ? par[1] : par[0])} aria-label={`Ordenar por ${c.rotulo}`} className={cn('toque inline-flex min-h-8 items-center gap-1 uppercase hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', direcao && 'text-primary')}>
                         {c.rotulo} {direcao && <span aria-hidden="true">{direcao === 'ascending' ? '↑' : '↓'}</span>}
                       </button>
                     ) : (
@@ -690,10 +652,10 @@ export function EquipamentosClient({
             )}
             {filtradas.map((e) => {
               const expandida = e.chave === aberta
-              const alternarLinha = () => setAberta(expandida ? null : e.chave)
+              const alternarLinha = () => (expandida ? fechar() : abrir(e.chave))
               return (
                 <Fragment key={e.chave}>
-                  <tr onClick={alternarLinha} className={cn('cursor-pointer border-b border-border/60 bg-card align-top transition-colors hover:bg-[color-mix(in_oklab,var(--accent)_40%,var(--card))]', expandida && 'bg-[color-mix(in_oklab,var(--primary)_10%,var(--card))]')}>
+                  <tr onClick={alternarLinha} className={cn('cursor-pointer border-b border-border/60 bg-card transition-colors hover:bg-[color-mix(in_oklab,var(--accent)_40%,var(--card))]', aba === 'armas' ? 'align-middle' : 'align-top', expandida && 'bg-[color-mix(in_oklab,var(--primary)_10%,var(--card))]')}>
                     {colunas.map((c, i) =>
                       i === 0 ? (
                         <th key={c.rotulo} scope="row" className={cn('sticky left-0 bg-inherit px-3 py-2 text-left font-semibold text-foreground', c.className)}>
@@ -719,8 +681,8 @@ export function EquipamentosClient({
                   {expandida && (
                     <tr className="border-b border-border bg-background/60">
                       <td colSpan={colunas.length} className="p-0">
-                        <div className="sticky left-0 w-[min(100%,calc(100vw-2.5rem))] py-3 pl-8 pr-4">
-                          <Detalhe e={e} />
+                        <div ref={detalheRef} className="sticky left-0 w-[min(100%,calc(100vw-2.5rem))] scroll-mt-28 py-3 pl-8 pr-4">
+                          <Detalhe e={e} colunas={colunas} />
                         </div>
                       </td>
                     </tr>

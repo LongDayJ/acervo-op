@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { CatalogoBase, Etiqueta, ordenacaoDe, type ColunaCatalogo } from '@/components/catalogo/catalogo-base'
 import { alternar, lista, soValidos, type ParamsIniciais } from '@/lib/catalogo-url'
+import { combina, nomePrimeiro } from '@/lib/busca'
 import type { Classe, Trilha, Poder } from '@/lib/types'
 import { PoderSelectorModal } from '@/components/poder-selector-modal'
 import { PROGRESSAO, type ProgRow } from '@/lib/progressao-classes'
@@ -98,12 +99,12 @@ const ORDENS = ['classe', 'classe-desc', 'nome', 'nome-desc', 'fonte', 'fonte-de
 type Ordem = (typeof ORDENS)[number]
 
 const COR_CLASSE: Record<string, string> = {
-  combatente: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
-  especialista: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-  ocultista: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30',
-  sobrevivente: 'bg-lime-500/15 text-lime-300 border-lime-500/30',
+  combatente: 'bg-orange-500/15 text-orange-800 dark:text-orange-300 border-orange-500/30',
+  especialista: 'bg-sky-500/15 text-sky-800 dark:text-sky-300 border-sky-500/30',
+  ocultista: 'bg-fuchsia-500/15 text-fuchsia-800 dark:text-fuchsia-300 border-fuchsia-500/30',
+  sobrevivente: 'bg-lime-500/15 text-lime-800 dark:text-lime-300 border-lime-500/30',
 }
-const corClasse = (c: Classe) => COR_CLASSE[getProgKey(c)] ?? 'bg-white/10 text-foreground/80 border-border'
+const corClasse = (c: Classe) => COR_CLASSE[getProgKey(c)] ?? 'bg-muted text-foreground border-border'
 
 // ── Progressão da classe (tabela + poderes escolhidos) ─────────────────────────
 
@@ -275,21 +276,21 @@ export function TrilhasClient({ classes, trilhas, poderes, inicial }: Props) {
   const [poderModal, setPoderModal] = useState<PoderModal | null>(null)
 
   const filtrados = useMemo(() => {
-    const q = busca.trim().toLowerCase()
     const l = trilhas.filter(
       (t) =>
-        (!q || t.nome.toLowerCase().includes(q) || t.descricao.toLowerCase().includes(q) || t.habilidades.some((h) => h.nome.toLowerCase().includes(q))) &&
+        combina([t.nome, t.descricao, ...t.habilidades.map((h) => h.nome)], busca) &&
         (classesSel.length === 0 || classesSel.includes(t.classe.slug)) &&
         (fontes.length === 0 || fontes.includes(nomeFonte(t))),
     )
     const nome = (a: Trilha, b: Trilha) => a.nome.localeCompare(b.nome, 'pt-BR')
     const posClasse = (t: Trilha) => classes.findIndex((c) => c.id === t.classe.id)
     const sentido = ordem.endsWith('-desc') ? -1 : 1
-    return [...l].sort((a, b) => {
+    const ordenada = [...l].sort((a, b) => {
       if (ordem.startsWith('nome')) return sentido * nome(a, b)
       if (ordem.startsWith('fonte')) return sentido * nomeFonte(a).localeCompare(nomeFonte(b)) || nome(a, b)
       return sentido * (posClasse(a) - posClasse(b)) || nome(a, b)
     })
+    return nomePrimeiro(ordenada, busca, (t) => t.nome)
   }, [trilhas, classes, busca, classesSel, fontes, ordem])
 
   const temFiltro = busca.trim() !== '' || classesSel.length > 0 || fontes.length > 0

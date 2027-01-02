@@ -29,7 +29,7 @@ function lerDano(texto: string): { formula: string; tipo: string }[] {
 const botaoCls =
   'inline-flex min-h-8 items-center gap-1 rounded border border-border px-2 text-xs tabular-nums text-foreground hover:border-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-const tituloCls = 'mb-1 text-[11px] uppercase tracking-wider text-muted-foreground'
+const tituloCls = 'mb-1 text-xs uppercase tracking-wider text-muted-foreground'
 
 /** Números e ações do inimigo da vez, com as rolagens a um toque. Só o mestre vê. */
 export default function AmeacaMiniPainel({ slug, nome, condicoes }: { slug: string; nome: string; condicoes: string[] }) {

@@ -31,7 +31,7 @@ export function NomeEditor({ nome }: { nome: string }) {
           type="button"
           onClick={() => { setValor(nome); setEditando(true) }}
           aria-label="Editar nome"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="toque flex h-8 w-8 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Pencil className="h-4 w-4" />
         </button>

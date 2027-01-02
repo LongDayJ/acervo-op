@@ -4,17 +4,22 @@ import { combina } from '@/lib/busca'
 import { useConfirmacao } from '@/components/ConfirmDialog'
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, Plus } from 'lucide-react'
+import { GiUpgrade } from '@/components/desenhos-comuns'
 import { useDesfazer } from '../DesfazerContext'
 import { useFicha } from '../FichaContext'
 import { CabecalhoHabilidade } from '../HabilidadeVisual'
 import { CorpoRitual, nomeDoRitual } from '../RitualVisual'
 import SeletorCatalogo from '../SeletorCatalogo'
 import RodapeDoCartao from '../RodapeDoCartao'
+import JanelaDeTranscender from '../JanelaDeTranscender'
+import Manifestacao, { type CenaDoElemento } from '../Manifestacao'
 import UsarHabilidade from '../UsarHabilidade'
 import EditorDeHabilidade, { type HabilidadeEditada } from '../EditorDeHabilidade'
 import { catalogoPoderes, type ItemCatalogo } from '@/actions/catalogo'
 import { CLASSES } from '@/lib/criacao'
 import { usaDeterminacao } from '@/lib/ficha-rules'
+import { semMarkdown } from '@/lib/utils'
+import { custoDeTranscender, ganhaAfinidade, patchDeRemover } from '@/lib/transcender'
 
 const igual = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
@@ -28,6 +33,8 @@ interface Habilidade {
   descricao: string
   elemento: string
   custo?: number
+  sanidade?: number
+  comAfinidade?: boolean
 }
 
 const FILTROS_DE_TIPO: { valor: Origem | null; rotulo: string }[] = [
@@ -47,6 +54,8 @@ export default function PoderesSection() {
   const [filtro, setFiltro] = useState('')
   const [acervo, setAcervo] = useState(false)
   const [nova, setNova] = useState(false)
+  const [transcender, setTranscender] = useState(false)
+  const [cena, setCena] = useState<CenaDoElemento | null>(null)
   const [aberto, setAberto] = useState<string | null>(null)
   /** Só o cartão aberto pode estar em edição. */
   const [editando, setEditando] = useState(false)
@@ -55,7 +64,7 @@ export default function PoderesSection() {
   const habilidades: Habilidade[] = useMemo(
     () => [
       ...ficha.poderesClasse.map((p, indice) => ({ origem: 'classe' as const, indice, nome: p.nome, descricao: p.descricao, elemento: '', custo: p.custo })),
-      ...ficha.poderesParanormais.map((p, indice) => ({ origem: 'paranormal' as const, indice, nome: p.nome, descricao: p.descricao, elemento: p.elemento, custo: p.custo })),
+      ...ficha.poderesParanormais.map((p, indice) => ({ origem: 'paranormal' as const, indice, nome: p.nome, descricao: p.descricao, elemento: p.elemento, custo: p.custo, sanidade: p.sanidade, comAfinidade: p.comAfinidade })),
     ],
     [ficha.poderesClasse, ficha.poderesParanormais],
   )
@@ -83,6 +92,7 @@ export default function PoderesSection() {
     return (daFicha ?? inatas[0])?.nome ?? tipoNoAcervo.get(h.nome.trim().toLowerCase()) ?? 'Classe'
   }
 
+  const custo = custoDeTranscender(ficha)
   const termo = filtro.trim()
   const visiveis = habilidades.filter((h) => (!tipo || h.origem === tipo) && (!termo || combina([h.nome, h.descricao], termo)))
 
@@ -91,10 +101,20 @@ export default function PoderesSection() {
     else update({ poderesParanormais: [...ficha.poderesParanormais, { nome, elemento, descricao }] })
   }
 
+  /** O que mais muda na ficha ao remover, para avisar antes. */
+  function avisoDeRemover(h: Habilidade): string | undefined {
+    if (h.origem === 'classe') return undefined
+    const avisos = [
+      h.sanidade ? `Devolve ${h.sanidade} de Sanidade máxima.` : '',
+      patchDeRemover(ficha, h.indice).afinidade === null ? `A afinidade com ${ficha.afinidade} sai junto.` : '',
+    ]
+    return avisos.filter(Boolean).join(' ') || undefined
+  }
+
   function remover(h: Habilidade) {
     const texto = `Removeu ${h.nome}`
     if (h.origem === 'classe') mudar(texto, { poderesClasse: ficha.poderesClasse.filter((_, i) => i !== h.indice) })
-    else mudar(texto, { poderesParanormais: ficha.poderesParanormais.filter((_, i) => i !== h.indice) })
+    else mudar(texto, patchDeRemover(ficha, h.indice))
     setAberto(null)
   }
 
@@ -152,6 +172,27 @@ export default function PoderesSection() {
         </>}
       </div>
 
+      {podeEditar && (
+        <button
+          type="button"
+          onClick={() => setTranscender(true)}
+          aria-haspopup="dialog"
+          className="flex min-h-12 w-full items-center gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <GiUpgrade className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
+          <span className="min-w-0">
+            <span className="block text-sm font-bold text-foreground">Transcender</span>
+            <span className="block text-xs text-muted-foreground">
+              {[
+                'Ganhe um poder paranormal',
+                ganhaAfinidade(ficha) && 'e a sua afinidade',
+                custo > 0 && `por ${custo} de Sanidade máxima`,
+              ].filter(Boolean).join(' ')}
+            </span>
+          </span>
+        </button>
+      )}
+
       {habilidades.length > 0 && (
         <div role="group" aria-label="Filtrar por tipo" className="flex flex-wrap gap-1.5">
           {FILTROS_DE_TIPO.map((f) => (
@@ -160,8 +201,8 @@ export default function PoderesSection() {
               type="button"
               aria-pressed={tipo === f.valor}
               onClick={() => setTipo(f.valor)}
-              className={`h-8 rounded-full border px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                tipo === f.valor ? 'border-primary bg-primary/10 text-primary' : 'border-border text-foreground hover:bg-accent dark:text-slate-100'
+              className={`h-8 max-sm:h-11 rounded-full border px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                tipo === f.valor ? 'border-primary bg-primary/10 text-primary-forte' : 'border-border text-foreground hover:bg-accent dark:text-slate-100'
               }`}
             >
               {f.rotulo} <span className="font-normal tabular-nums">{habilidades.filter((h) => !f.valor || h.origem === f.valor).length}</span>
@@ -230,10 +271,10 @@ export default function PoderesSection() {
               <CabecalhoHabilidade
                 simples
                 elemento={h.elemento || undefined}
-                marcas={[marcaDe(h)]}
+                marcas={h.comAfinidade ? [marcaDe(h), 'Com afinidade'] : [marcaDe(h)]}
                 acoes={null}
               >
-                <button type="button" onClick={alternar} aria-expanded={expandida} className="flex items-center gap-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <button type="button" onClick={alternar} aria-expanded={expandida} className="flex items-center gap-1.5 text-left max-sm:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <span className={nomeDoRitual}>{h.nome}</span>
                   <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${expandida ? 'rotate-180' : ''}`} aria-hidden="true" />
                 </button>
@@ -253,7 +294,7 @@ export default function PoderesSection() {
                   ) : (
                     h.descricao && (
                       <p onClick={alternar} className="cursor-pointer truncate px-3 py-2 text-[13px] text-foreground dark:text-slate-100">
-                        {h.descricao}
+                        {semMarkdown(h.descricao)}
                       </p>
                     )
                   )}
@@ -261,7 +302,7 @@ export default function PoderesSection() {
                   {expandida && (
                     <RodapeDoCartao
                       nome={h.nome}
-                      onRemover={() => pedir({ titulo: `Remover ${h.nome}?`, confirmar: 'Remover', perigo: true, aoConfirmar: () => remover(h) })}
+                      onRemover={() => pedir({ titulo: `Remover ${h.nome}?`, texto: avisoDeRemover(h), confirmar: 'Remover', perigo: true, aoConfirmar: () => remover(h) })}
                       onEditar={() => setEditando(true)}
                     />
                   )}
@@ -284,6 +325,8 @@ export default function PoderesSection() {
           onFechar={() => setAcervo(false)}
         />
       )}
+      {transcender && <JanelaDeTranscender onFechar={() => setTranscender(false)} onTranscender={setCena} />}
+      {cena && <Manifestacao {...cena} onFim={() => setCena(null)} />}
       {dialogo}
     </section>
   )

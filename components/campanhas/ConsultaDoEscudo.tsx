@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import Link from 'next/link'
 import { flushSync } from 'react-dom'
-import { GiBrokenWall, GiCrossedSwords, GiDiceTwentyFacesTwenty, GiHeartBeats, GiScreaming, GiTargeting } from 'react-icons/gi'
+import { GiBrokenWall, GiCrossedSwords, GiDiceTwentyFacesTwenty, GiHeartBeats, GiScreaming, GiTargeting } from './desenhos-do-escudo'
 import type { IconType } from 'react-icons'
 import { SelosDaCondicao } from '@/components/ficha/GradeDeCondicoes'
 import IconeDeTipo from '@/components/ficha/IconeDeTipo'
@@ -156,7 +156,7 @@ export default function ConsultaDoEscudo({ condicoes, ehAdmin }: { condicoes: Co
                       <Icone aria-hidden="true" className={cn('h-8 w-8', ativa ? 'text-primary' : 'text-muted-foreground')} />
                       <span>
                         <span className="block text-[15px] font-semibold leading-snug text-foreground">{titulo}</span>
-                        <span className="block text-[13px] text-muted-foreground">{!buscando ? dica : n === 0 ? 'nada' : n === 1 ? '1 achado' : `${n} achados`}</span>
+                        <span className="block text-[13px] text-foreground/90">{!buscando ? dica : n === 0 ? 'nada' : n === 1 ? '1 achado' : `${n} achados`}</span>
                       </span>
                     </button>
                   </li>

@@ -71,7 +71,7 @@ const TIPOS_IMAGEM = ['image/jpeg', 'image/png', 'image/webp']
 const MAX_IMAGEM = 15 * 1024 * 1024
 
 const painel = 'rounded-lg border border-primary/60 bg-card p-4 text-foreground sm:p-6'
-const rotulo = 'text-[11px] font-bold uppercase tracking-wider text-muted-foreground'
+const rotulo = 'text-xs font-bold uppercase tracking-wider text-muted-foreground'
 const campoTexto =
   'w-full border-0 border-b border-muted-foreground/60 bg-transparent px-0 py-1.5 text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none'
 const botaoPrimario = 'rounded bg-primary text-primary-foreground px-5 py-2 text-sm font-semibold hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40'
@@ -84,7 +84,7 @@ interface Props {
   trilhas: TrilhaResumo[]
   poderes: PoderResumo[]
   rituais: RitualResumo[]
-  campanhaId: number | null
+  campanha: { id: number; codigo: string } | null
   /** NEX & Experiência imposta pela campanha; nulo quando a escolha é livre. */
   regraDaCampanha: boolean | null
 }
@@ -124,12 +124,12 @@ function Chip({
       className={`rounded border px-2.5 py-1 text-sm disabled:cursor-not-allowed ${largo ? 'flex w-full items-center justify-between gap-2 text-left' : ''} ${estado === 'livre' && desabilitado ? 'opacity-35' : ''} ${cls}`}
     >
       {nome}
-      {nota && <span className="ml-1.5 text-[11px] uppercase opacity-80">{nota}</span>}
+      {nota && <span className="ml-1.5 text-xs uppercase opacity-80">{nota}</span>}
     </button>
   )
 }
 
-export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, campanhaId, regraDaCampanha, usuarioId }: Props) {
+export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, campanha, regraDaCampanha, usuarioId }: Props) {
   const router = useRouter()
   const [passo, setPasso] = useState(0)
   const [nome, setNome] = useState('')
@@ -164,7 +164,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
   const [erro, setErro] = useState<string | null>(null)
   const [criando, setCriando] = useState(false)
 
-  const chaveRascunho = chaveDoRascunho(usuarioId, campanhaId)
+  const chaveRascunho = chaveDoRascunho(usuarioId, campanha?.id ?? null)
   /** Só grava depois de ler, para o estado vazio do início não apagar o que estava salvo. */
   const [rascunhoLido, setRascunhoLido] = useState(false)
   const [recuperado, setRecuperado] = useState(false)
@@ -272,7 +272,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
   const poderesInvalidos = poderesEscolhidos.filter((p) => !avaliarRequisitos(p.requisitos, contextoReq).atende)
 
   const grausValidos = extrasValidos(extrasGrau, treinadas, marcos.aumentosGrau)
-  const grauTotal = pontosDeGrau(atributos.int, marcos.aumentosGrau)
+  const grauTotal = pontosDeGrau(classe, atributos.int, marcos.aumentosGrau)
   const grauRestantes = grauTotal - pontosDeGrauUsados(grausValidos)
 
   const nomeFonte = (o: Origem) => o.fonte.abreviacao ?? o.fonte.nome
@@ -395,7 +395,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
     const e = entrada()
     if (!e) return setCriando(false)
     const dados = montarFicha(e)
-    const res = await criarFichaGuiada(dados, campanhaId ?? undefined)
+    const res = await criarFichaGuiada(dados, campanha?.id)
     if (!res.ok) {
       setCriando(false)
       return setErro(res.error)
@@ -409,7 +409,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
       form.append('file', arquivo)
       await fetch(`/api/fichas/${res.data.id}/avatar`, { method: 'PUT', body: form }).catch(() => null)
     }
-    router.push(`/fichas/${res.data.id}`)
+    router.push(`/fichas/${res.data.codigo}`)
   }
 
   const dadosPreview = entrada()
@@ -427,7 +427,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
             <p>
               Passo {Math.min(passo, passos.length - 1) + 1} de {passos.length}
             </p>
-            <Link href={campanhaId ? `/campanhas/${campanhaId}` : '/fichas'} className="-my-1.5 flex min-h-8 items-center hover:text-foreground">
+            <Link href={campanha ? `/campanhas/${campanha.codigo}` : '/fichas'} className="-my-1.5 flex min-h-8 items-center hover:text-foreground max-sm:min-h-11">
               Cancelar
             </Link>
           </div>
@@ -463,9 +463,9 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                 type="button"
                 disabled={i > passo || criando}
                 onClick={() => setPasso(i)}
-                className={`flex min-h-8 items-center gap-1.5 uppercase tracking-wide ${i === passo ? 'font-bold text-foreground' : i < passo ? 'text-primary hover:text-primary' : 'text-muted-foreground'}`}
+                className={`flex min-h-8 items-center gap-1.5 uppercase tracking-wide max-sm:min-h-11 ${i === passo ? 'font-bold text-foreground' : i < passo ? 'text-primary hover:text-primary' : 'text-muted-foreground'}`}
               >
-                <span className={`flex h-5 w-5 items-center justify-center rounded-full border text-[11px] ${i === passo ? 'border-primary bg-primary text-primary-foreground' : 'border-border'}`}>{i + 1}</span>
+                <span className={`flex h-5 w-5 items-center justify-center rounded-full border text-xs ${i === passo ? 'border-primary bg-primary text-primary-foreground' : 'border-border'}`}>{i + 1}</span>
                 {ROTULO_PASSO[k]}
               </button>
             </li>
@@ -485,7 +485,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
               {separado && (
                 <label className="block">
                   <span className={rotulo}>Nível</span>
-                  <select value={nivel} onChange={(e) => escolherNex(Number(e.target.value) >= 20 ? 99 : Number(e.target.value) * 5)} className="mt-1 block w-32 rounded border border-border bg-background px-2 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none">
+                  <select value={nivel} onChange={(e) => escolherNex(Number(e.target.value) >= 20 ? 99 : Number(e.target.value) * 5)} className="mt-1 block w-32 rounded border border-border bg-background px-2 py-1.5 text-sm text-foreground max-sm:min-h-11 focus:border-primary focus:outline-none">
                     {Array.from({ length: 21 }, (_, n) => n).map((n) => (
                       <option key={n} value={n}>
                         {n}
@@ -506,10 +506,10 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                   value={exposicao}
                   onChange={(e) => setExposicao(Math.min(99, Math.max(0, Math.trunc(Number(e.target.value)) || 0)))}
                   onFocus={(e) => e.target.select()}
-                  className="mt-1 block w-32 rounded border border-border bg-background px-2 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  className="mt-1 block w-32 rounded border border-border bg-background px-2 py-1.5 text-sm text-foreground max-sm:min-h-11 focus:border-primary focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 />
               ) : (
-                <select value={nex} onChange={(e) => escolherNex(Number(e.target.value))} className="mt-1 block w-32 rounded border border-border bg-background px-2 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none">
+                <select value={nex} onChange={(e) => escolherNex(Number(e.target.value))} className="mt-1 block w-32 rounded border border-border bg-background px-2 py-1.5 text-sm text-foreground max-sm:min-h-11 focus:border-primary focus:outline-none">
                   {[0, ...NEX_OPCOES.filter((n) => n !== 0)].map((n) => (
                     <option key={n} value={n}>
                       {n}%
@@ -537,7 +537,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                   disabled={regraDaCampanha !== null}
                   onClick={alternarRegra}
                   title={regraDaCampanha !== null ? 'Definido pelas regras da campanha' : 'Regra opcional NEX & Experiência (Sobrevivendo ao Horror)'}
-                  className={`mt-5 rounded border px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-default disabled:opacity-60 ${separado ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:bg-accent/60'}`}
+                  className={`mt-5 rounded border px-3 py-1.5 text-sm max-sm:min-h-11 font-medium transition-colors disabled:cursor-default disabled:opacity-60 ${separado ? 'border-primary bg-primary/15 text-primary-forte' : 'border-border text-muted-foreground hover:bg-accent/60'}`}
                 >
                   Separar NEX e nível
                 </button>
@@ -556,14 +556,14 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                     <div
                       key={c.slug}
                       onClick={() => escolherClasse(c.slug)}
-                      className={`flex cursor-pointer flex-col overflow-hidden rounded-lg border border-t-4 transition-colors xl:h-[calc(100vh-29rem)] xl:min-h-80 ${corDaClasse(c.nome).topo} ${foraDoNex ? 'opacity-40' : ''} ${classeSlug === c.slug ? 'bg-primary/10 ring-2 ring-primary' : 'border-border hover:bg-accent/60'}`}
+                      className={`flex cursor-pointer flex-col overflow-hidden rounded-lg border border-t-4 transition-colors xl:h-[calc(100vh-26.5rem)] xl:min-h-80 ${corDaClasse(c.nome).topo} ${foraDoNex ? 'opacity-40' : ''} ${classeSlug === c.slug ? 'bg-primary/10 ring-2 ring-primary' : 'border-border hover:bg-accent/60'}`}
                     >
                       <button type="button" aria-pressed={classeSlug === c.slug} className="flex flex-col p-4 pb-3 text-left">
                         <span className="text-lg font-bold">{c.nome}</span>
                         <span className="mt-2 text-[13px] leading-6 text-muted-foreground xl:min-h-[4.5rem]">{c.resumo}</span>
                         <span className="mt-2 text-xs text-muted-foreground xl:min-h-8">Proficiências: {c.proficiencias}.</span>
                       </button>
-                      <p className="border-t border-border px-4 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Progressão</p>
+                      <p className="border-t border-border px-4 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-muted-foreground">Progressão</p>
                       {progressao.length === 0 ? (
                         <p className="px-4 pb-4 text-xs text-muted-foreground">Sem progressão: fica {separado ? 'no nível 0' : 'em NEX 0%'}.</p>
                       ) : (
@@ -586,7 +586,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
 
         {/* 2. Origem */}
         {chave === 'origem' && (
-          <section className="grid gap-4 lg:h-[calc(100vh-21rem)] lg:min-h-96 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" aria-label="Origem">
+          <section className="grid gap-4 lg:h-[calc(100vh-18.5rem)] lg:min-h-96 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" aria-label="Origem">
             <div className="flex min-h-0 flex-col gap-3">
               <BarraFiltros
                 busca={{ valor: busca, onChange: setBusca, placeholder: 'Buscar por nome, descrição ou poder…', rotulo: 'Buscar origem' }}
@@ -618,7 +618,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                       className={`flex h-full w-full flex-col gap-1.5 rounded border px-3 py-2 text-left text-sm ${origemSlug === o.slug ? 'border-primary bg-primary/10' : 'border-border hover:bg-accent/60'}`}
                     >
                       <span className="font-semibold">{o.nome}</span>
-                      <span className="text-[11px] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         <PericiasTexto frases={o.periciasTreinadas} />
                       </span>
                     </button>
@@ -643,7 +643,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
 
         {/* 3. Atributos */}
         {chave === 'atributos' && (
-          <section className="grid items-stretch gap-4 xl:min-h-[calc(100vh-21rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)_minmax(0,2fr)]" aria-label="Atributos">
+          <section className="grid items-stretch gap-4 xl:min-h-[calc(100vh-18.5rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)_minmax(0,2fr)]" aria-label="Atributos">
             <div className="flex flex-col gap-3">
               <div className="flex flex-1 flex-col items-center justify-center rounded-lg border border-border p-3 text-center" role="status">
                 <h2 className="text-xl font-extrabold text-foreground">Distribua {semTreino ? 3 : 4} pontos</h2>
@@ -688,7 +688,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
             </ul>
             <div className="hidden sm:block [@media(pointer:coarse)]:!hidden">
             <SimboloAtributos
-              largura="max-w-[min(30rem,calc(100vh-22rem))]"
+              largura="max-w-[min(30rem,calc(100vh-19.5rem))]"
               hexagono={(k) => (
                 <>
                   {/* Nome e sigla já estão na arte; aqui só o valor. Clique aumenta, botão direito (ou ↓) diminui.
@@ -724,7 +724,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                       {DESCRICAO_ATRIBUTO[k].definicao} {DESCRICAO_ATRIBUTO[k].efeito}
                     </span>
                     <span className="flex items-baseline gap-1.5 text-[13px]">
-                      <span className="shrink-0 py-0.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Perícias</span>
+                      <span className="shrink-0 py-0.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">Perícias</span>
                       <PericiasTexto semSigla frases={PERICIAS.filter((p) => p.atributo === k).map((p) => p.nome)} />
                     </span>
                   </dd>
@@ -737,7 +737,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
 
         {/* 4. Perícias */}
         {chave === 'pericias' && classe && daOrigem && resumo && (
-          <section className="grid items-stretch gap-4 xl:min-h-[calc(100vh-21rem)] xl:grid-cols-[20rem_minmax(0,1fr)]" aria-label="Perícias">
+          <section className="grid items-stretch gap-4 xl:min-h-[calc(100vh-18.5rem)] xl:grid-cols-[20rem_minmax(0,1fr)]" aria-label="Perícias">
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
                 <p className={rotulo}>Total de perícias</p>
@@ -827,8 +827,8 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                 <p className={rotulo}>
                   Grau de treinamento: restam <span className={grauRestantes < 0 ? 'text-red-400' : 'text-primary'}>{grauRestantes}</span> de {grauTotal}
                 </p>
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  Pelo {rotuloProgressao}: 2 + Intelecto ({atributos.int}) perícias sobem um grau em cada marco (treinado, veterano, expert).
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Pelo {rotuloProgressao}: {classe?.grausBase ?? 0} + Intelecto ({atributos.int}) perícias sobem um grau em cada marco (treinado, veterano, expert).
                 </p>
                 <ul className="mt-2 grid gap-1 sm:grid-cols-2">
                   {[...resumo.todas]
@@ -864,7 +864,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
           <section className="space-y-3" aria-label="Trilha">
             <p className="text-sm text-muted-foreground">A trilha é a especialização da classe, escolhida em NEX 10%. Você recebe as habilidades dela já liberadas no {rotuloProgressao}.</p>
             {trilhasDaClasse.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma trilha cadastrada para esta classe.</p>}
-            <div className="grid gap-4 lg:h-[calc(100vh-23rem)] lg:min-h-96 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <div className="grid gap-4 lg:h-[calc(100vh-20.5rem)] lg:min-h-96 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
               <ul className="grid auto-rows-fr gap-2 sm:grid-cols-2 xl:grid-cols-3 lg:min-h-0 lg:overflow-y-auto">
                 {trilhasDaClasse.map((t) => (
                   <li key={t.slug}>
@@ -876,7 +876,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                     >
                       <span className="block text-xl font-bold">{t.nome}</span>
                       <span className="mt-1 block text-sm text-muted-foreground">{habilidadesLiberadas(t, nex).map((h) => h.nome.replace(/\.$/, '')).join(' · ')}</span>
-                      <span className="mt-2 rounded bg-muted px-1.5 py-0.5 text-[11px] font-bold uppercase text-muted-foreground" title={t.fonte.nome}>{t.fonte.sigla}</span>
+                      <span className="mt-2 rounded bg-muted px-1.5 py-0.5 text-xs font-bold uppercase text-muted-foreground" title={t.fonte.nome}>{t.fonte.sigla}</span>
                     </button>
                   </li>
                 ))}
@@ -888,7 +888,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                   <div className="space-y-4">
                     <header className="space-y-1">
                       <h2 className="text-2xl font-extrabold">{trilha.nome}</h2>
-                      <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{trilha.fonte.nome}</p>
+                      <p className="text-xs uppercase tracking-wider text-muted-foreground">{trilha.fonte.nome}</p>
                       {/* Algumas trilhas têm só pontuação no cadastro; aí não mostra. */}
                       {/\p{L}/u.test(trilha.descricao) && <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{trilha.descricao}</p>}
                     </header>
@@ -901,7 +901,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                           return (
                             <li key={h.progressao} className={`rounded-lg border p-3 ${liberada ? 'border-primary bg-primary/10' : 'border-border'}`}>
                               <p className="flex flex-wrap items-center gap-2">
-                                <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold uppercase ${liberada ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>{marco}</span>
+                                <span className={`rounded px-1.5 py-0.5 text-xs font-bold uppercase ${liberada ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>{marco}</span>
                                 <span className="text-base font-bold">{h.nome.replace(/\.$/, '')}</span>
                                 {liberada && <span className="ml-auto text-xs font-semibold text-primary">Você recebe</span>}
                               </p>
@@ -924,7 +924,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
               Poderes de {classe.nome}: restam{' '}
               <span className={poderesDemais ? 'text-red-400' : 'text-primary'}>{marcos.poderes - poderesSel.length}</span> de {marcos.poderes}
             </p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Um poder em cada marco de NEX (15%, 30%, 45%, 60%, 75%, 90%){nex >= 50 ? ' e um pela Versatilidade (50%)' : ''}.
             </p>
             {poderesDaClasse.length === 0 && (
@@ -943,9 +943,9 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="font-semibold">{p.nome}</p>
-                        <p className="text-[11px] text-muted-foreground">Requisitos: {textoReq || 'nenhum'}</p>
-                        {!av.atende && <p className="text-[11px] text-red-400">Não atende: {av.naoAtendidos.join('; ')}</p>}
-                        {av.atende && av.naoVerificados.length > 0 && <p className="text-[11px] text-amber-400">Confira: {av.naoVerificados.join('; ')}</p>}
+                        <p className="text-xs text-muted-foreground">Requisitos: {textoReq || 'nenhum'}</p>
+                        {!av.atende && <p className="text-xs text-red-400">Não atende: {av.naoAtendidos.join('; ')}</p>}
+                        {av.atende && av.naoVerificados.length > 0 && <p className="text-xs text-amber-400">Confira: {av.naoVerificados.join('; ')}</p>}
                       </div>
                       <button
                         type="button"
@@ -959,7 +959,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                     </div>
                     <details className="mt-1">
                       <summary className="cursor-pointer text-xs text-primary">Ver descrição</summary>
-                      <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{p.descricao}</p>
+                      <MarkdownText text={p.descricao} quebras className="mt-1 [&_p]:text-xs" />
                     </details>
                   </li>
                 )
@@ -999,14 +999,14 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                   return (
                     <li key={c} className={`rounded-lg border px-3 py-1.5 text-center ${liberado ? 'border-primary bg-primary/10' : 'border-border opacity-60'}`}>
                       <span className="block text-sm font-bold">{c}º círculo</span>
-                      <span className="block text-[11px] text-muted-foreground">{liberado ? `${resumoRituais.porCirculo[c]} de até ${vagas}` : `NEX ${desde}%`}</span>
+                      <span className="block text-xs text-muted-foreground">{liberado ? `${resumoRituais.porCirculo[c]} de até ${vagas}` : `NEX ${desde}%`}</span>
                     </li>
                   )
                 })}
               </ul>
             </div>
 
-            <div className="grid gap-4 lg:h-[calc(100vh-27rem)] lg:min-h-96 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <div className="grid gap-4 lg:h-[calc(100vh-24.5rem)] lg:min-h-96 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
               <div className="flex min-w-0 flex-col gap-3 lg:min-h-0">
                 <BarraFiltros
                   busca={{ valor: buscaRitual, onChange: setBuscaRitual, placeholder: 'Buscar ritual por nome…', rotulo: 'Buscar ritual' }}
@@ -1045,12 +1045,12 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                         >
                           <span className="flex w-full items-start justify-between gap-2">
                             <span className="text-base font-bold">{r.nome}</span>
-                            {escolhido && <span className="rounded bg-primary px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary-foreground">{escolheElemento(r) && elementosArma.length > 1 ? `Escolhido ×${elementosArma.length}` : 'Escolhido'}</span>}
+                            {escolhido && <span className="rounded bg-primary px-1.5 py-0.5 text-xs font-bold uppercase text-primary-foreground">{escolheElemento(r) && elementosArma.length > 1 ? `Escolhido ×${elementosArma.length}` : 'Escolhido'}</span>}
                           </span>
                           <span className="text-xs text-muted-foreground">{r.circulo}º círculo{r.fonte ? ` · ${r.fonte}` : ''}</span>
                           <span className="flex flex-wrap gap-1">
                             {r.elementos.map((el) => (
-                              <span key={el} className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${getElementStyle(el).pill}`}>{el}</span>
+                              <span key={el} className={`rounded px-1.5 py-0.5 text-xs font-bold uppercase ${getElementStyle(el).pill}`}>{el}</span>
                             ))}
                           </span>
                         </button>
@@ -1067,7 +1067,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                     <header className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <h2 className="text-2xl font-extrabold">{aberto.nome}</h2>
-                        <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{aberto.circulo}º círculo{aberto.fonte ? ` · ${aberto.fonte}` : ''}</p>
+                        <p className="text-xs uppercase tracking-wider text-muted-foreground">{aberto.circulo}º círculo{aberto.fonte ? ` · ${aberto.fonte}` : ''}</p>
                       </div>
                       {!escolheElemento(aberto) && (
                         <button
@@ -1101,7 +1101,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                     ) : (
                       <div className="flex flex-wrap gap-1.5">
                         {aberto.elementos.map((el) => (
-                          <span key={el} className={`rounded px-2 py-1 text-[11px] font-bold uppercase ${getElementStyle(el).pill}`}>{el}</span>
+                          <span key={el} className={`rounded px-2 py-1 text-xs font-bold uppercase ${getElementStyle(el).pill}`}>{el}</span>
                         ))}
                       </div>
                     )}
@@ -1135,7 +1135,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
 
         {/* Aparência */}
         {chave === 'aparencia' && (
-          <section className="grid items-stretch gap-4 lg:min-h-[calc(100vh-21rem)] lg:grid-cols-[24rem_minmax(0,1fr)]" aria-label="Aparência">
+          <section className="grid items-stretch gap-4 lg:min-h-[calc(100vh-18.5rem)] lg:grid-cols-[24rem_minmax(0,1fr)]" aria-label="Aparência">
             <div className="flex flex-col items-center gap-3 rounded-lg border border-border p-4">
               <h2 className="self-start text-base font-bold">Avatar</h2>
               <label className="group relative flex aspect-square w-full cursor-pointer items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-border bg-muted text-8xl font-semibold text-muted-foreground hover:border-primary focus-within:ring-2 focus-within:ring-ring">
@@ -1187,7 +1187,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
 
         {/* Revisão */}
         {chave === 'revisao' && classe && origem && resumo && preview && (
-          <section className="flex flex-col gap-3 xl:min-h-[calc(100vh-21rem)]" aria-label="Revisão">
+          <section className="flex flex-col gap-3 xl:min-h-[calc(100vh-18.5rem)]" aria-label="Revisão">
             <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border p-3">
               <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-4xl font-semibold text-muted-foreground">
                 {previa ? (
@@ -1245,7 +1245,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                   {ORDEM_ATRIBUTOS.map((k) => (
                     <div key={k} title={NOME_COMPLETO[k]} className="rounded-lg bg-muted py-3 text-center text-foreground">
                       <dd className="text-2xl font-bold">{atributos[k]}</dd>
-                      <dt className="text-[11px] font-bold uppercase">{ATRIBUTO_NOME[k]}</dt>
+                      <dt className="text-xs font-bold uppercase">{ATRIBUTO_NOME[k]}</dt>
                     </div>
                   ))}
                 </dl>
@@ -1261,7 +1261,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                     if (nomes.length === 0) return null
                     return (
                       <div key={k} className="flex items-start gap-3">
-                        <dt className="w-8 shrink-0 pt-1 text-[11px] font-bold uppercase text-muted-foreground" title={NOME_COMPLETO[k]}>
+                        <dt className="w-8 shrink-0 pt-1 text-xs font-bold uppercase text-muted-foreground" title={NOME_COMPLETO[k]}>
                           {ATRIBUTO_NOME[k]}
                         </dt>
                         <dd className="flex min-w-0 flex-wrap gap-1.5">
@@ -1292,7 +1292,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                     nomes.map((habilidade) => (
                       <li key={`${origemDaHabilidade}:${habilidade}`} className="flex items-center justify-between gap-3 py-2">
                         <span className="font-medium">{habilidade.replace(/\.$/, '')}</span>
-                        <span className={cn('shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase', origemDaHabilidade === 'Origem' ? 'bg-teal-500/15 text-teal-700 dark:text-teal-300' : origemDaHabilidade === 'Trilha' ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300' : 'bg-primary/15 text-primary')}>{origemDaHabilidade}</span>
+                        <span className={cn('shrink-0 rounded px-1.5 py-0.5 text-xs font-bold uppercase', origemDaHabilidade === 'Origem' ? 'bg-teal-500/15 text-teal-700 dark:text-teal-300' : origemDaHabilidade === 'Trilha' ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300' : 'bg-primary/15 text-primary-forte')}>{origemDaHabilidade}</span>
                       </li>
                     )),
                   )}
@@ -1310,7 +1310,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
                         <span className="font-medium">{r.nome}</span>
                         <span className="flex items-center gap-1">
                           {r.elementos.map((el) => (
-                            <span key={el} className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${getElementStyle(el).pill}`}>{el}</span>
+                            <span key={el} className={`rounded px-1.5 py-0.5 text-xs font-bold uppercase ${getElementStyle(el).pill}`}>{el}</span>
                           ))}
                           <span className="ml-1 text-xs text-muted-foreground">{r.circulo}º</span>
                         </span>
@@ -1326,7 +1326,7 @@ export default function CriacaoGuiada({ origens, trilhas, poderes, rituais, camp
               </div>
             </div>
 
-            <p className="mt-auto text-xs text-muted-foreground">Bônus de origem, trilha e poderes não entram no cálculo de PV, PE e SAN. Você ajusta tudo na ficha depois.</p>
+            <p className="mt-auto text-xs text-muted-foreground">PV, PE e SAN já somam os bônus de origem, trilha e poderes. Você ajusta tudo na ficha depois.</p>
           </section>
         )}
 

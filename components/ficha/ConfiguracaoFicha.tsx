@@ -115,7 +115,7 @@ export default function ConfiguracaoFicha({
           <span className="min-w-0">
             <span className="flex flex-wrap items-baseline gap-x-2">
               <span className="text-sm font-semibold">{r.titulo}</span>
-              {r.fonte && <span className="text-[11px] text-muted-foreground">{r.fonte}</span>}
+              {r.fonte && <span className="text-xs text-muted-foreground">{r.fonte}</span>}
             </span>
             <span className="mt-0.5 block text-xs text-muted-foreground">{r.descricao}</span>
           </span>
@@ -158,7 +158,7 @@ export default function ConfiguracaoFicha({
       )}
 
       {regrasDaCampanha && (
-        <p className="mb-3 rounded border border-primary/40 bg-primary/10 px-2 py-1.5 text-xs text-primary">
+        <p className="mb-3 rounded border border-primary/40 bg-primary/10 px-2 py-1.5 text-xs text-primary-forte">
           As regras opcionais desta ficha são definidas pela campanha. Só o mestre as altera.
         </p>
       )}
@@ -171,7 +171,7 @@ export default function ConfiguracaoFicha({
             <label
               key={n}
               className={`flex min-h-9 flex-1 cursor-pointer items-center justify-center rounded border text-sm font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${
-                colunas === n ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:bg-accent'
+                colunas === n ? 'border-primary bg-primary/10 text-primary-forte' : 'border-border hover:bg-accent'
               }`}
             >
               <input type="radio" name="config-colunas" checked={colunas === n} onChange={() => mudarColunas(n)} className="sr-only" />

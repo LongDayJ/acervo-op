@@ -7,11 +7,13 @@ import { TELA_COM_COLUNA, useTela } from '@/lib/use-tela'
 import type { FichaCampanhaItem, FichaListItem, ResumoFicha } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import FichaEmColuna, { DetalhesDaFicha } from './FichaEmColuna'
+import LiberarNivel from './LiberarNivel'
 import { BarrasDoAgente, ClasseENex, Defesa, Morrendo, recursosDaFicha, recursosDoResumo, type Agente } from './RecursosDoAgente'
 
 function montar(f: FichaCampanhaItem, resumo: ResumoFicha | undefined, minha: FichaListItem | undefined): Agente {
   return {
     id: f.id,
+    codigo: f.codigo,
     nome: f.nome ?? 'Sem nome',
     donoNome: f.donoNome,
     temAvatar: f.temAvatar,
@@ -22,6 +24,7 @@ function montar(f: FichaCampanhaItem, resumo: ResumoFicha | undefined, minha: Fi
     recursos: resumo ? recursosDoResumo(resumo) : minha ? recursosDaFicha(minha) : null,
     defesa: resumo?.defesa ?? null,
     morrendo: resumo?.morrendo ? resumo.turnosMorrendo : null,
+    subidas: resumo && !resumo.regraPatente ? resumo.subidasLiberadas : null,
   }
 }
 
@@ -55,10 +58,12 @@ interface Props {
   minhasFichas: FichaListItem[]
   ordem: OrdemDosAgentes
   cabecalho: React.ReactNode
+  aoMudarSubidas: (fichaIds: number[], variacao: 1 | -1) => void
+  pending: boolean
 }
 
 /** Agentes da campanha. Clicar em um abre a ficha ao lado ou, em tela estreita, embaixo dele. */
-export function ListaDeAgentes({ fichas, resumo, minhasFichas, ordem, cabecalho }: Props) {
+export function ListaDeAgentes({ fichas, resumo, minhasFichas, ordem, cabecalho, aoMudarSubidas, pending }: Props) {
   const [aberto, setAberto] = useState<number | null>(null)
   const temColuna = useTela(TELA_COM_COLUNA)
 
@@ -66,6 +71,8 @@ export function ListaDeAgentes({ fichas, resumo, minhasFichas, ordem, cabecalho 
   const minhas = new Map(minhasFichas.map((f) => [f.id, f]))
   const agentes = fichas.map((f) => montar(f, resumos.get(f.id), minhas.get(f.id))).sort(COMPARAR[ordem])
   const escolhido = agentes.find((a) => a.id === aberto)
+
+  const liberar = (a: Agente) => a.subidas !== null && <LiberarNivel subidas={a.subidas} pending={pending} onMudar={(v) => aoMudarSubidas([a.id], v)} />
 
   function fechar() {
     setAberto(null)
@@ -102,6 +109,7 @@ export function ListaDeAgentes({ fichas, resumo, minhasFichas, ordem, cabecalho 
                     <p className="text-sm text-muted-foreground">
                       {a.donoNome}
                       {a.edicaoLiberada && ' · edição liberada'}
+                      {!!a.subidas && ` · ${a.subidas === 1 ? '1 nível liberado' : `${a.subidas} níveis liberados`}`}
                       {a.morrendo !== null && <> <Morrendo turnos={a.morrendo} /></>}
                     </p>
                   </div>
@@ -112,7 +120,8 @@ export function ListaDeAgentes({ fichas, resumo, minhasFichas, ordem, cabecalho 
                   <ChevronRight aria-hidden="true" className={cn('size-4 text-muted-foreground transition-transform', on && !temColuna && 'rotate-90')} />
                 </div>
                 {on && !temColuna && (
-                  <div className="border-t border-border p-4">
+                  <div className="space-y-4 border-t border-border p-4">
+                    {liberar(a)}
                     <DetalhesDaFicha agente={a} comBotao />
                   </div>
                 )}
@@ -121,7 +130,7 @@ export function ListaDeAgentes({ fichas, resumo, minhasFichas, ordem, cabecalho 
           })}
         </ul>
       </div>
-      {escolhido && temColuna && <FichaEmColuna key={escolhido.id} agente={escolhido} onFechar={fechar} />}
+      {escolhido && temColuna && <FichaEmColuna key={escolhido.id} agente={escolhido} onFechar={fechar} acoes={liberar(escolhido)} />}
     </div>
   )
 }

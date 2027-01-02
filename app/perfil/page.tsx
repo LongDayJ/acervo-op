@@ -40,7 +40,7 @@ export default async function PerfilPage() {
       <h1 className="sr-only">Perfil</h1>
 
       <section className={`${cardCls} flex flex-wrap items-center gap-4`} aria-label="Dados da conta">
-        <span aria-hidden="true" className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xl font-bold text-primary">
+        <span aria-hidden="true" className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xl font-bold text-primary-forte">
           {session.name.trim().slice(0, 2).toUpperCase()}
         </span>
         <div className="min-w-0 flex-[1_1_16rem]">
@@ -77,7 +77,7 @@ export default async function PerfilPage() {
                 <ul className="grid gap-3 sm:grid-cols-2">
                   {recentes.map((f) => (
                     <li key={f.id}>
-                      <Link href={`/fichas/${f.id}`} className={`${cartaoLink} flex items-center gap-3`}>
+                      <Link href={`/fichas/${f.codigo}`} className={`${cartaoLink} flex items-center gap-3`}>
                         <FichaAvatarImg fichaId={f.id} temAvatar={f.temAvatar} nome={f.nome} size={56} />
                         <span className="min-w-0">
                           <span className="block truncate font-medium text-foreground">{f.nome ?? '—'}</span>
@@ -105,7 +105,7 @@ export default async function PerfilPage() {
                 <ul className="grid gap-3">
                   {campanhas.map((c) => (
                     <li key={c.id}>
-                      <Link href={`/campanhas/${c.id}`} className={`${cartaoLink} flex items-center justify-between gap-4`}>
+                      <Link href={`/campanhas/${c.codigo}`} className={`${cartaoLink} flex items-center justify-between gap-4`}>
                         <span className="min-w-0">
                           <span className="block truncate font-medium text-foreground">{c.nome}</span>
                           {c.descricao && <span className="block truncate text-sm text-muted-foreground">{c.descricao}</span>}

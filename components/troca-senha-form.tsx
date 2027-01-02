@@ -35,13 +35,13 @@ export function TrocaSenhaForm({ pedirAtual }: { pedirAtual: boolean }) {
     >
       {pedirAtual && (
         <div className="space-y-1.5">
-          <label htmlFor="currentPassword" className="text-xs font-medium text-foreground/80">Senha atual</label>
+          <label htmlFor="currentPassword" className="text-xs font-medium text-foreground/90">Senha atual</label>
           <input id="currentPassword" name="currentPassword" type="password" autoComplete="current-password" required className={`${inputCls} w-full`} />
         </div>
       )}
 
       <div className="space-y-1.5">
-        <label htmlFor="newPassword" className="text-xs font-medium text-foreground/80">Nova senha</label>
+        <label htmlFor="newPassword" className="text-xs font-medium text-foreground/90">Nova senha</label>
         <input id="newPassword" name="newPassword" type="password" autoComplete="new-password" required minLength={TAMANHO_MINIMO} value={senha} onChange={(e) => setSenha(e.target.value)} aria-describedby="forca-senha" placeholder={`Mínimo ${TAMANHO_MINIMO} caracteres`} className={`${inputCls} w-full`} />
         <div aria-hidden="true" className="grid grid-cols-4 gap-1">
           {[1, 2, 3, 4].map((n) => (
@@ -69,7 +69,7 @@ export function TrocaSenhaForm({ pedirAtual }: { pedirAtual: boolean }) {
       </div>
 
       <div className="space-y-1.5">
-        <label htmlFor="confirm" className="text-xs font-medium text-foreground/80">Confirmar senha</label>
+        <label htmlFor="confirm" className="text-xs font-medium text-foreground/90">Confirmar senha</label>
         <input id="confirm" name="confirm" type="password" autoComplete="new-password" required value={confirmacao} onChange={(e) => setConfirmacao(e.target.value)} aria-invalid={diferentes} placeholder="Repita a senha" className={`${inputCls} w-full`} />
         {diferentes && <p className="text-xs text-destructive">As senhas não coincidem.</p>}
       </div>

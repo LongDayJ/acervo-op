@@ -62,7 +62,7 @@ export function RituaisClient({ rituais, circles, elementos, inicial }: Props) {
       celula: (r) => (
         <span className="flex flex-wrap gap-1 py-1" title={r.elementos.join(', ')}>
           {r.elementos.map((e) => (
-            <span key={e} className={cn('inline-block rounded px-[6px] py-[2px] text-[10px] font-medium leading-tight', getElementStyle(e).pill)}>{e}</span>
+            <span key={e} className={cn('inline-block rounded px-[6px] py-[2px] text-xs font-medium leading-tight', getElementStyle(e).pill)}>{e}</span>
           ))}
         </span>
       ),

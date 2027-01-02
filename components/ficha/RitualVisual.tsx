@@ -5,7 +5,8 @@ import { CircleDot } from 'lucide-react'
 import { Etiqueta } from '@/components/catalogo/catalogo-base'
 import { CAMPOS, DescricaoSobreFundo, ModificacoesRitual, ModificacoesSobreFundo } from '@/components/ritual-detail'
 import type { Ritual } from '@/lib/types'
-import { getElementStyle } from '@/lib/utils'
+import { getElementStyle, semMarkdown } from '@/lib/utils'
+import { MarkdownText } from '@/components/markdown-text'
 
 const ICONE_DO_CAMPO = new Map([...CAMPOS.map((c) => [c.rotulo, c.Icone] as const), ['Círculo', CircleDot] as const])
 
@@ -51,7 +52,7 @@ export function CorpoRitual({ dados, descricao, modificacoes, resumido = false, 
         <dl className="grid grid-cols-2 gap-2 text-center">
           {dados.map((d) => (
             <div key={d.rotulo} className="min-w-0 rounded-md border border-border bg-muted/40 px-1 py-1.5">
-              <dt className="text-[10px] font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100">{d.rotulo}</dt>
+              <dt className="text-xs font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100">{d.rotulo}</dt>
               <dd className="break-words text-sm font-bold text-foreground first-letter:uppercase dark:text-slate-100">{d.valor}</dd>
             </div>
           ))}
@@ -65,7 +66,7 @@ export function CorpoRitual({ dados, descricao, modificacoes, resumido = false, 
               const Icone = ICONE_DO_CAMPO.get(d.rotulo)
               return (
                 <div key={d.rotulo} className="flex gap-3 py-[3px] text-[13px]">
-                  <dt className="flex h-5 w-28 shrink-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-foreground dark:text-slate-100">
+                  <dt className="flex h-5 w-28 shrink-0 items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-foreground dark:text-slate-100">
                     {Icone && <Icone className="h-3.5 w-3.5 shrink-0" aria-hidden />}
                     {d.rotulo}
                   </dt>
@@ -80,7 +81,11 @@ export function CorpoRitual({ dados, descricao, modificacoes, resumido = false, 
       {descricao && !sobreFundo && (
         <section>
           <Etiqueta>Descrição</Etiqueta>
-          <p className={`text-[13px] leading-relaxed text-foreground dark:text-slate-100 ${resumido ? 'line-clamp-3' : 'whitespace-pre-line'}`}>{descricao}</p>
+          {resumido ? (
+            <p className="line-clamp-3 text-[13px] leading-relaxed text-foreground dark:text-slate-100">{semMarkdown(descricao)}</p>
+          ) : (
+            <MarkdownText text={descricao} quebras />
+          )}
         </section>
       )}
       {modificacoes.length > 0 &&

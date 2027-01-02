@@ -203,7 +203,7 @@ export default function LinhaParticipante({ p, ativo, ehMestre, emCombate, surpr
           ) : (
             <span className="text-lg font-bold text-foreground">{p.semIniciativa ? '—' : p.iniciativa}</span>
           )}
-          <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">ini.</span>
+          <span className="block text-xs uppercase tracking-wider text-muted-foreground">ini.</span>
           {podeRolar && emCombate && (
             <button
               type="button"
@@ -211,13 +211,13 @@ export default function LinhaParticipante({ p, ativo, ehMestre, emCombate, surpr
               disabled={rolando}
               title={`Rolar a iniciativa de ${p.nome} (Agilidade + bônus da ficha)`}
               aria-label={`Rolar iniciativa de ${p.nome}`}
-              className="mt-0.5 inline-flex min-h-8 w-full items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+              className="mt-0.5 inline-flex min-h-8 max-sm:min-h-11 w-full items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
             >
               <IconeD20 size={16} />
             </button>
           )}
           {rolagem && (
-            <span className="block text-[10px] leading-tight text-muted-foreground" title={`d20: ${rolagem.dados.join(', ')} (${rolagem.modo === 'maior' ? 'maior' : 'menor'})`}>
+            <span className="block text-xs leading-tight text-muted-foreground" title={`d20: ${rolagem.dados.join(', ')} (${rolagem.modo === 'maior' ? 'maior' : 'menor'})`}>
               {rolagem.escolhido}
               {rolagem.bonus !== 0 && (rolagem.bonus > 0 ? `+${rolagem.bonus}` : `−${Math.abs(rolagem.bonus)}`)}
             </span>
@@ -232,7 +232,7 @@ export default function LinhaParticipante({ p, ativo, ehMestre, emCombate, surpr
                 onClick={onAbrir}
                 aria-expanded={aberto}
                 title={aberto ? 'Fechar o resumo' : 'Ver o resumo'}
-                className="min-h-8 min-w-0 break-words rounded text-left underline decoration-border underline-offset-4 hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-h-8 max-sm:min-h-11 min-w-0 break-words rounded text-left underline decoration-border underline-offset-4 hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {p.nome}
               </button>
@@ -248,11 +248,11 @@ export default function LinhaParticipante({ p, ativo, ehMestre, emCombate, surpr
             {surpreendido && !podeSurpreender && <span className="text-xs text-amber-700 dark:text-amber-400">surpreendido</span>}
             {p.oculto && <span className="text-xs text-amber-700 dark:text-amber-400">oculto dos jogadores</span>}
             {p.morrendo ? (
-              <span className="text-xs text-red-700 dark:text-red-400" title="Turnos iniciados morrendo nesta cena (3 = morte), marcados na ficha">
+              <span className="text-xs text-red-700 dark:text-red-300" title="Turnos iniciados morrendo nesta cena (3 = morte), marcados na ficha">
                 morrendo{caido ? '' : ', acordado'} · {p.turnosMorrendo ?? 0} de 3 turnos
               </span>
             ) : (
-              caido && <span className="text-xs text-red-700 dark:text-red-400">caído</span>
+              caido && <span className="text-xs text-red-700 dark:text-red-300">caído</span>
             )}
           </p>
           {!p.pvOculto && p.defesa !== undefined && (
@@ -357,7 +357,7 @@ export default function LinhaParticipante({ p, ativo, ehMestre, emCombate, surpr
             aria-pressed={surpreendido}
             onClick={() => onEditar({ surpreendido: !surpreendido })}
             title="Não age na 1ª rodada e fica desprevenido até ela acabar"
-            className={`h-7 rounded border px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`h-7 max-sm:h-9 rounded border px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               surpreendido ? 'border-amber-500 bg-amber-500/15 font-medium text-foreground' : 'border-dashed border-border text-muted-foreground hover:text-foreground'
             }`}
           >

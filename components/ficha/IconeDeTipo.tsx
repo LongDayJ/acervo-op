@@ -24,7 +24,7 @@ import {
   GiVirus,
   GiVomiting,
   GiWeight,
-} from 'react-icons/gi'
+} from './desenhos-de-condicao'
 
 /** Um ícone por tipo de condição do Livro Base. */
 const POR_TIPO: Record<string, typeof GiAura> = {

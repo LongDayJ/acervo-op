@@ -21,7 +21,7 @@ export function agruparCondicoes(opcoes: OpcaoDeCondicao[]): { titulo: string; i
 
 export function SelosDaCondicao({ selos }: { selos: string[] }) {
   return selos.map((selo) => (
-    <span key={selo} className="rounded bg-amber-500/20 px-1 text-[10px] font-bold text-amber-700 dark:text-amber-400">
+    <span key={selo} className="rounded bg-amber-500/20 px-1 text-xs font-bold text-amber-700 dark:text-amber-400">
       {selo}
     </span>
   ))
@@ -38,7 +38,7 @@ interface Props {
 export default function GradeDeCondicoes({ grupos, onEscolher, onApontar }: Props) {
   return grupos.map((g) => (
     <div key={g.titulo} className="mb-2 last:mb-0">
-      <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{g.titulo}</p>
+      <p className="mb-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">{g.titulo}</p>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-1.5">
         {g.itens.map((o) => (
           <li key={o.nome}>
@@ -54,7 +54,7 @@ export default function GradeDeCondicoes({ grupos, onEscolher, onApontar }: Prop
               )}
             >
               <IconeDeTipo nome={o.nome} tipo={o.tipo} />
-              <span className="w-full break-words text-center text-[10px] leading-tight text-foreground">{o.nome}</span>
+              <span className="w-full break-words text-center text-xs leading-tight text-foreground">{o.nome}</span>
             </button>
           </li>
         ))}

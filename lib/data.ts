@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { cookies } from 'next/headers'
 import type { Ritual, Origem, Poder, Elemento, Classe, Trilha, Arma, ItemCatalogoApi, ProtecaoCatalogo, ModificacaoCatalogo, CondicaoCatalogo, AmeacaResumo, Ameaca, Combate, FichaListItem, FichaVisao, CampanhaResumo, CampanhaDetalhe, FichaCampanhaItem } from '@/lib/types'
 
@@ -53,17 +54,29 @@ export async function getFichas(): Promise<FichaListItem[]> {
   return apiFetchAuth<FichaListItem[]>('/fichas')
 }
 
-export async function getFichaById(id: number): Promise<FichaVisao> {
-  return apiFetchAuth<FichaVisao>(`/fichas/${id}`)
+/**
+ * Lê pelo trecho do endereço: o código, ou o número dos links antigos (a página troca pelo código).
+ * Nulo quando não existe ou a pessoa não tem acesso; as outras falhas seguem para a tela de erro.
+ */
+async function buscarDoLink<T>(base: 'fichas' | 'campanhas', trecho: string): Promise<T | null> {
+  const caminho = /^\d{1,9}$/.test(trecho) ? trecho : /^[A-Za-z2-9]{12}$/.test(trecho) ? `codigo/${trecho}` : null
+  if (!caminho) return null
+  try {
+    return await apiFetchAuth<T>(`/${base}/${caminho}`)
+  } catch (err) {
+    if (/^API 40[34] /.test((err as Error).message)) return null
+    throw err
+  }
 }
+
+/** Uma busca só por pedido: o título da aba e a página usam a mesma. */
+export const getFichaDoLink = cache((trecho: string) => buscarDoLink<FichaVisao>('fichas', trecho))
 
 export async function getCampanhas(): Promise<CampanhaResumo[]> {
   return apiFetchAuth<CampanhaResumo[]>('/campanhas')
 }
 
-export async function getCampanhaById(id: number): Promise<CampanhaDetalhe> {
-  return apiFetchAuth<CampanhaDetalhe>(`/campanhas/${id}`)
-}
+export const getCampanhaDoLink = cache((trecho: string) => buscarDoLink<CampanhaDetalhe>('campanhas', trecho))
 
 export async function getFichasDaCampanha(campanhaId: number): Promise<FichaCampanhaItem[]> {
   return apiFetchAuth<FichaCampanhaItem[]>(`/fichas/campanha/${campanhaId}`)

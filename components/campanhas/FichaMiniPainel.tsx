@@ -24,7 +24,7 @@ function Recurso({ rotulo, atual, max, cor }: { rotulo: string; atual: number | 
   const pct = max > 0 ? Math.max(0, Math.min(100, (valor / max) * 100)) : 0
   return (
     <div>
-      <p className="flex justify-between text-[11px] uppercase tracking-wider text-muted-foreground">
+      <p className="flex justify-between text-xs uppercase tracking-wider text-muted-foreground">
         <span>{rotulo}</span>
         <span className="text-foreground">
           {valor}/{max}
@@ -89,15 +89,15 @@ export function ListaDeHabilidades({ ficha }: { ficha: FichaCompleta }) {
       {ficha.poderesClasse.map((h, i) => (
         <details key={`c-${h.nome}-${i}`} className="rounded border border-border px-2 py-1">
           <summary className="cursor-pointer text-sm font-medium text-foreground">{h.nome}</summary>
-          <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{h.descricao || 'Sem descrição.'}</p>
+          <MarkdownText text={h.descricao || 'Sem descrição.'} quebras className="mt-1 [&_p]:text-xs" />
         </details>
       ))}
       {ficha.poderesParanormais.map((h, i) => (
         <details key={`p-${h.nome}-${i}`} className="rounded border border-border px-2 py-1">
           <summary className="cursor-pointer text-sm font-medium text-foreground">
-            {h.nome} <span className="ml-1 text-[11px] font-normal text-muted-foreground">{h.elemento}</span>
+            {h.nome} <span className="ml-1 text-xs font-normal text-muted-foreground">{h.elemento}</span>
           </summary>
-          <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{h.descricao || 'Sem descrição.'}</p>
+          <MarkdownText text={h.descricao || 'Sem descrição.'} quebras className="mt-1 [&_p]:text-xs" />
         </details>
       ))}
     </div>
@@ -167,7 +167,7 @@ export default function FichaMiniPainel({ fichaId, pv }: { fichaId: number | nul
       <div className="grid grid-cols-5 gap-1 text-center">
         {ATRIBUTOS.map((a) => (
           <div key={a.campo} className="rounded border border-border py-1">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{a.rotulo}</p>
+            <p className="text-xs uppercase tracking-wider text-muted-foreground">{a.rotulo}</p>
             <p className="text-base font-bold text-foreground">{ficha[a.campo]}</p>
           </div>
         ))}
@@ -181,7 +181,7 @@ export default function FichaMiniPainel({ fichaId, pv }: { fichaId: number | nul
 
       {treinadas.length > 0 && (
         <div>
-          <p className="mb-1 text-[11px] uppercase tracking-wider text-muted-foreground">Perícias treinadas</p>
+          <p className="mb-1 text-xs uppercase tracking-wider text-muted-foreground">Perícias treinadas</p>
           <p className="flex flex-wrap gap-1">
             {treinadas.map((t) => (
               <span key={t.nome} className={badgeCls}>
@@ -195,7 +195,7 @@ export default function FichaMiniPainel({ fichaId, pv }: { fichaId: number | nul
 
       {temAtaques(ficha) && (
         <div>
-          <p className="mb-1 text-[11px] uppercase tracking-wider text-muted-foreground">Ataques</p>
+          <p className="mb-1 text-xs uppercase tracking-wider text-muted-foreground">Ataques</p>
           <ListaDeAtaques ficha={ficha} />
         </div>
       )}
@@ -207,7 +207,7 @@ export default function FichaMiniPainel({ fichaId, pv }: { fichaId: number | nul
         </div>
       )}
 
-      <Link href={`/fichas/${ficha.id}`} className="block text-xs text-primary hover:underline">
+      <Link href={`/fichas/${ficha.codigo}`} className="block text-xs text-primary hover:underline">
         Abrir ficha completa →
       </Link>
     </aside>

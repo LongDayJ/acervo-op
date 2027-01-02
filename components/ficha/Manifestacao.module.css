@@ -1,0 +1,89 @@
+/* A cena é desenhada no canvas (motor-da-cena.ts). Aqui ficam o texto e a versão sem WebGL. */
+.cena {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #fff;
+  cursor: default;
+}
+.cena::backdrop {
+  background: transparent;
+}
+.cena[data-estado='semWebgl'] {
+  background: #0a0a0c;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.simbolo {
+  position: absolute;
+  left: 50%;
+  top: var(--y);
+  width: var(--lado);
+  height: var(--lado);
+  translate: -50% -50%;
+  background: #fff;
+}
+
+.texto {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--y) + var(--lado) / 2 + 2.5vh);
+  padding-inline: 1.5rem;
+  text-align: center;
+  text-shadow: 0 0 1.5rem #000, 0 0 0.5rem #000, 0 0.125rem 0.25rem #000;
+}
+.sobre {
+  letter-spacing: 0.3em;
+  /* O espaço depois da última letra tira o texto do centro. */
+  text-indent: 0.3em;
+}
+.nome {
+  letter-spacing: 0.04em;
+}
+
+.cena[data-estado='preparando'] .texto {
+  visibility: hidden;
+}
+
+/* O clímax é em 36% da cena: o nome só entra quando o símbolo já se lê. */
+.cena[data-estado='rodando'] :is(.sobre, .nome, .poder) {
+  animation: surgir var(--t) linear both;
+}
+.cena[data-estado='rodando'] .nome {
+  animation-name: assentar;
+}
+.cena[data-estado='rodando'] .poder {
+  animation-name: surgir-depois;
+}
+
+@keyframes surgir {
+  0%, 48% { opacity: 0; }
+  56%, 88% { opacity: 0.85; }
+  95%, 100% { opacity: 0; }
+}
+@keyframes surgir-depois {
+  0%, 60% { opacity: 0; }
+  68%, 88% { opacity: 0.9; }
+  95%, 100% { opacity: 0; }
+}
+@keyframes assentar {
+  0%, 50% { opacity: 0; transform: scale(1.35); animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+  64% { opacity: 1; transform: scale(1); }
+  88% { opacity: 1; transform: scale(1.03); }
+  95%, 100% { opacity: 0; transform: scale(1.04); }
+}

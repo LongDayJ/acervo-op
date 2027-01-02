@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 
 export interface LinhaDeFicha extends FichaListItem {
   campanha: string | null
+  campanhaCodigo: string | null
   /** Data já formatada no servidor: o fuso do navegador não muda o texto na hidratação. */
   mudanca: string
 }
@@ -42,7 +43,7 @@ const COLUNAS: ColunaOrdenavel<LinhaDeFicha>[] = [
     celula: (f) => (
       <span className="flex items-center gap-3">
         <FichaAvatarImg fichaId={f.id} temAvatar={f.temAvatar} nome={f.nome} size={36} />
-        <Link href={`/fichas/${f.id}`} className="min-w-0 truncate rounded py-3 font-semibold text-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Link href={`/fichas/${f.codigo}`} className="min-w-0 truncate rounded py-3 font-semibold text-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {f.nome ?? 'Sem nome'}
         </Link>
       </span>
@@ -83,7 +84,7 @@ const COLUNAS: ColunaOrdenavel<LinhaDeFicha>[] = [
       f.campanhaId === null ? (
         VAZIO
       ) : (
-        <Link href={`/campanhas/${f.campanhaId}`} className="rounded py-3 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Link href={f.campanhaCodigo ? `/campanhas/${f.campanhaCodigo}` : '/campanhas'} className="rounded py-3 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {f.campanha}
         </Link>
       ),

@@ -18,6 +18,8 @@ interface FichaContextValue {
   ficha: FichaPersonagem
   /** false = só leitura: `update` não faz nada e as seções escondem ou travam o que muda a ficha. */
   podeEditar: boolean
+  /** false = em campanha, só sobe de nível com subida liberada pelo mestre. */
+  subidaLivre: boolean
   saveStatus: SaveStatus
   /** Motivo do último erro de salvamento, como a API respondeu. */
   erroSalvar: string | null
@@ -27,6 +29,8 @@ interface FichaContextValue {
   receber: (patch: Partial<FichaPersonagem>, pedidoEm: number) => void
   /** Tenta salvar de novo o que ficou pendente (após erro de rede ou da API). */
   salvarAgora: () => void
+  /** Grava tudo de uma vez ou nada, e só então muda a tela. Devolve o motivo da recusa. */
+  salvarJunto: (patch: Partial<FichaPersonagem>) => Promise<string | null>
 }
 
 const FichaContext = createContext<FichaContextValue | null>(null)
@@ -42,10 +46,11 @@ const vazio = (o: object) => Object.keys(o).length === 0
 interface Props {
   initialFicha: FichaPersonagem
   podeEditar: boolean
+  subidaLivre: boolean
   children: React.ReactNode
 }
 
-export function FichaProvider({ initialFicha, podeEditar, children }: Props) {
+export function FichaProvider({ initialFicha, podeEditar, subidaLivre, children }: Props) {
   // Fichas antigas da criação guiada são lidas já com o nome certo; o próximo salvamento de rituais grava.
   const [inicial] = useState(() => ({ ...initialFicha, rituais: semElementoNoNome(initialFicha.rituais) }))
   const [ficha, setFicha] = useState<FichaPersonagem>(inicial)
@@ -84,6 +89,7 @@ export function FichaProvider({ initialFicha, podeEditar, children }: Props) {
     const envio = envioDePvRef.current
     let pvNoServidor: number | null | undefined
     let morrendoNoServidor: boolean | undefined
+    let subidasNoServidor: number | undefined
 
     const { recusados, faltam, erro } = await salvarPorPartes(async ({ pvAtual, ...campos }) => {
       const comPv = pvAtual !== undefined && envio !== null
@@ -91,6 +97,7 @@ export function FichaProvider({ initialFicha, podeEditar, children }: Props) {
       if (r.ok) {
         pvNoServidor = r.pvAtual
         morrendoNoServidor = r.morrendo
+        subidasNoServidor = r.subidasLiberadas
       }
       return r
     }, patch)
@@ -119,6 +126,12 @@ export function FichaProvider({ initialFicha, podeEditar, children }: Props) {
     // Dano do mestre pode ter derrubado o personagem nesse meio tempo.
     if (morrendoNoServidor !== undefined && !('morrendo' in pendingRef.current) && !('morrendo' in faltam) && morrendoNoServidor !== fichaRef.current.morrendo) {
       fichaRef.current = { ...fichaRef.current, morrendo: morrendoNoServidor }
+      setFicha(fichaRef.current)
+    }
+    // Mudar o nível gasta ou devolve a liberação do mestre.
+    if (subidasNoServidor !== undefined && subidasNoServidor !== fichaRef.current.subidasLiberadas) {
+      mudouEmRef.current.set('subidasLiberadas', Date.now())
+      fichaRef.current = { ...fichaRef.current, subidasLiberadas: subidasNoServidor }
       setFicha(fichaRef.current)
     }
     // Não perde a edição: devolve ao pendente (o que o usuário mexeu depois vence) e tenta de novo.
@@ -184,6 +197,37 @@ export function FichaProvider({ initialFicha, podeEditar, children }: Props) {
     void flush()
   }, [flush])
 
+  const salvarJunto = useCallback(
+    async (patch: Partial<FichaPersonagem>): Promise<string | null> => {
+      if (!podeEditar) return 'Você não pode editar esta ficha.'
+      if (!vazio(pendingRef.current) || !vazio(salvandoRef.current)) return 'A ficha ainda está salvando. Tente de novo em instantes.'
+      salvandoRef.current = patch
+      setSaveStatus('saving')
+      const variacao = variacaoDoPv(fichaRef.current, patch)
+      const envio = variacao !== 0 ? novaVariacaoDePv(variacao) : null
+      const { pvAtual: _pv, ...campos } = patch
+      const r = await updateFicha(ficha.id, envio ? { ...campos, pvVariacao: envio.variacao, pvEnvio: envio.id } : campos).catch(
+        () => ({ ok: false as const, error: 'Servidor indisponível', recusado: false }),
+      )
+      salvandoRef.current = {}
+      if (r.ok) {
+        const novo = { ...patch, pvAtual: r.pvAtual, morrendo: r.morrendo, subidasLiberadas: r.subidasLiberadas }
+        for (const campo of Object.keys(novo)) mudouEmRef.current.set(campo, Date.now())
+        // O que foi editado durante o envio vence e é salvo em seguida.
+        fichaRef.current = { ...fichaRef.current, ...novo, ...pendingRef.current }
+        setFicha(fichaRef.current)
+      }
+      const temPendente = !vazio(pendingRef.current)
+      setSaveStatus(temPendente ? 'saving' : r.ok ? 'saved' : 'idle')
+      if (temPendente) {
+        if (debounceRef.current) clearTimeout(debounceRef.current)
+        debounceRef.current = setTimeout(flush, ESPERA_DA_FILA_MS)
+      }
+      return r.ok ? null : r.error
+    },
+    [ficha.id, flush, podeEditar],
+  )
+
   // Ao esconder a aba (trocar de app no celular, fechar), salva na hora em vez de esperar o debounce.
   // Se ainda houver algo sem salvar ao sair, o navegador avisa.
   useEffect(() => {
@@ -214,8 +258,8 @@ export function FichaProvider({ initialFicha, podeEditar, children }: Props) {
   }, [flush])
 
   const valor = useMemo(
-    () => ({ ficha, podeEditar, saveStatus, erroSalvar, update, receber, salvarAgora }),
-    [ficha, podeEditar, saveStatus, erroSalvar, update, receber, salvarAgora],
+    () => ({ ficha, podeEditar, subidaLivre, saveStatus, erroSalvar, update, receber, salvarAgora, salvarJunto }),
+    [ficha, podeEditar, subidaLivre, saveStatus, erroSalvar, update, receber, salvarAgora, salvarJunto],
   )
 
   return <FichaContext.Provider value={valor}>{children}</FichaContext.Provider>

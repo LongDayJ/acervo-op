@@ -1,11 +1,10 @@
+import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/session'
-import { getArmas, getCampanhas, getCondicoes, getFichaById, getItens } from '@/lib/data'
+import { getArmas, getCampanhas, getCondicoes, getFichaDoLink, getItens } from '@/lib/data'
 import { armaParaFicha } from '@/lib/ficha-rules'
 import FichaEditor from '@/components/ficha/FichaEditor'
 import FichaReduzidaView from '@/components/ficha/FichaReduzidaView'
-
-export const metadata = { title: 'Ficha' }
 
 export const dynamic = 'force-dynamic'
 
@@ -13,34 +12,43 @@ interface Props {
   params: Promise<{ id: string }>
 }
 
+/** O nome na aba separa várias fichas abertas. Se a leitura falhar, quem avisa é a página. */
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params
+  const ficha = (await getSession()) ? await getFichaDoLink(id).catch(() => null) : null
+  return { title: ficha?.nome || 'Ficha' }
+}
+
 export default async function FichaPage({ params }: Props) {
   const session = await getSession()
-  if (!session) redirect('/login')
-
   const { id } = await params
-  const fichaId = parseInt(id, 10)
-  if (isNaN(fichaId)) notFound()
+  if (!session) redirect(`/login?redirect=${encodeURIComponent(`/fichas/${id}`)}`)
 
-  const ficha = await getFichaById(fichaId).catch(() => null)
+  // Tudo de uma vez: com o banco longe, cada espera em fila custa uma ida e volta inteira.
+  const [ficha, campanhas, armas, itens, condicoes] = await Promise.all([
+    getFichaDoLink(id),
+    getCampanhas().catch(() => []),
+    // Catálogo só para preencher "Novo ataque"; se falhar, o formulário segue manual.
+    getArmas().catch(() => []),
+    getItens().catch(() => []),
+    // Texto das regras; sem ele as condições do combate aparecem só pelo nome.
+    getCondicoes().catch(() => []),
+  ])
   if (!ficha) notFound()
+  if (id !== ficha.codigo) redirect(`/fichas/${ficha.codigo}`)
 
   if (ficha.visao === 'reduzida') return <FichaReduzidaView ficha={ficha} />
 
-  const campanhas = await getCampanhas().catch(() => [])
-  // Catálogo só para preencher "Novo ataque"; se falhar, o formulário segue manual.
-  const armas = await getArmas().catch(() => [])
   const catalogoArmas = armas.map(armaParaFicha)
   // A ficha não guarda o elemento do item amaldiçoado: vem do acervo, pelo nome. Sem ele, o cabeçalho fica neutro.
-  const itens = await getItens().catch(() => [])
   const elementosDosItens = Object.fromEntries(itens.flatMap((i) => (i.elemento ? [[i.nome.toLowerCase(), i.elemento]] : [])))
-  // Texto das regras; sem ele as condições do combate aparecem só pelo nome.
-  const condicoes = await getCondicoes().catch(() => [])
 
   return (
     <FichaEditor
       initialFicha={ficha}
       ehDono={ficha.ehDono}
       podeEditar={ficha.podeEditar}
+      subidaLivre={ficha.subidaLivre}
       temAvatar={ficha.temAvatar}
       donoNome={ficha.donoNome}
       campanhas={campanhas}

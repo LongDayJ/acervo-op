@@ -138,7 +138,7 @@ export default function EditorDeItem({ item, onMudar, onFechar }: Props) {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-foreground">
                     {m.nome}
-                    {m.elemento && <span className="ml-2 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{m.elemento}</span>}
+                    {m.elemento && <span className="ml-2 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">{m.elemento}</span>}
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{m.efeito ?? m.descricao}</p>
                 </div>
@@ -148,7 +148,7 @@ export default function EditorDeItem({ item, onMudar, onFechar }: Props) {
                   aria-pressed={tem}
                   aria-label={tem ? `Retirar ${m.nome}` : `Aplicar ${m.nome}`}
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${
-                    tem ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'border-primary/50 text-primary hover:bg-primary hover:text-primary-foreground'
+                    tem ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'border-primary/50 text-primary hover:bg-primary hover:text-primary-foreground'
                   }`}
                 >
                   {tem ? <Check className="h-5 w-5" aria-hidden="true" /> : <Plus className="h-5 w-5" aria-hidden="true" />}

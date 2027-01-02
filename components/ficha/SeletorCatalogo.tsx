@@ -194,12 +194,12 @@ export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem
     return (
       <div className="mt-1 flex flex-wrap items-center gap-1">
         {marcas.map((m) => (
-          <span key={m} className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-foreground first-letter:uppercase dark:text-slate-100">
+          <span key={m} className="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground first-letter:uppercase dark:text-slate-100">
             {m}
           </span>
         ))}
         {elementos.map((e) => {
-          const tarja = `rounded px-2 py-[3px] text-[10px] font-extrabold uppercase leading-none tracking-[0.12em] ${getElementStyle(e).pill}`
+          const tarja = `rounded px-2 py-[3px] text-xs font-extrabold uppercase leading-none tracking-[0.12em] ${getElementStyle(e).pill}`
           if (!i.elementos) return <span key={e} className={tarja}>{e}</span>
           // Vários elementos: a própria tarja adiciona (ou tira) o ritual naquele elemento.
           const tem = meus.includes(e)
@@ -233,9 +233,9 @@ export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem
             </button>
           )
         })}
-        {escolhendo === onde && !ja && <span className="ml-1 text-[11px] font-semibold text-primary">Escolha o elemento</span>}
+        {escolhendo === onde && !ja && <span className="ml-1 text-xs font-semibold text-primary">Escolha o elemento</span>}
         {total > 0 && (
-          <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+          <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
             {total} no inventário
           </span>
         )}
@@ -260,7 +260,7 @@ export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem
         title={ja ? (podeRemover ? 'Remover da ficha' : 'Já está na ficha') : 'Adicionar'}
         className={`group/acao flex h-10 w-10 shrink-0 items-center justify-center rounded-full border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
           ja
-            ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+            ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
             : 'border-primary/50 text-primary hover:bg-primary hover:text-primary-foreground'
         }`}
       >
@@ -325,7 +325,7 @@ export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem
       <div className={`mt-2 grid gap-x-4 gap-y-1.5 ${colunas}`}>
         {i.atributos.map((a) => (
           <div key={a.rotulo} className="min-w-0">
-            <span className="block text-[10px] font-semibold uppercase tracking-wider text-foreground dark:text-slate-100">{a.rotulo}</span>
+            <span className="block text-xs font-semibold uppercase tracking-wider text-foreground dark:text-slate-100">{a.rotulo}</span>
             <span className="block text-xs font-semibold text-foreground first-letter:uppercase dark:text-slate-100">{a.valor}</span>
           </div>
         ))}
@@ -354,7 +354,7 @@ export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem
               onEscolher({ ...i, nome: comPericia(i.nome, p) })
             }}
             aria-label={`Adicionar ${i.nome} de ${p}`}
-            className="flex min-h-8 min-w-0 flex-col items-center justify-center gap-1 rounded-md border border-primary/50 px-1 py-1.5 text-[11px] font-bold text-foreground hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:border-border disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-foreground"
+            className="flex min-h-8 min-w-0 flex-col items-center justify-center gap-1 rounded-md border border-primary/50 px-1 py-1.5 text-xs font-bold text-foreground hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:border-border disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-foreground"
           >
             {comDesenho && (
               <span className="[&>svg]:h-9 [&>svg]:w-9" aria-hidden="true">
@@ -386,7 +386,7 @@ export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem
           ) : (
             nome
           )}
-          {quantidade && ler(i).total > 0 && <p className="text-[11px] font-semibold">{ler(i).total} no inventário</p>}
+          {quantidade && ler(i).total > 0 && <p className="text-xs font-semibold">{ler(i).total} no inventário</p>}
           {/* Item de um elemento entre vários (componentes, amarras...): o "+" abre a escolha. */}
           {i.elementos && escolhendo === onde && (
             <div role="group" aria-label="Escolha o elemento" className="mt-2 grid grid-cols-4 gap-1.5">
@@ -401,7 +401,7 @@ export default function SeletorCatalogo({ titulo, carregar, filtro, grupo, jaTem
                     escolherElemento(i, e)
                   }}
                   aria-label={`Adicionar ${i.nome} como ${e}`}
-                  className={`flex min-w-0 flex-col items-center gap-1 rounded-md border px-1 py-1.5 text-[10px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${getElementStyle(e).active}`}
+                  className={`flex min-w-0 flex-col items-center gap-1 rounded-md border px-1 py-1.5 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${getElementStyle(e).active}`}
                 >
                   <span className="[&>svg]:h-10 [&>svg]:w-10" aria-hidden="true">
                     <Icone icone={iconeDoEquipamentoPorNome(comElemento(i.nome, e as ElementoDeComponente)) ?? 'geral'} />

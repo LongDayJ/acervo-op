@@ -52,7 +52,7 @@ function ModalContent({ onClose }: { onClose: () => void }) {
           <h2 id="login-titulo" className="text-[15px] font-semibold text-foreground tracking-tight">
             Entrar
           </h2>
-          <p className="text-[11px] text-muted-foreground mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Acesse sua conta para continuar
           </p>
         </div>
@@ -71,7 +71,7 @@ function ModalContent({ onClose }: { onClose: () => void }) {
       {/* Formulário */}
       <form action={action} className="px-6 py-5 space-y-4">
         <div className="space-y-1.5">
-          <label htmlFor="modal-email" className="text-xs font-medium text-foreground/80">
+          <label htmlFor="modal-email" className="text-xs font-medium text-foreground/90">
             E-mail
           </label>
           <input
@@ -92,7 +92,7 @@ function ModalContent({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="modal-password" className="text-xs font-medium text-foreground/80">
+          <label htmlFor="modal-password" className="text-xs font-medium text-foreground/90">
             Senha
           </label>
           <input

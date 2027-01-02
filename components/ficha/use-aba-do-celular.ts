@@ -1,7 +1,8 @@
 'use client'
 
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { useRolagemPorAba } from '@/components/use-rolagem-por-aba'
 
 const ABAS = ['agente', 'pericias', 'combate', 'poderes', 'inventario', 'descricao'] as const
 export type AbaDoCelular = (typeof ABAS)[number]
@@ -15,30 +16,17 @@ const PARAMETRO = 'aba'
 export function useAbaDoCelular() {
   const doEndereco = useSearchParams().get(PARAMETRO)
   const [aba, setAba] = useState<AbaDoCelular>(() => ABAS.find((a) => a === doEndereco) ?? 'agente')
-  const rolagens = useRef<Partial<Record<AbaDoCelular, number>>>({})
-  const rolarPara = useRef<number | null>(null)
-
-  useLayoutEffect(() => {
-    if (rolarPara.current === null) return
-    window.scrollTo({ top: rolarPara.current, behavior: 'instant' })
-    rolarPara.current = null
-  }, [aba])
+  const guardarRolagem = useRolagemPorAba(aba)
 
   const irParaAba = useCallback(
     (nova: AbaDoCelular) => {
-      // Tocar na aba em que já se está volta ao começo dela.
-      if (nova === aba) {
-        window.scrollTo({ top: 0, behavior: 'instant' })
-        return
-      }
-      rolagens.current[aba] = window.scrollY
-      rolarPara.current = rolagens.current[nova] ?? 0
+      if (!guardarRolagem(nova)) return
       setAba(nova)
       const url = new URL(window.location.href)
       url.searchParams.set(PARAMETRO, nova)
       window.history.replaceState(window.history.state, '', url)
     },
-    [aba],
+    [guardarRolagem],
   )
 
   return { aba, irParaAba }

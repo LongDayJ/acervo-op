@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 export const chip = (ativo: boolean) =>
   cn(
     'h-8 rounded border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-xl:h-10',
-    ativo ? 'border-primary bg-primary/15 text-primary' : 'border-border bg-background text-muted-foreground hover:text-foreground',
+    ativo ? 'border-primary bg-primary/15 text-primary-forte' : 'border-border bg-background text-muted-foreground hover:text-foreground',
   )
 
 interface MenuFiltroProps {

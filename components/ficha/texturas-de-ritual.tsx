@@ -98,6 +98,9 @@ const SIGILOS = Array.from({ length: 40 }, (_, linha) =>
   Array.from({ length: 30 }, (_, i) => PALAVRAS[(linha * 2 + i) % PALAVRAS.length]).join(' '),
 )
 
+/** Imagens de 560 x 200 px que emendam na vertical: cobrem cartão largo e cartão alto. */
+const IMAGEM_QUE_REPETE: CSSProperties = { backgroundPosition: '100% 50%', backgroundSize: 'max(100%, 560px) auto', backgroundRepeat: 'repeat-y' }
+
 const TEXTURAS: Record<string, CSSProperties> = {
   // Dourado liso com moldura; os sigilos entram em FundoDoElemento
   Conhecimento: { backgroundColor: '#3a2507', backgroundImage: `radial-gradient(ellipse at 70% 10%, rgba(214,158,38,0.28), transparent 60%), linear-gradient(180deg, #4a3009, #2b1b04)`, boxShadow: 'inset 0 0 0 1px rgba(246,213,133,0.55), inset 0 0 0 5px rgba(30,18,3,0.9), inset 0 0 0 6px rgba(246,213,133,0.35)' },
@@ -109,6 +112,10 @@ const TEXTURAS: Record<string, CSSProperties> = {
   Energia: { backgroundColor: '#170a33', backgroundImage: `${raios}, radial-gradient(ellipse at 90% 4%, rgba(208,140,255,0.55), transparent 34%), radial-gradient(ellipse at 6% 82%, rgba(255,92,200,0.34), transparent 36%), radial-gradient(ellipse at 96% 74%, rgba(255,122,217,0.3), transparent 30%), ${veu('0.009 0.02', '0.95 0.45 0.85', '2 -1.15', 33, 4, 120)}, ${veu('0.006 0.014', '0.55 0.3 0.95', '2.3 -1.05', 21, 5, 120)}, ${veu('0.005 0.01', '0.07 0.02 0.16', '2.4 -1', 4, 4, 90)}`, backgroundPosition: 'right top, 0 0, 0 0, 0 0, 0 0, 0 0', backgroundRepeat: 'no-repeat, repeat, repeat, repeat, repeat, repeat' },
   // Névoa
   Medo: { backgroundColor: '#545a5c', backgroundImage: `${veu('0.007 0.012', '0.82 0.85 0.86', '1.7 -0.8', 11, 5, 170)}, ${veu('0.004', '0.16 0.18 0.19', '1.1 -0.45', 3)}` },
+  // Metal da Coroa de Espinhos, coberto de aguilhões
+  Intenção: { backgroundColor: '#3a0a07', backgroundImage: `url('/elementos/intencao-cartao.webp')`, ...IMAGEM_QUE_REPETE },
+  // Tela cheia de Sinais, com linhas fora do lugar
+  Transmissão: { backgroundColor: '#052a1a', backgroundImage: `url('/elementos/transmissao-cartao.webp')`, ...IMAGEM_QUE_REPETE },
 }
 
 const NEUTRO: CSSProperties = { backgroundColor: '#23272f' }

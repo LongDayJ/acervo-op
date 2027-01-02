@@ -74,7 +74,7 @@ export default function SeletorDeCondicoes({ opcoes, ativas, onEscolher, onAnota
       </div>
 
       {/* Altura fixa: apontar outra condição não faz a ficha pular. */}
-      <div className="h-24 overflow-hidden border-t border-border bg-background px-3 py-2 text-[11px] text-muted-foreground" aria-live="polite">
+      <div className="h-24 overflow-hidden border-t border-border bg-background px-3 py-2 text-xs text-muted-foreground" aria-live="polite">
         {detalhe ? (
           <>
             <p className="flex flex-wrap items-center gap-1">

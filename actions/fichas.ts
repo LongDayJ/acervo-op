@@ -64,8 +64,8 @@ export async function updateFicha(id: number, data: EnvioDaFicha): Promise<Resul
     return { ok: false, error: 'Servidor indisponível', recusado: false }
   }
   if (res.ok) {
-    const salva = (await res.json()) as Pick<FichaPersonagem, 'pvAtual' | 'morrendo'>
-    return { ok: true, pvAtual: salva.pvAtual, morrendo: salva.morrendo }
+    const salva = (await res.json()) as Pick<FichaPersonagem, 'pvAtual' | 'morrendo' | 'subidasLiberadas'>
+    return { ok: true, pvAtual: salva.pvAtual, morrendo: salva.morrendo, subidasLiberadas: salva.subidasLiberadas }
   }
 
   const corpo = (await res.json().catch(() => null)) as { message?: unknown } | null
@@ -100,11 +100,11 @@ export async function deleteFicha(id: number): Promise<ActionResult> {
 export async function criarFichaNaCampanha(
   campanhaId: number,
   nome?: string,
-): Promise<ActionResult<{ id: number }>> {
+): Promise<ActionResult<{ id: number; codigo: string }>> {
   return apiRequest('/fichas', 'POST', { nome: nome || undefined, campanhaId })
 }
 
-export async function clonarFicha(id: number, campanhaId: number): Promise<ActionResult<{ id: number }>> {
+export async function clonarFicha(id: number, campanhaId: number): Promise<ActionResult<{ id: number; codigo: string }>> {
   return apiRequest(`/fichas/${id}/clonar`, 'POST', { campanhaId })
 }
 
@@ -115,8 +115,8 @@ export async function clonarFicha(id: number, campanhaId: number): Promise<Actio
 export async function criarFichaGuiada(
   dados: Partial<FichaPersonagem>,
   campanhaId?: number,
-): Promise<ActionResult<{ id: number }>> {
-  const criada = await apiRequest<{ id: number }>('/fichas', 'POST', { nome: dados.nome, campanhaId })
+): Promise<ActionResult<{ id: number; codigo: string }>> {
+  const criada = await apiRequest<{ id: number; codigo: string }>('/fichas', 'POST', { nome: dados.nome, campanhaId })
   if (!criada.ok) return criada
 
   const salva = await apiRequest(`/fichas/${criada.data.id}`, 'PATCH', dados)
@@ -124,7 +124,7 @@ export async function criarFichaGuiada(
     await apiRequest(`/fichas/${criada.data.id}`, 'DELETE')
     return { ok: false, error: salva.error }
   }
-  return { ok: true, data: { id: criada.data.id } }
+  return { ok: true, data: criada.data }
 }
 
 /** Manda um teste com d20 para o retrato do OBS. Falha é silenciosa: a rolagem na ficha já valeu. */

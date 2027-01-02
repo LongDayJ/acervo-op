@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation'
 import { ABRIR_BUSCA } from '@/components/global-search'
 import { deleteFicha, shareFicha, unshareFicha } from '@/actions/fichas'
 import { useConfirmacao } from '@/components/ConfirmDialog'
-import type { ResultadoPericia } from '@/lib/dice'
+import { registrarRolagem } from '@/actions/campanhas'
+import type { ResultadoFormula, ResultadoPericia } from '@/lib/dice'
 import type { ActionResult } from '@/lib/api'
 import type { ArmaCatalogo, CampanhaResumo, CondicaoCatalogo, FichaPersonagem } from '@/lib/types'
 import { AvatarProvider } from './AvatarContext'
@@ -20,11 +21,13 @@ import BarraDaFicha from './BarraDaFicha'
 import FaixaDeRecursos from './FaixaDeRecursos'
 import { useAbaDoCelular, type AbaDoCelular } from './use-aba-do-celular'
 import IniciativaSync from './IniciativaSync'
+import SubidaSync from './SubidaSync'
 import { ModoJogoProvider, useModoJogo } from './JogoContext'
 import { ModoFocoProvider, useModoFoco } from './FocoContext'
 import { EdicaoProvider, useEdicao } from './EdicaoContext'
 import DiceTray, { DicePanel } from './DiceTray'
 import { BotaoHistorico, PainelHistorico, RollToast } from './RollToast'
+import { BotaoTelaAcesa } from '@/components/tela-acesa'
 import RetratoObs from './RetratoObs'
 import HeaderSection from './sections/HeaderSection'
 import { AtributosCard, DefesaCard, NotasCard, RecursosCard } from './sections/StatsSection'
@@ -145,6 +148,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas, e
   const shareUrl = shareToken ? `${origem}/fichas/public/${shareToken}` : null
   const router = useRouter()
   const campanha = campanhas.find((c) => c.id === ficha.campanhaId) ?? null
+  const hrefDeVolta = campanha ? `/campanhas/${campanha.codigo}` : ficha.campanhaId ? '/campanhas' : '/fichas'
   const { pedir, dialogo } = useConfirmacao()
 
   // Clique fora ou Esc fecham o menu. O conteúdo segue montado (só escondido) para não perder o estado.
@@ -309,6 +313,8 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas, e
     />
   )
 
+  const botaoTelaAcesa = <BotaoTelaAcesa className={botaoIcone} onFalha={(texto) => setAviso({ erro: true, texto })} />
+
   const botaoEditar = (emMenu: boolean) =>
     podeEditar && (
       <button
@@ -427,7 +433,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas, e
     <div className="-mx-2 mb-2 border-b border-border bg-card shadow-sm sm:hidden print:hidden">
       <div className="flex h-[52px] items-center pr-1">
         <Link
-          href={ficha.campanhaId ? `/campanhas/${ficha.campanhaId}` : '/fichas'}
+          href={hrefDeVolta}
           aria-label={`${ficha.nome || 'Sem nome'}. Voltar para ${nomeDaCampanha}`}
           className="flex h-full min-w-0 flex-1 items-center gap-1 pl-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
@@ -444,6 +450,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas, e
         <SaveBadge />
         {/* Com o lápis ligado, o botão de terminar fica à vista. */}
         {editando && botaoEditar(false)}
+        {botaoTelaAcesa}
         <button type="button" onClick={() => window.dispatchEvent(new Event(ABRIR_BUSCA))} aria-label="Buscar regras e itens" className={botaoIcone}>
           <Icone>
             <circle cx="11" cy="11" r="7" />
@@ -496,7 +503,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas, e
     <main className={`ficha-aberta w-full py-3 max-sm:pt-0 ${tresColunas ? 'px-2 sm:px-6 xl:px-12' : 'px-2'}`}>
       <div className="mb-2 flex items-center justify-between gap-2 max-sm:hidden">
         <Link
-          href={ficha.campanhaId ? `/campanhas/${ficha.campanhaId}` : '/fichas'}
+          href={hrefDeVolta}
           title={ficha.campanhaId ? 'Voltar para a campanha' : 'Voltar para Fichas'}
           aria-label={ficha.campanhaId ? 'Voltar para a campanha' : 'Voltar para Fichas'}
           className={`${botaoIcone} shrink-0`}
@@ -510,7 +517,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas, e
           <p className="min-w-0 max-w-full truncate max-md:mr-auto text-sm text-muted-foreground">
             Campanha:{' '}
             {campanha || ficha.campanhaId ? (
-              <Link href={`/campanhas/${ficha.campanhaId}`} className="font-medium text-foreground hover:text-primary">
+              <Link href={hrefDeVolta} className="font-medium text-foreground hover:text-primary">
                 {campanha?.nome ?? 'ver campanha'}
               </Link>
             ) : (
@@ -519,6 +526,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas, e
           </p>
         <div className="flex shrink-0 items-center gap-0.5 max-md:max-w-full max-md:flex-wrap max-md:justify-end">
           <SaveBadge />
+          {botaoTelaAcesa}
           {foco ? (
             <>
               <button type="button" onClick={alternarFoco} aria-pressed className="toque mx-1 h-9 rounded border border-primary bg-primary px-3 text-sm font-semibold text-primary-foreground">
@@ -635,7 +643,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas, e
                 readOnly
                 value={shareUrl}
                 aria-label="Link público da ficha"
-                className="w-full border-0 border-b border-muted-foreground/60 bg-transparent py-1 text-xs text-foreground focus:outline-none"
+                className="w-full border-0 border-b border-muted-foreground/60 bg-transparent py-1 text-xs text-foreground focus:border-primary focus:outline-none"
                 onClick={(e) => (e.target as HTMLInputElement).select()}
               />
             )}
@@ -643,7 +651,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas, e
               <p
                 role="note"
                 className={`rounded border px-2 py-1.5 text-xs ${
-                  podeEditar ? 'border-primary/50 bg-primary/10 text-primary' : 'border-border bg-muted/60 text-muted-foreground'
+                  podeEditar ? 'border-primary/50 bg-primary/10 text-primary-forte' : 'border-border bg-muted/60 text-muted-foreground'
                 }`}
               >
                 {podeEditar
@@ -675,7 +683,7 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas, e
                     onClick={() => setTab(t.key)}
                     onKeyDown={(e) => teclaAba(e, i)}
                     className={`flex min-h-10 items-center gap-1 px-2 text-base font-bold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      ativa ? 'border-b-2 border-primary text-foreground' : 'text-foreground/70 hover:text-foreground'
+                      ativa ? 'border-b-2 border-primary text-foreground' : 'text-foreground/90 hover:text-foreground'
                     }`}
                   >
                     {t.label}
@@ -737,9 +745,34 @@ function EditorInner({ ehDono, podeEditar, donoNome, campanhas, catalogoArmas, e
       <DiceTray />
       <RollToast />
       <IniciativaSync onCombate={receberDoCombate} />
-      <PainelHistorico aberto={historicoAberto} onFechar={() => setHistoricoAberto(false)} podeLimpar={ficha.campanhaId === null} />
+      <SubidaSync />
+      <PainelHistorico aberto={historicoAberto} onFechar={() => setHistoricoAberto(false)} podeLimpar={ficha.campanhaId === null} aviso={ehDono && ficha.campanhaId !== null ? 'O mestre vê suas rolagens na campanha.' : undefined} />
       {dialogo}
     </main>
+  )
+}
+
+/** Leva as rolagens da ficha para onde mais elas aparecem: o retrato do OBS e o histórico da campanha. */
+function RolagensDaFicha({ ehDono, children }: { ehDono: boolean; children: React.ReactNode }) {
+  const { id, campanhaId } = useFicha().ficha
+  const aoTestar = useCallback((r: ResultadoPericia) => void transmitirRolagem(id, r.escolhido, r.bonus), [id])
+  const aoRolar = useCallback(
+    (r: ResultadoPericia | ResultadoFormula) => {
+      if (campanhaId === null) return
+      // Falha não atrapalha a ficha: a rolagem já valeu, só não aparece para o mestre.
+      registrarRolagem(campanhaId, id, r).then(
+        (res) => {
+          if (!res.ok) console.error('[registrarRolagem]', res.error)
+        },
+        (erro: unknown) => console.error('[registrarRolagem]', erro),
+      )
+    },
+    [id, campanhaId],
+  )
+  return (
+    <RollProvider aoTestar={ehDono ? aoTestar : undefined} aoRolar={aoRolar}>
+      {children}
+    </RollProvider>
   )
 }
 
@@ -747,28 +780,27 @@ export default function FichaEditor({
   initialFicha,
   ehDono,
   podeEditar,
+  subidaLivre,
   temAvatar,
   donoNome,
   campanhas,
   catalogoArmas,
   elementosDosItens,
   condicoes,
-}: { initialFicha: FichaPersonagem } & Acesso) {
-  const fichaId = initialFicha.id
-  const aoTestar = useCallback((r: ResultadoPericia) => void transmitirRolagem(fichaId, r.escolhido, r.bonus), [fichaId])
+}: { initialFicha: FichaPersonagem; subidaLivre: boolean } & Acesso) {
   return (
-    <FichaProvider initialFicha={initialFicha} podeEditar={podeEditar}>
+    <FichaProvider initialFicha={initialFicha} podeEditar={podeEditar} subidaLivre={subidaLivre}>
       <DesfazerProvider>
       <ModoJogoProvider>
       <ModoFocoProvider>
         <EdicaoProvider>
-        <RollProvider aoTestar={ehDono ? aoTestar : undefined}>
+        <RolagensDaFicha ehDono={ehDono}>
           <AvatarProvider temAvatarInicial={temAvatar}>
           <CondicoesProvider fichaId={initialFicha.id}>
             <EditorInner ehDono={ehDono} podeEditar={podeEditar} donoNome={donoNome} campanhas={campanhas} catalogoArmas={catalogoArmas} elementosDosItens={elementosDosItens} condicoes={condicoes} />
           </CondicoesProvider>
           </AvatarProvider>
-        </RollProvider>
+        </RolagensDaFicha>
         </EdicaoProvider>
       </ModoFocoProvider>
       </ModoJogoProvider>

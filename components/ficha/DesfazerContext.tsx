@@ -4,6 +4,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Undo2 } from 'lucide-react'
+import { NoPeDaTela } from '@/components/pe-da-tela'
 import { patchDoRecurso, valorDoRecurso, type Recurso } from '@/lib/ficha-rules'
 import type { FichaPersonagem } from '@/lib/types'
 import { useFicha } from './FichaContext'
@@ -24,6 +25,8 @@ interface OfertaAtiva extends Oferta {
   id: number
   /** Só vale enquanto a ficha continuar com estes valores. */
   enquanto?: Campos
+  /** Milissegundos a mais na tela, quando algo cobre o aviso. */
+  espera?: number
   /** Toques seguidos nas setas somam num desfazer só. */
   sequencia?: { recurso: Recurso; total: number }
 }
@@ -34,7 +37,7 @@ interface DesfazerValue {
   /** Quem ofereceu desfez por conta própria. */
   dispensar: (id: number) => void
   /** Muda a ficha e oferece voltar os mesmos campos ao que eram. Some se eles mudarem de novo. */
-  mudar: (texto: string, patch: Campos) => void
+  mudar: (texto: string, patch: Campos, espera?: number) => void
   /** Muda o valor atual de PV, PE ou SAN; desfazer devolve só a diferença e, na Vida, o "morrendo" que ela mudou. */
   mudarRecurso: (recurso: Recurso, rotulo: string, novo: number, emSequencia?: boolean, outros?: Campos) => void
 }
@@ -54,7 +57,7 @@ export function DesfazerProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!oferta) return
-    const t = setTimeout(() => setOferta(null), TEMPO_MS)
+    const t = setTimeout(() => setOferta(null), TEMPO_MS + (oferta.espera ?? 0))
     return () => clearTimeout(t)
   }, [oferta])
 
@@ -67,10 +70,10 @@ export function DesfazerProvider({ children }: { children: React.ReactNode }) {
   const dispensar = useCallback((id: number) => setOferta((atual) => (atual?.id === id ? null : atual)), [])
 
   const mudar = useCallback(
-    (texto: string, patch: Campos) => {
+    (texto: string, patch: Campos, espera = 0) => {
       const mudou = update(patch)
       const antes = Object.fromEntries(Object.keys(mudou).map((campo) => [campo, ficha[campo as keyof FichaPersonagem]])) as Campos
-      if (Object.keys(mudou).length > 0) publicar({ texto, reverter: () => antes, enquanto: mudou })
+      if (Object.keys(mudou).length > 0) publicar({ texto, reverter: () => antes, enquanto: mudou, espera })
     },
     [ficha, update, publicar],
   )
@@ -107,22 +110,23 @@ export function DesfazerProvider({ children }: { children: React.ReactNode }) {
   return (
     <DesfazerContext.Provider value={valor}>
       {children}
-      {/* No celular divide o rodapé com o botão "Dados", que fica à direita. */}
-      <div role="status" className="fixed bottom-[calc(1rem+var(--pe))] left-4 z-50 max-w-[calc(100vw-11rem)] sm:max-w-sm print:hidden">
-        {visivel && (
-          <div className="flex items-center gap-2 rounded-lg border border-border bg-card py-1 pl-3 pr-1 text-sm text-foreground shadow-xl">
-            <span className="line-clamp-2 min-w-0 break-words text-xs font-semibold sm:text-sm">{visivel.texto}</span>
-            <button
-              type="button"
-              onClick={desfazer}
-              className="flex min-h-9 shrink-0 items-center gap-1.5 rounded px-2 text-xs font-bold text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Desfazer
-            </button>
-          </div>
-        )}
-      </div>
+      <NoPeDaTela lugar="aviso">
+        <div role="status" className="sm:max-w-sm">
+          {visivel && (
+            <div className="flex items-center gap-2 rounded-lg border border-border bg-card py-1 pl-3 pr-1 text-sm text-foreground shadow-xl">
+              <span className="line-clamp-2 min-w-0 break-words text-xs font-semibold sm:text-sm">{visivel.texto}</span>
+              <button
+                type="button"
+                onClick={desfazer}
+                className="flex min-h-9 shrink-0 items-center gap-1.5 rounded px-2 text-xs font-bold text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Desfazer
+              </button>
+            </div>
+          )}
+        </div>
+      </NoPeDaTela>
     </DesfazerContext.Provider>
   )
 }

@@ -4,7 +4,7 @@
  */
 
 import type { ReactNode } from 'react'
-import { GiRocket } from 'react-icons/gi'
+import { GiRocket } from '@/components/desenhos-comuns'
 
 /** Formas em uma caixa de 10 x 24, uma por tipo de munição. */
 const FORMAS: Record<string, ReactNode> = {

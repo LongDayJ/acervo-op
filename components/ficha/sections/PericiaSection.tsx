@@ -253,7 +253,7 @@ export default function PericiaSection() {
           aria-pressed={agrupar}
           onClick={() => setAgrupar((v) => !v)}
           title="Separar as perícias por atributo, com divisores"
-          className={`min-h-9 flex-1 whitespace-nowrap rounded border border-border px-3 text-xs ${agrupar ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'}`}
+          className={`min-h-9 max-sm:min-h-11 flex-1 whitespace-nowrap rounded border border-border px-3 text-xs ${agrupar ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'}`}
         >
           Por atributo
         </button>
@@ -263,7 +263,7 @@ export default function PericiaSection() {
           disabled={editando}
           onClick={alternarPericias}
           title={editando ? 'Com o lápis ligado a visão é sempre a detalhada' : 'Mostrar treino e outros bônus em colunas'}
-          className={`min-h-9 flex-1 whitespace-nowrap rounded border border-border px-3 text-xs disabled:opacity-60 ${detalhada ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'}`}
+          className={`min-h-9 max-sm:min-h-11 flex-1 whitespace-nowrap rounded border border-border px-3 text-xs disabled:opacity-60 ${detalhada ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'}`}
         >
           Detalhada
         </button>
@@ -273,7 +273,7 @@ export default function PericiaSection() {
           disabled={foco && editando}
           onClick={() => setSoTreinadas(!soTreinadas)}
           title={foco && editando ? 'No modo foco com o lápis ligado aparecem todas, para treinar' : 'Mostrar só as perícias treinadas'}
-          className={`min-h-9 flex-1 whitespace-nowrap rounded border border-border px-3 text-xs disabled:opacity-60 ${soTreinadas ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'}`}
+          className={`min-h-9 max-sm:min-h-11 flex-1 whitespace-nowrap rounded border border-border px-3 text-xs disabled:opacity-60 ${soTreinadas ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent'}`}
         >
           Treinadas
         </button>
@@ -286,7 +286,7 @@ export default function PericiaSection() {
       <div className="overflow-x-auto">
         <table className={`w-full text-[15px] ${detalhada ? 'min-w-[24rem]' : ''}`}>
           <thead>
-            <tr className="text-left text-[11px] uppercase tracking-wider text-foreground dark:text-slate-100">
+            <tr className="text-left text-xs uppercase tracking-wider text-foreground dark:text-slate-100">
               <th className="w-9 pb-1" />
               <th className="pb-1 font-semibold">Perícia</th>
               <th className="pb-1 text-center font-semibold">Atrib.</th>

@@ -1,10 +1,14 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { NoPeDaTela } from '@/components/pe-da-tela'
 import { LADOS_DOS_BOTOES, MAX_DADOS_NO_MONTE, type GrupoDeDados, type ModoMonte } from '@/lib/dice'
 import IconeD20 from './IconeD20'
 import IconeDado from './IconeDado'
 import { useRoll } from './RollContext'
+
+/** Dois cliques no mesmo dado mais juntos que isto são um toque só, repetido pelo aparelho: a mão não é tão rápida. */
+const INTERVALO_MINIMO_MS = 100
 
 /** Monta a rolagem com botões de dados. O resultado aparece em toast e o histórico fica no botão de resultados. */
 function Conteudo({ comTitulo, emColuna = false }: { comTitulo: boolean; emColuna?: boolean }) {
@@ -13,13 +17,17 @@ function Conteudo({ comTitulo, emColuna = false }: { comTitulo: boolean; emColun
   const [monte, setMonte] = useState<number[]>([])
   const [bonus, setBonus] = useState('0')
   const [perguntando, setPerguntando] = useState(false)
+  const ultimoToque = useRef({ lados: 0, quando: 0 })
 
   const grupos: GrupoDeDados[] = LADOS_DOS_BOTOES.map((lados) => ({ lados, quantidade: monte.filter((l) => l === lados).length })).filter(
     (g) => g.quantidade > 0,
   )
   const bonusNumero = Math.max(-9999, Math.min(9999, Math.trunc(Number(bonus)) || 0))
 
-  function adicionarDado(lados: number) {
+  function adicionarDado(lados: number, quando: number) {
+    const repetido = ultimoToque.current.lados === lados && quando - ultimoToque.current.quando < INTERVALO_MINIMO_MS
+    if (repetido) return
+    ultimoToque.current = { lados, quando }
     setPerguntando(false)
     setMonte((m) => (m.length >= MAX_DADOS_NO_MONTE ? m : [...m, lados]))
   }
@@ -42,18 +50,18 @@ function Conteudo({ comTitulo, emColuna = false }: { comTitulo: boolean; emColun
       {comTitulo && <h2 className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">Rolar dados</h2>}
       <div className="space-y-2" role="group" aria-label="Montar rolagem">
         {/* No painel em coluna é uma linha só: os dados se espalham e encolhem se faltar espaço. */}
-        <div className={`flex items-center gap-1 ${emColuna ? 'justify-between' : 'flex-wrap'}`}>
+        <div className={`flex items-center gap-1 ${emColuna ? 'justify-between max-sm:flex-wrap' : 'flex-wrap'}`}>
           {LADOS_DOS_BOTOES.map((lados) => {
             const qtd = monte.filter((l) => l === lados).length
             return (
               <button
                 key={lados}
                 type="button"
-                onClick={() => adicionarDado(lados)}
+                onClick={(e) => adicionarDado(lados, e.timeStamp)}
                 title={`Adicionar d${lados}`}
                 aria-label={`Adicionar d${lados}${qtd ? ` (já tem ${qtd})` : ''}`}
-                className={`relative flex ${emColuna ? 'aspect-square min-w-0 max-w-14 flex-1 p-0.5' : 'h-12 w-12'} items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  qtd ? 'bg-primary/15 text-primary' : 'text-foreground hover:bg-accent hover:text-primary'
+                className={`relative flex touch-manipulation select-none ${emColuna ? 'aspect-square min-w-0 max-w-14 flex-1 p-0.5 max-sm:min-w-11' : 'h-12 w-12'} items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  qtd ? 'bg-primary/15 text-primary-forte' : 'text-foreground hover:bg-accent hover:text-primary'
                 }`}
               >
                 <IconeDado lados={lados} size={emColuna ? '100%' : 42} />
@@ -148,22 +156,24 @@ export default function DiceTray() {
   const ultimo = historico[0]
 
   return (
-    <div className="fixed bottom-[calc(1rem+var(--pe))] right-4 z-40 print:hidden xl:hidden">
-      {aberto && (
-        <div className="mb-2 w-72 rounded-lg border border-border bg-background/95 p-3 shadow-xl backdrop-blur">
-          <Conteudo comTitulo={false} />
-        </div>
-      )}
-      <button
-        type="button"
-        onClick={() => setAberto((v) => !v)}
-        aria-expanded={aberto}
-        className="ml-auto flex items-center gap-2 rounded-full border border-border bg-background px-4 py-2 text-sm font-medium text-foreground shadow-lg hover:bg-accent"
-      >
-        <IconeD20 size={24} />
-        Dados
-        {ultimo && <span className="rounded bg-muted px-1.5 text-xs">{ultimo.total}</span>}
-      </button>
-    </div>
+    <NoPeDaTela lugar="dados">
+      <div className="xl:hidden">
+        {aberto && (
+          <div className="mb-2 w-72 rounded-lg border border-border bg-background/95 p-3 shadow-xl backdrop-blur">
+            <Conteudo comTitulo={false} />
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={() => setAberto((v) => !v)}
+          aria-expanded={aberto}
+          className="ml-auto flex items-center gap-2 rounded-full border border-border bg-background px-4 py-2 text-sm font-medium text-foreground shadow-lg hover:bg-accent"
+        >
+          <IconeD20 size={24} />
+          Dados
+          {ultimo && <span className="rounded bg-muted px-1.5 text-xs">{ultimo.total}</span>}
+        </button>
+      </div>
+    </NoPeDaTela>
   )
 }

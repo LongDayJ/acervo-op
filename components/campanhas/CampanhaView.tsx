@@ -3,28 +3,35 @@
 import { useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { ChevronLeft, Search } from 'lucide-react'
 import {
   atualizarCampanha,
   desligarCodigoConvite,
   excluirCampanha,
   gerarCodigoConvite,
+  mudarSubidas,
   removerMembro,
   sairDaCampanha,
   transferirMestria,
 } from '@/actions/campanhas'
+import { NoPeDaTela } from '@/components/pe-da-tela'
 import { clonarFicha, criarFichaNaCampanha } from '@/actions/fichas'
 import { RollProvider } from '@/components/ficha/RollContext'
 import { comQueda } from '@/lib/sem-conexao'
 import { useConfirmacao } from '@/components/ConfirmDialog'
+import { ABRIR_BUSCA } from '@/components/global-search'
+import { useRolagemPorAba } from '@/components/use-rolagem-por-aba'
 import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, secaoTitulo } from '@/components/ui-classes'
 import type { ActionResult } from '@/lib/api'
 import type { CampanhaDetalhe, CondicaoCatalogo, Combate, FichaCampanhaItem, FichaListItem, RegrasCampanha, ResumoFicha } from '@/lib/types'
 import AnotacoesDaSessao from './AnotacoesDaSessao'
+import BarraDaCampanha, { type AbaDaCampanha } from './BarraDaCampanha'
 import { CapaBanner, CapaEditor } from './CapaCampanha'
 import CombateCompacto from './CombateCompacto'
 import CombatesSecao from './CombatesSecao'
 import EscudoMestre from './EscudoMestre'
 import { ListaDeAgentes, ORDENS, type OrdemDosAgentes } from './ListaDeAgentes'
+import RolagensDaCampanha from './RolagensDaCampanha'
 import { useResumoDoGrupo } from './useResumoDoGrupo'
 
 interface Props {
@@ -41,8 +48,6 @@ interface Props {
   userId: number
 }
 
-type Aba = 'agentes' | 'jogadores' | 'combates' | 'escudo' | 'config'
-
 /** As rolagens ficam acima das abas: trocar de aba não apaga o histórico. */
 export default function CampanhaView(props: Props) {
   return (
@@ -54,7 +59,8 @@ export default function CampanhaView(props: Props) {
 
 function Campanha({ campanha, fichas, resumo, minhasFichas, combates, condicoes, ehAdmin, userId }: Props) {
   const router = useRouter()
-  const [aba, setAba] = useState<Aba>('agentes')
+  const [aba, setAba] = useState<AbaDaCampanha>('agentes')
+  const guardarRolagem = useRolagemPorAba(aba)
   // Fica aqui para não se perder ao trocar de aba.
   const [ordem, setOrdem] = useState<OrdemDosAgentes>('nome')
   const [temCapa, setTemCapa] = useState(campanha.temCapa)
@@ -70,7 +76,7 @@ function Campanha({ campanha, fichas, resumo, minhasFichas, combates, condicoes,
   const comLateral = aba !== 'combates' && aba !== 'escudo'
   const { pedir, dialogo } = useConfirmacao()
 
-  const abas: { id: Aba; rotulo: string }[] = [
+  const abas: { id: AbaDaCampanha; rotulo: string }[] = [
     { id: 'agentes', rotulo: `Agentes (${fichas.length})` },
     { id: 'jogadores', rotulo: `Participantes (${campanha.membros.length + 1})` },
     { id: 'combates', rotulo: 'Combates' },
@@ -81,12 +87,14 @@ function Campanha({ campanha, fichas, resumo, minhasFichas, combates, condicoes,
   // A aba aberta vai para o endereço (#combates), para o link e o botão "voltar" funcionarem.
   useEffect(() => {
     const id = window.location.hash.slice(1)
-    if (abas.some((a) => a.id === id)) setAba(id as Aba)
+    if (abas.some((a) => a.id === id)) setAba(id as AbaDaCampanha)
     // Só na montagem: depois disso a aba é controlada pelos cliques.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  function irParaAba(id: Aba) {
+  function irParaAba(id: AbaDaCampanha) {
+    // No celular cada aba é uma tela; no computador a rolagem fica onde está.
+    if (window.matchMedia('(width < 40rem)').matches && !guardarRolagem(id)) return
     setAba(id)
     window.history.replaceState(null, '', `#${id}`)
   }
@@ -125,12 +133,43 @@ function Campanha({ campanha, fichas, resumo, minhasFichas, combates, condicoes,
   }
 
   return (
-    <main className="space-y-4 px-4 py-4">
-      <header>
-        <Link href="/campanhas" className="inline-flex min-h-8 items-center text-sm text-muted-foreground hover:text-foreground">
-          ← Campanhas
+    <main className="campanha-aberta space-y-4 px-4 py-4 max-sm:pt-0">
+      <div className="sticky top-0 z-30 -mx-4 flex h-[52px] items-center border-b border-border bg-card pr-1 shadow-sm sm:hidden print:hidden">
+        <Link
+          href="/campanhas"
+          aria-label={`${campanha.nome}. Voltar para Campanhas`}
+          className="flex h-full min-w-0 flex-1 items-center gap-1 pl-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          <ChevronLeft aria-hidden="true" className="size-5 shrink-0 text-foreground" />
+          <span className="min-w-0">
+            <span className="block truncate font-titulo text-lg font-bold leading-5 text-foreground">{campanha.nome}</span>
+            <span className="block truncate text-xs text-muted-foreground">{ehMestre ? 'Você é o mestre' : 'Jogador'}</span>
+          </span>
         </Link>
-        <div className="mt-1 flex items-center gap-4">
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event(ABRIR_BUSCA))}
+          aria-label="Buscar no acervo"
+          className="flex size-11 items-center justify-center rounded text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Search aria-hidden="true" className="size-5" />
+        </button>
+      </div>
+
+      {/* No celular a descrição só aparece na primeira aba. */}
+      {campanha.descricao && aba === 'agentes' && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground sm:hidden">{campanha.descricao}</p>}
+
+      <header className="max-sm:hidden">
+        <div className="flex items-center gap-4">
+          {/* Puxado para a esquerda: a seta, e não a borda do botão, alinha com as abas. */}
+          <Link
+            href="/campanhas"
+            title="Voltar para Campanhas"
+            aria-label="Voltar para Campanhas"
+            className="-ml-2.5 -mr-3 flex size-10 shrink-0 items-center justify-center rounded text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ChevronLeft aria-hidden="true" className="size-5" />
+          </Link>
           <CapaBanner campanhaId={campanha.id} temCapa={temCapa} versao={versaoCapa} />
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -147,17 +186,16 @@ function Campanha({ campanha, fichas, resumo, minhasFichas, combates, condicoes,
           {erro}
         </p>
       )}
-      {/* Toast fixo: nao desloca o layout (Doherty: resposta imediata e discreta). */}
+      {/* Fora do fluxo: nao desloca o layout (Doherty: resposta imediata e discreta). */}
       {aviso && (
-        <p
-          role="status"
-          className="fixed bottom-[calc(1rem+var(--pe))] left-1/2 z-50 -translate-x-1/2 rounded-lg border border-border bg-card px-4 py-2 text-sm text-foreground shadow-lg"
-        >
-          ✓ {aviso}
-        </p>
+        <NoPeDaTela lugar="rolagem">
+          <p role="status" className="rounded-lg border border-border bg-card px-4 py-2 text-sm text-foreground shadow-lg">
+            ✓ {aviso}
+          </p>
+        </NoPeDaTela>
       )}
 
-      <div role="tablist" aria-label="Seções da campanha" className="flex flex-wrap gap-x-1 border-b border-border">
+      <div role="tablist" aria-label="Seções da campanha" className="flex flex-wrap gap-x-1 border-b border-border max-sm:hidden">
         {abas.map((a, i) => (
           <button
             key={a.id}
@@ -185,6 +223,7 @@ function Campanha({ campanha, fichas, resumo, minhasFichas, combates, condicoes,
               campanha={campanha}
               fichas={fichas}
               resumo={grupo.resumo}
+              aoAtualizar={() => void grupo.carregar()}
               minhasFichas={minhasFichas}
               ordem={ordem}
               aoOrdenar={setOrdem}
@@ -213,7 +252,7 @@ function Campanha({ campanha, fichas, resumo, minhasFichas, combates, condicoes,
           {aba === 'combates' && <CombatesSecao campanhaId={campanha.id} ehMestre={ehMestre} iniciais={combates} condicoes={condicoes} fichas={fichas} userId={userId} />}
 
           {aba === 'escudo' && ehMestre && (
-            <EscudoMestre campanhaId={campanha.id} resumo={grupo.resumo} erroDoResumo={grupo.erro} aoAtualizar={() => void grupo.carregar()} condicoes={condicoes} regras={campanha.regras} onAbrirConfig={() => irParaAba('config')} ehAdmin={ehAdmin} onAbrirCombates={() => irParaAba('combates')} />
+            <EscudoMestre campanhaId={campanha.id} fichas={fichas} userId={userId} resumo={grupo.resumo} erroDoResumo={grupo.erro} aoAtualizar={() => void grupo.carregar()} condicoes={condicoes} regras={campanha.regras} onAbrirConfig={() => irParaAba('config')} ehAdmin={ehAdmin} onAbrirCombates={() => irParaAba('combates')} />
           )}
 
           {aba === 'config' &&
@@ -242,10 +281,12 @@ function Campanha({ campanha, fichas, resumo, minhasFichas, combates, condicoes,
         {comLateral && (
           <div className="grid min-w-0 items-start gap-4 md:max-[1299px]:grid-cols-2 min-[1300px]:order-first">
             <CombateCompacto campanhaId={campanha.id} ehMestre={ehMestre} onAbrirCombates={() => irParaAba('combates')} />
+            {aba === 'agentes' && <RolagensDaCampanha campanhaId={campanha.id} ehMestre={ehMestre} fichas={fichas} userId={userId} />}
             {ehMestre && <AnotacoesDaSessao campanhaId={campanha.id} />}
           </div>
         )}
       </div>
+      <BarraDaCampanha aba={aba} onAba={irParaAba} ehMestre={ehMestre} />
       {dialogo}
     </main>
   )
@@ -318,6 +359,7 @@ function FichasSecao({
   campanha,
   fichas,
   resumo,
+  aoAtualizar,
   minhasFichas,
   ordem,
   aoOrdenar,
@@ -327,6 +369,7 @@ function FichasSecao({
   campanha: CampanhaDetalhe
   fichas: FichaCampanhaItem[]
   resumo: ResumoFicha[]
+  aoAtualizar: () => void
   minhasFichas: FichaListItem[]
   ordem: OrdemDosAgentes
   aoOrdenar: (ordem: OrdemDosAgentes) => void
@@ -336,6 +379,9 @@ function FichasSecao({
   const router = useRouter()
   const [novoNome, setNovoNome] = useState('')
   const [fichaTrazer, setFichaTrazer] = useState('')
+
+  const queSobem = campanha.papel === 'mestre' ? resumo.filter((r) => !r.regraPatente).map((r) => r.id) : []
+  const aoMudarSubidas = (ids: number[], variacao: 1 | -1) => rodar(() => mudarSubidas(campanha.id, ids, variacao), aoAtualizar)
 
   // Fichas que ainda nao estao nesta campanha.
   const trazíveis = minhasFichas.filter((f) => f.campanhaId !== campanha.id)
@@ -366,6 +412,11 @@ function FichasSecao({
             </select>
           </label>
         )}
+        {queSobem.length > 0 && (
+          <button type="button" disabled={pending} onClick={() => aoMudarSubidas(queSobem, 1)} className={btnGhost}>
+            Liberar nível para todos
+          </button>
+        )}
         <details>
           <summary className={`${btnGhost} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>Outras formas</summary>
           <div className="absolute right-0 top-full z-20 mt-2 grid w-full max-w-3xl gap-6 rounded-lg border border-border bg-card p-4 shadow-lg md:grid-cols-2">
@@ -375,7 +426,7 @@ function FichasSecao({
                 e.preventDefault()
                 rodar(
                   () => criarFichaNaCampanha(campanha.id, novoNome.trim()),
-                  (ficha) => router.push(`/fichas/${ficha.id}`),
+                  (ficha) => router.push(`/fichas/${ficha.codigo}`),
                 )
               }}
             >
@@ -402,7 +453,7 @@ function FichasSecao({
                 if (!fichaTrazer) return
                 rodar(
                   () => clonarFicha(Number(fichaTrazer), campanha.id),
-                  (ficha) => router.push(`/fichas/${ficha.id}`),
+                  (ficha) => router.push(`/fichas/${ficha.codigo}`),
                 )
               }}
             >
@@ -429,14 +480,14 @@ function FichasSecao({
             </form>
           </div>
         </details>
-        <Link href={`/fichas/nova?campanha=${campanha.id}`} className={btnPrimary}>
+        <Link href={`/fichas/nova?campanha=${campanha.codigo}`} className={btnPrimary}>
           + Criar agente
         </Link>
       </div>
     </div>
   )
 
-  if (fichas.length > 0) return <ListaDeAgentes fichas={fichas} resumo={resumo} minhasFichas={minhasFichas} ordem={ordem} cabecalho={cabecalho} />
+  if (fichas.length > 0) return <ListaDeAgentes fichas={fichas} resumo={resumo} minhasFichas={minhasFichas} ordem={ordem} cabecalho={cabecalho} aoMudarSubidas={aoMudarSubidas} pending={pending} />
 
   return (
     <section className="space-y-3">
@@ -455,7 +506,7 @@ function Inicial({ nome }: { nome: string }) {
   return (
     <span
       aria-hidden
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary-forte"
     >
       {nome.trim().charAt(0).toUpperCase() || '?'}
     </span>
@@ -565,7 +616,7 @@ function Recolhivel({ titulo, perigo, children }: { titulo: string; perigo?: boo
   return (
     <details className={`${cardCls} group ${perigo ? 'border-destructive/40' : ''}`}>
       <summary
-        className={`flex min-h-8 cursor-pointer list-none items-center justify-between text-sm font-semibold ${
+        className={`flex min-h-8 max-sm:min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold ${
           perigo ? 'text-destructive' : 'text-foreground'
         }`}
       >

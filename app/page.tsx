@@ -105,7 +105,7 @@ function Fichas({ fichas }: { fichas: FichaListItem[] | null }) {
       <ul>
         {recentes.map((f) => (
           <li key={f.id}>
-            <Link href={`/fichas/${f.id}`} className={linha}>
+            <Link href={`/fichas/${f.codigo}`} className={linha}>
               <FichaAvatarImg fichaId={f.id} temAvatar={f.temAvatar} nome={f.nome} size={36} />
               <span className="min-w-0 flex-1 truncate font-semibold">{f.nome ?? 'Sem nome'}</span>
               <span className={cn('flex shrink-0 items-center gap-2 sm:w-36', corDaClasse(f.classe).texto)}>
@@ -138,7 +138,7 @@ function Campanhas({ campanhas }: { campanhas: CampanhaResumo[] | null }) {
       <ul>
         {campanhas?.map((c) => (
           <li key={c.id}>
-            <Link href={`/campanhas/${c.id}`} className={linha}>
+            <Link href={`/campanhas/${c.codigo}`} className={linha}>
               <span className="min-w-0 flex-1 truncate font-semibold">{c.nome}</span>
               <span className="shrink-0 text-muted-foreground">{c.papel === 'mestre' ? 'Você mestra' : 'Você joga'}</span>
             </Link>

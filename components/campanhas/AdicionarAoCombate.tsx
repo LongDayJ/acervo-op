@@ -99,7 +99,7 @@ export default function AdicionarAoCombate({ agentesDeFora, ocupado, onAdicionar
               type="button"
               aria-pressed={origem === o}
               onClick={() => setOrigem(o)}
-              className={`min-h-9 rounded border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`min-h-9 max-sm:min-h-11 rounded border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 origem === o ? 'border-primary bg-primary/15 text-foreground' : 'border-border text-muted-foreground hover:bg-accent'
               }`}
             >

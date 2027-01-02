@@ -20,6 +20,7 @@ import {
 } from '@/lib/ficha-rules'
 import { espacosDoItem } from '@/lib/efeitos-modificacao'
 import type { FichaPersonagem } from '@/lib/types'
+import { semMarkdown } from '@/lib/utils'
 
 const LINHAS_DE_ATAQUE = 5
 const LINHAS_DE_ITEM = 22
@@ -47,8 +48,6 @@ function textoSeguro(valor: string): string {
     .replace(/[^\n\x20-\x7E\xA0-\xFF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/g, '')
 }
 
-/** Tira as marcas de markdown, que no PDF apareceriam como texto. */
-const semMarkdown = (valor: string): string => valor.replace(/\*\*|__|`/g, '').replace(/^#{1,6}\s+/gm, '')
 
 const emUmaLinha = (valor: string): string => textoSeguro(semMarkdown(valor)).replace(/\s*\n\s*/g, ' ').trim()
 

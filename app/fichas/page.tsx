@@ -17,10 +17,11 @@ export default async function FichasPage({ searchParams }: { searchParams: Promi
   const { ordem } = await searchParams
   const [fichas, campanhas] = await Promise.all([getFichas(), getCampanhas().catch(() => [])])
 
-  const nomeCampanha = new Map(campanhas.map((c) => [c.id, c.nome]))
+  const campanhaPorId = new Map(campanhas.map((c) => [c.id, c]))
   const linhas: LinhaDeFicha[] = fichas.map((f) => ({
     ...f,
-    campanha: f.campanhaId === null ? null : (nomeCampanha.get(f.campanhaId) ?? 'Campanha'),
+    campanha: f.campanhaId === null ? null : (campanhaPorId.get(f.campanhaId)?.nome ?? 'Campanha'),
+    campanhaCodigo: f.campanhaId === null ? null : (campanhaPorId.get(f.campanhaId)?.codigo ?? null),
     mudanca: new Date(f.updatedAt).toLocaleDateString('pt-BR'),
   }))
 
@@ -28,7 +29,7 @@ export default async function FichasPage({ searchParams }: { searchParams: Promi
     'use server'
     const nome = formData.get('nome')?.toString() || 'Nova Ficha'
     const ficha = await createFicha(nome)
-    redirect(`/fichas/${ficha.id}`)
+    redirect(`/fichas/${ficha.codigo}`)
   }
 
   return (

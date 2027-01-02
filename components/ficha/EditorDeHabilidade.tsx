@@ -4,6 +4,7 @@
 
 import { useState, type FormEvent } from 'react'
 import { custosNoTexto } from '@/lib/esforco'
+import { comQuebras } from '@/lib/utils'
 
 const CUSTO_MAXIMO = 99
 const ELEMENTOS = ['Conhecimento', 'Energia', 'Morte', 'Sangue', 'Medo']
@@ -26,7 +27,7 @@ interface Props {
 }
 
 export default function EditorDeHabilidade({ habilidade, paranormal, moeda, onSalvar, onCancelar }: Props) {
-  const [descricao, setDescricao] = useState(habilidade.descricao)
+  const [descricao, setDescricao] = useState(() => comQuebras(habilidade.descricao))
   const citados = custosNoTexto(descricao)
 
   function salvar(e: FormEvent<HTMLFormElement>) {

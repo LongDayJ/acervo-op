@@ -2,8 +2,9 @@ import type { Metadata, Viewport } from 'next'
 import { Barlow, Barlow_Condensed } from 'next/font/google'
 import Link from 'next/link'
 import { BarraDoCelular } from '@/components/barra-do-celular'
+import { GlobalSearch } from '@/components/global-search'
 import { Header } from '@/components/header'
-import { SubNav } from '@/components/sub-nav'
+import { PeDaTela } from '@/components/pe-da-tela'
 import { StyledProvider } from '@/providers/StyledProvider'
 import { getSession } from '@/lib/session'
 import { getTema } from '@/lib/tema-atual'
@@ -50,7 +51,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {session && <TemaSync valor={valorCookieTema(session.id, tema)} />}
         <StyledProvider>
           <Header user={session} />
-          <SubNav user={session} />
+          {/* No celular a busca só aparece quando alguém a chama pela barra de baixo. */}
+          <div className="sm:hidden print:hidden">
+            <GlobalSearch fullWidth />
+          </div>
           {session?.mustChangePassword && (
             <div className="bg-amber-100 border-b border-amber-300 dark:bg-amber-950/60 dark:border-amber-800/50 px-4 py-2.5 flex items-center justify-between gap-4">
               <p className="text-xs text-amber-900 dark:text-amber-300">
@@ -65,6 +69,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
           )}
           {children}
+          <PeDaTela />
           <BarraDoCelular logado={session !== null} />
         </StyledProvider>
       </body>

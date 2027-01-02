@@ -1,68 +1,12 @@
 /** Um lugar por espaço, sempre dez por linha: o ícone do item que o ocupa ou, se livre, só o contorno. */
 
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { Bomb, Package, Pill, Shield, Skull, Smartphone, Sparkles, Wrench } from 'lucide-react'
-import {
-  GiAk47,
-  GiBarbedSpear,
-  GiBattleAxe,
-  GiBayonet,
-  GiBlunderbuss,
-  GiBowieKnife,
-  GiChainsaw,
-  GiClawHammer,
-  GiCrossbow,
-  GiDesertEagle,
-  GiFlamethrower,
-  GiFlatHammer,
-  GiHeavyArrow,
-  GiHighShot,
-  GiKatana,
-  GiLeeEnfield,
-  GiMachete,
-  GiMachineGun,
-  GiMeatHook,
-  GiMissileLauncher,
-  GiNails,
-  GiNinjaStar,
-  GiNunchaku,
-  GiPiercingSword,
-  GiPistolGun,
-  GiPocketBow,
-  GiPointySword,
-  GiRevolver,
-  GiSawedOffShotgun,
-  GiScythe,
-  GiSharpAxe,
-  GiSlingshot,
-  GiSpikedMace,
-  GiStiletto,
-  GiTelescopicBaton,
-  GiTrenchKnife,
-  GiTwoHandedSword,
-  GiUzi,
-  GiWaltherPpk,
-  GiWarPick,
-  GiWavyChains,
-  GiWinchesterRifle,
-  GiWizardStaff,
-  GiWoodAxe,
-  GiWoodClub,
-  GiLeatherVest,
-  GiBreastplate,
-  GiRiotShield,
-  GiBullets,
-  GiHeavyBullets,
-  GiShotgunRounds,
-  GiQuiver,
-  GiJerrycan,
-  GiIncomingRocket,
-} from 'react-icons/gi'
-import { DE_ITEM } from './icones-de-itens'
+import { NOMES_DE_ARMA, NOMES_DE_EQUIPAMENTO, NOMES_DE_ITEM, type NomeComDesenho, type NomeDeArma } from './nomes-de-itens'
 import { lerItemDePericia } from '@/lib/kit'
 import { lerComponente } from '@/lib/componentes'
 
-export type IconeDeItem = keyof typeof ICONES
+export type IconeDeItem = keyof typeof GERAIS | NomeComDesenho
 
 export interface Ocupante {
   nome: string
@@ -108,72 +52,10 @@ const GERAIS = {
   geral: <Package className="h-6 w-6" />,
 } satisfies Record<string, ReactNode>
 
-/** Um desenho por arma do livro (Game Icons, CC BY 3.0), pela chave do nome sem acento. */
-const DE_ARMA = {
-  faca: <GiBowieKnife className="h-6 w-6" />,
-  martelo: <GiClawHammer className="h-6 w-6" />,
-  punhal: <GiStiletto className="h-6 w-6" />,
-  bastao: <GiWoodClub className="h-6 w-6" />,
-  machete: <GiMachete className="h-6 w-6" />,
-  lanca: <GiBarbedSpear className="h-6 w-6" />,
-  cajado: <GiWizardStaff className="h-6 w-6" />,
-  arco: <GiHighShot className="h-6 w-6" />,
-  besta: <GiCrossbow className="h-6 w-6" />,
-  pistola: <GiPistolGun className="h-6 w-6" />,
-  revolver: <GiRevolver className="h-6 w-6" />,
-  'fuzil de caca': <GiWinchesterRifle className="h-6 w-6" />,
-  machadinha: <GiWoodAxe className="h-6 w-6" />,
-  nunchaku: <GiNunchaku className="h-6 w-6" />,
-  corrente: <GiWavyChains className="h-6 w-6" />,
-  espada: <GiPointySword className="h-6 w-6" />,
-  florete: <GiPiercingSword className="h-6 w-6" />,
-  machado: <GiBattleAxe className="h-6 w-6" />,
-  maca: <GiSpikedMace className="h-6 w-6" />,
-  acha: <GiSharpAxe className="h-6 w-6" />,
-  gadanho: <GiScythe className="h-6 w-6" />,
-  katana: <GiKatana className="h-6 w-6" />,
-  marreta: <GiFlatHammer className="h-6 w-6" />,
-  montante: <GiTwoHandedSword className="h-6 w-6" />,
-  motosserra: <GiChainsaw className="h-6 w-6" />,
-  'arco composto': <GiHeavyArrow className="h-6 w-6" />,
-  balestra: <GiPocketBow className="h-6 w-6" />,
-  submetralhadora: <GiUzi className="h-6 w-6" />,
-  espingarda: <GiBlunderbuss className="h-6 w-6" />,
-  'fuzil de assalto': <GiAk47 className="h-6 w-6" />,
-  'fuzil de precisao': <GiLeeEnfield className="h-6 w-6" />,
-  bazuca: <GiMissileLauncher className="h-6 w-6" />,
-  'lanca-chamas': <GiFlamethrower className="h-6 w-6" />,
-  metralhadora: <GiMachineGun className="h-6 w-6" />,
-  'pregador pneumatico': <GiNails className="h-6 w-6" />,
-  estilingue: <GiSlingshot className="h-6 w-6" />,
-  'revolver compacto': <GiWaltherPpk className="h-6 w-6" />,
-  baioneta: <GiBayonet className="h-6 w-6" />,
-  'faca tatica': <GiTrenchKnife className="h-6 w-6" />,
-  'gancho de carne': <GiMeatHook className="h-6 w-6" />,
-  'bastao policial': <GiTelescopicBaton className="h-6 w-6" />,
-  picareta: <GiWarPick className="h-6 w-6" />,
-  shuriken: <GiNinjaStar className="h-6 w-6" />,
-  'pistola pesada': <GiDesertEagle className="h-6 w-6" />,
-  'espingarda de cano duplo': <GiSawedOffShotgun className="h-6 w-6" />,
-}
-
-/** Proteções e pacotes de munição do livro, também com desenho próprio. */
-const DE_EQUIPAMENTO = {
-  'protecao leve': <GiLeatherVest className="h-6 w-6" />,
-  'protecao pesada': <GiBreastplate className="h-6 w-6" />,
-  escudo: <GiRiotShield className="h-6 w-6" />,
-  'balas curtas': <GiBullets className="h-6 w-6" />,
-  'balas longas': <GiHeavyBullets className="h-6 w-6" />,
-  cartuchos: <GiShotgunRounds className="h-6 w-6" />,
-  flechas: <GiQuiver className="h-6 w-6" />,
-  combustivel: <GiJerrycan className="h-6 w-6" />,
-  foguete: <GiIncomingRocket className="h-6 w-6" />,
-}
-
-const ICONES = { ...GERAIS, ...DE_ARMA, ...DE_EQUIPAMENTO, ...DE_ITEM }
+const DesenhoDoItem = lazy(() => import('./icones-de-itens'))
 
 /** Nome renomeado pelo jogador: usa o da família. A primeira regra que casar vence. */
-const POR_FAMILIA: readonly (readonly [RegExp, keyof typeof DE_ARMA])[] = [
+const POR_FAMILIA: readonly (readonly [RegExp, NomeDeArma])[] = [
   [/lanca-chamas/, 'lanca-chamas'],
   [/bazuca/, 'bazuca'],
   [/espingarda/, 'espingarda'],
@@ -196,9 +78,11 @@ const POR_FAMILIA: readonly (readonly [RegExp, keyof typeof DE_ARMA])[] = [
   [/faca/, 'faca'],
 ]
 
-const eArma = (nome: string): nome is keyof typeof DE_ARMA => Object.hasOwn(DE_ARMA, nome)
-const eEquipamento = (nome: string): nome is keyof typeof DE_EQUIPAMENTO => Object.hasOwn(DE_EQUIPAMENTO, nome)
-const eItem = (nome: string): nome is keyof typeof DE_ITEM => Object.hasOwn(DE_ITEM, nome)
+const DE_ARMA: ReadonlySet<string> = new Set(NOMES_DE_ARMA)
+const COM_DESENHO: ReadonlySet<string> = new Set([...NOMES_DE_EQUIPAMENTO, ...NOMES_DE_ITEM])
+const eArma = (nome: string): nome is NomeDeArma => DE_ARMA.has(nome)
+const eItem = (nome: string): nome is Exclude<NomeComDesenho, NomeDeArma> => COM_DESENHO.has(nome)
+const eGeral = (icone: IconeDeItem): icone is keyof typeof GERAIS => Object.hasOwn(GERAIS, icone)
 
 /** Amarras e scanner têm um desenho só, qualquer que seja o elemento. */
 const MESMO_DESENHO = ['amarras de', 'scanner de manifestacao paranormal de', 'componentes ritualisticos de'] as const
@@ -209,7 +93,6 @@ const semAcento = (nome: string) =>
 /** Ícone de qualquer item que não é arma, pelo nome; null se não for do livro. */
 export function iconeDoEquipamentoPorNome(nome: string): IconeDeItem | null {
   const limpo = semAcento(nome).replace(/’/g, "'")
-  if (eEquipamento(limpo)) return limpo
   if (eItem(limpo)) return limpo
   // Item de uma perícia sem desenho próprio (vestimenta) usa o do item.
   const dePericia = lerItemDePericia(nome)
@@ -231,7 +114,15 @@ export function iconeDaArmaPorNome(nome: string): IconeDeItem | null {
 }
 
 /** O mesmo ícone da barra de carga, para mostrar junto do item. */
-export const Icone = ({ icone }: { icone: IconeDeItem }) => ICONES[icone]
+export function Icone({ icone }: { icone: IconeDeItem }) {
+  if (eGeral(icone)) return GERAIS[icone]
+  return (
+    // O vazio tem o tamanho do desenho: a linha não pula quando ele chega.
+    <Suspense fallback={<span className="block h-6 w-6" />}>
+      <DesenhoDoItem nome={icone} />
+    </Suspense>
+  )
+}
 
 export default function EspacosDeCarga({ ocupantes, usados, limite }: { ocupantes: Ocupante[]; usados: number; limite: number }) {
   // Acima do limite os blocos continuam, em outra cor (âmbar até o dobro, vermelho depois).
@@ -260,7 +151,7 @@ export default function EspacosDeCarga({ ocupantes, usados, limite }: { ocupante
                     className="absolute inset-0"
                     style={{ clipPath: `inset(0 ${(1 - Math.min(1, t.ate - i)) * 100}% 0 ${Math.max(0, t.de - i) * 100}%)` }}
                   >
-                    {ICONES[t.icone]}
+                    <Icone icone={t.icone} />
                   </span>
                 ))}
               </span>

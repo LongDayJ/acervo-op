@@ -6,10 +6,11 @@ import { DicePanel } from '@/components/ficha/DiceTray'
 import { BotaoHistorico, PainelHistorico, RollToast } from '@/components/ficha/RollToast'
 import { btnGhost, cardCls, secaoTitulo } from '@/components/ui-classes'
 import { usaDeterminacao } from '@/lib/ficha-rules'
-import type { CondicaoCatalogo, RegrasCampanha, ResumoFicha } from '@/lib/types'
+import type { CondicaoCatalogo, FichaCampanhaItem, RegrasCampanha, ResumoFicha } from '@/lib/types'
 import AnotacoesDaSessao from './AnotacoesDaSessao'
 import CombateCompacto from './CombateCompacto'
 import ConsultaDoEscudo from './ConsultaDoEscudo'
+import RolagensDaCampanha from './RolagensDaCampanha'
 import { BarrasDoAgente, Defesa, Morrendo, recursosDoResumo } from './RecursosDoAgente'
 
 const REFERENCIAS = [
@@ -24,6 +25,8 @@ const REFERENCIAS = [
 
 interface Props {
   campanhaId: number
+  fichas: FichaCampanhaItem[]
+  userId: number
   /** PV, PE, SAN e defesa do grupo, mantidos em dia por quem abre o escudo. */
   resumo: ResumoFicha[]
   erroDoResumo: string | null
@@ -63,7 +66,7 @@ function Grupo({ resumo, erroDoResumo, aoAtualizar, regras, onAbrirConfig }: Pic
         {resumo.map((f) => (
           <li key={f.id} className="border-t border-border">
             <Link
-              href={`/fichas/${f.id}`}
+              href={`/fichas/${f.codigo}`}
               className="grid grid-cols-[minmax(0,1fr)_3rem] items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @lg:grid-cols-[minmax(7.5rem,1fr)_minmax(10rem,1.4fr)_3rem]"
             >
               <div className="min-w-0">
@@ -82,7 +85,7 @@ function Grupo({ resumo, erroDoResumo, aoAtualizar, regras, onAbrirConfig }: Pic
 }
 
 /** Painel de consulta rápida do mestre durante a sessão. Nada daqui é salvo no servidor. */
-export default function EscudoMestre({ campanhaId, resumo, erroDoResumo, aoAtualizar, condicoes, ehAdmin, regras, onAbrirCombates, onAbrirConfig }: Props) {
+export default function EscudoMestre({ campanhaId, fichas, userId, resumo, erroDoResumo, aoAtualizar, condicoes, ehAdmin, regras, onAbrirCombates, onAbrirConfig }: Props) {
   const [historicoAberto, setHistoricoAberto] = useState(false)
 
   return (
@@ -100,13 +103,18 @@ export default function EscudoMestre({ campanhaId, resumo, erroDoResumo, aoAtual
               <BotaoHistorico
                 aberto={historicoAberto}
                 onAlternar={() => setHistoricoAberto((v) => !v)}
-                className="flex h-9 w-9 items-center justify-center rounded text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="toque flex h-9 w-9 items-center justify-center rounded text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </div>
             <DicePanel />
           </section>
         </div>
-        <AnotacoesDaSessao campanhaId={campanhaId} />
+        <div className="flex min-w-0 flex-col gap-4">
+          <RolagensDaCampanha campanhaId={campanhaId} ehMestre fichas={fichas} userId={userId} altura="max-h-80" />
+          <div className="grow">
+            <AnotacoesDaSessao campanhaId={campanhaId} />
+          </div>
+        </div>
       </div>
 
       <ConsultaDoEscudo condicoes={condicoes} ehAdmin={ehAdmin} />

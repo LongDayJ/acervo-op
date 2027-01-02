@@ -1,3 +1,5 @@
+import type { ResultadoFormula, ResultadoPericia } from './dice'
+
 export interface Elemento {
   id: number
   nome: string
@@ -144,6 +146,12 @@ export interface PoderParanormalItem {
   descricao: string
   /** Custo em PE confirmado pelo jogador. Ausente = ainda não confirmou; zero = não custa nada. */
   custo?: number
+  /** Sanidade máxima que transcender por ele custou; volta se o poder sair. */
+  sanidade?: number
+  /** Escolhido pela segunda vez, com afinidade: o efeito já está na descrição. */
+  comAfinidade?: boolean
+  /** Afinidade que despertou com ele; sai da ficha se o poder sair. */
+  afinidadeDespertada?: string
 }
 
 export interface RitualFichaItem {
@@ -264,6 +272,8 @@ export interface ItemCatalogoApi {
 
 export interface FichaPersonagem {
   id: number
+  /** Vai no endereço da página, no lugar do id. */
+  codigo: string
   userId: number
   nome: string | null
   classe: string | null
@@ -309,6 +319,8 @@ export interface FichaPersonagem {
   nivelExperiencia: number
   /** Estágio do Sobrevivente (1 a 5). */
   estagio: number
+  /** Níveis que o mestre já liberou e o jogador ainda não subiu. Só vale em campanha. */
+  subidasLiberadas: number
   fortitude: number
   reflexos: number
   vontade: number
@@ -343,7 +355,7 @@ export interface FichaPersonagem {
 
 export type FichaListItem = Pick<
   FichaPersonagem,
-  | 'id' | 'nome' | 'classe' | 'nex' | 'campanhaId' | 'updatedAt' | 'origem' | 'trilha'
+  | 'id' | 'codigo' | 'nome' | 'classe' | 'nex' | 'campanhaId' | 'updatedAt' | 'origem' | 'trilha'
   | 'pvMax' | 'pvAtual' | 'peMax' | 'peAtual' | 'sanMax' | 'sanPerdida' | 'regraSemSanidade' | 'regraPatente'
 > & { temAvatar: boolean }
 
@@ -363,6 +375,8 @@ export interface RegrasCampanha {
 
 export interface CampanhaResumo {
   id: number
+  /** Vai no endereço da página, no lugar do id. */
+  codigo: string
   nome: string
   descricao: string | null
   /** null = a campanha não padroniza as regras das fichas. */
@@ -382,6 +396,7 @@ export interface MembroCampanha {
 
 export interface CampanhaDetalhe {
   id: number
+  codigo: string
   nome: string
   descricao: string | null
   papel: PapelCampanha
@@ -397,6 +412,7 @@ export interface CampanhaDetalhe {
 /** Item da lista de fichas de uma campanha. classe, nex e mestrePodeEditar so vem para o mestre. */
 export interface FichaCampanhaItem {
   id: number
+  codigo: string
   nome: string | null
   aparenciaTexto: string | null
   donoId: number
@@ -407,6 +423,17 @@ export interface FichaCampanhaItem {
   mestrePodeEditar?: boolean
 }
 
+/** Rolagem feita na ficha, guardada para o mestre. */
+export interface RolagemDaCampanha {
+  id: number
+  fichaId: number
+  fichaNome: string | null
+  /** Feita pelo mestre na ficha de um jogador. */
+  peloMestre: boolean
+  resultado: ResultadoPericia | ResultadoFormula
+  createdAt: string
+}
+
 // ——— Resposta de GET /fichas/:id ———
 
 export type FichaCompleta = FichaPersonagem & {
@@ -414,6 +441,8 @@ export type FichaCompleta = FichaPersonagem & {
   ehDono: boolean
   podeEditar: boolean
   temAvatar: boolean
+  /** Sobe de nível sem esperar liberação: fora de campanha, ou quem abriu é o mestre dela. */
+  subidaLivre: boolean
   /** Nome do jogador dono da ficha. */
   donoNome: string | null
 }
@@ -422,6 +451,7 @@ export type FichaCompleta = FichaPersonagem & {
 export interface FichaReduzida {
   visao: 'reduzida'
   id: number
+  codigo: string
   nome: string | null
   aparenciaTexto: string | null
   donoId: number
@@ -507,6 +537,7 @@ export interface CondicaoCatalogo {
 /** Estado de um agente da campanha (só o mestre recebe). pvAtual null = vida cheia. */
 export interface ResumoFicha {
   id: number
+  codigo: string
   nome: string | null
   classe: string | null
   nex: number | null
@@ -525,6 +556,7 @@ export interface ResumoFicha {
   defesa: number
   morrendo: boolean
   turnosMorrendo: number
+  subidasLiberadas: number
 }
 
 // ——— Proteções e modificações (catálogo) ———

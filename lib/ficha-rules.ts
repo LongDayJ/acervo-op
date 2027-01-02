@@ -6,6 +6,7 @@
 import { lerItemDePericia } from './kit'
 import { defesaDoInventario } from './protecao'
 import { espacosDoItem } from './efeitos-modificacao'
+import { bonusDeRecursos, somaDosBonus, type BonusDeRecurso, type FichaComHabilidades } from './bonus-de-recursos'
 import type {
   FichaPersonagem,
   Arma,
@@ -259,19 +260,31 @@ export interface SugestaoRecursos {
   peMax: number
   sanMax: number
   nivel: number
+  /** Parte que veio de origem, trilha e poderes, já somada nos totais. */
+  bonus: BonusDeRecurso[]
 }
 
+/** Sanidade que a classe recebe a cada aumento de NEX; zero em classe sem tabela aqui. */
+export function sanidadePorNivel(classe: string | null): number {
+  const slug = slugDaClasse(classe)
+  return slug ? PROGRESSAO[slug].sanPorNivel : 0
+}
+
+/** Sanidade máxima que deixou de vir, somando cada vez que transcendeu. */
+export const sanidadeDeTranscender = (poderes: FichaPersonagem['poderesParanormais']): number =>
+  poderes.reduce((soma, p) => soma + (p.sanidade ?? 0), 0)
+
 /**
- * Calcula PV, PE e SAN máximos pela classe, NEX, Vigor e Presença.
- * Não considera origem, trilha, poderes nem itens: é um ponto de partida.
- * A Sanidade perdida para sempre já sai do máximo.
+ * Calcula PV, PE e SAN máximos pela classe, NEX, Vigor, Presença e pelos bônus de origem, trilha e poderes.
+ * Não considera itens.
+ * A Sanidade perdida para sempre e a que não veio por transcender já saem do máximo.
  * Jogando sem Sanidade, `peMax` é o total de PD; `sanMax` segue calculado para quando a regra for desligada.
  * Retorna null para classe sem tabela aqui ou sem NEX. No Sobrevivente, o estágio faz o papel do nível.
  */
 export function sugerirRecursos(
-  ficha: Pick<FichaPersonagem, 'classe' | 'nex' | 'vig' | 'pre' | 'regraNexExperiencia' | 'nivelExperiencia' | 'regraSemSanidade' | 'estagio' | 'trilha' | 'sanPermanente'>,
+  ficha: Pick<FichaPersonagem, 'classe' | 'nex' | 'vig' | 'pre' | 'regraNexExperiencia' | 'nivelExperiencia' | 'regraSemSanidade' | 'estagio' | 'trilha' | 'sanPermanente'> & FichaComHabilidades,
 ): SugestaoRecursos | null {
-  const permanente = ficha.sanPermanente ?? 0
+  const foraDoMaximo = (ficha.sanPermanente ?? 0) + sanidadeDeTranscender(ficha.poderesParanormais ?? [])
   const base = semTreinoDe(ficha)
   if (base) {
     const sobrevivente = base === SEM_TREINO.sobrevivente
@@ -279,12 +292,15 @@ export function sugerirRecursos(
     const estagio = sobrevivente ? limitar(ficha.estagio, 1, 5) : 1
     const extra = estagio - 1
     const pe = ficha.regraSemSanidade ? DETERMINACAO_SOBREVIVENTE : base.pe
+    const bonus = bonusDeRecursos(ficha, { nivel: 0, vezesDoAtributo: 1 })
+    const soma = somaDosBonus(bonus)
     return {
       nivel: estagio,
+      bonus,
       pvMax:
-        base.pv + ficha.vig + extra * GANHO_POR_ESTAGIO.pv + (sobrevivente ? pvDaTrilhaDurao(ficha.trilha, estagio) : 0),
-      peMax: pe + ficha.pre + extra * (ficha.regraSemSanidade ? GANHO_POR_ESTAGIO.pd : GANHO_POR_ESTAGIO.pe),
-      sanMax: Math.max(0, base.san + extra * GANHO_POR_ESTAGIO.san - permanente),
+        base.pv + ficha.vig + extra * GANHO_POR_ESTAGIO.pv + (sobrevivente ? pvDaTrilhaDurao(ficha.trilha, estagio) : 0) + soma.pv,
+      peMax: pe + ficha.pre + extra * (ficha.regraSemSanidade ? GANHO_POR_ESTAGIO.pd : GANHO_POR_ESTAGIO.pe) + soma.pe,
+      sanMax: Math.max(0, base.san + extra * GANHO_POR_ESTAGIO.san + soma.san - foraDoMaximo),
     }
   }
 
@@ -295,14 +311,17 @@ export function sugerirRecursos(
   const p = PROGRESSAO[slug]
   // Classe treinada nunca calcula abaixo do nível 1.
   const extra = Math.max(1, nivel) - 1
+  const bonus = bonusDeRecursos(ficha, { nivel: extra + 1, vezesDoAtributo: extra + 1 })
+  const soma = somaDosBonus(bonus)
 
   return {
     nivel,
-    pvMax: p.pvInicial + ficha.vig + extra * (p.pvPorNivel + ficha.vig),
-    peMax: ficha.regraSemSanidade
+    bonus,
+    pvMax: p.pvInicial + ficha.vig + extra * (p.pvPorNivel + ficha.vig) + soma.pv,
+    peMax: soma.pe + (ficha.regraSemSanidade
       ? DETERMINACAO[slug].inicial + ficha.pre + extra * (DETERMINACAO[slug].porNivel + ficha.pre)
-      : p.peInicial + ficha.pre + extra * (p.pePorNivel + ficha.pre),
-    sanMax: Math.max(0, p.sanInicial + extra * p.sanPorNivel - permanente),
+      : p.peInicial + ficha.pre + extra * (p.pePorNivel + ficha.pre)),
+    sanMax: Math.max(0, p.sanInicial + extra * p.sanPorNivel + soma.san - foraDoMaximo),
   }
 }
 
@@ -345,17 +364,23 @@ const PROGRESSAO_PATENTE: Record<ClasseSlug, { pv: [number, number]; pd: [number
   ocultista: { pv: [12, 6], pd: [16, 8] },
 }
 
-/** PV e PD máximos pela patente: valor inicial + VIG/PRE, e a cada nova patente o ganho + VIG/PRE. */
+/**
+ * PV e PD máximos pela patente: valor inicial + VIG/PRE, e a cada nova patente o ganho + VIG/PRE.
+ * Nos bônus, o limite de PD faz o papel do nível (SaH: agente especial, limite 6, recebe +6 PV de Calejado).
+ */
 export function sugerirRecursosPatente(
-  ficha: Pick<FichaPersonagem, 'classe' | 'vig' | 'pre' | 'prestigio'>,
-): { pvMax: number; pdMax: number } | null {
+  ficha: Pick<FichaPersonagem, 'classe' | 'vig' | 'pre' | 'prestigio'> & FichaComHabilidades,
+): { pvMax: number; pdMax: number; bonus: BonusDeRecurso[] } | null {
   const slug = slugDaClasse(ficha.classe)
   if (!slug) return null
   const extra = indiceDaPatente(ficha.prestigio)
   const p = PROGRESSAO_PATENTE[slug]
+  const bonus = bonusDeRecursos(ficha, { nivel: patenteDaFicha(ficha.prestigio).limitePd, vezesDoAtributo: extra + 1 })
+  const soma = somaDosBonus(bonus)
   return {
-    pvMax: p.pv[0] + ficha.vig + extra * (p.pv[1] + ficha.vig),
-    pdMax: p.pd[0] + ficha.pre + extra * (p.pd[1] + ficha.pre),
+    bonus,
+    pvMax: p.pv[0] + ficha.vig + extra * (p.pv[1] + ficha.vig) + soma.pv,
+    pdMax: p.pd[0] + ficha.pre + extra * (p.pd[1] + ficha.pre) + soma.pe,
   }
 }
 
@@ -428,8 +453,11 @@ export function valorEsquiva(
   return grauDaPericia(e) > 0 ? defesaAtual(ficha) + bonusDaPericia(e) + bonusDeVestimenta(ficha, 'Reflexos') : null
 }
 
+/** De onde vêm os bônus de origem, trilha e poderes. */
+const CAMPOS_DOS_BONUS: ReadonlyArray<keyof FichaPersonagem> = ['origem', 'trilha', 'intAttr', 'poderesClasse', 'poderesParanormais']
+
 /** Campos que, ao mudar, pedem o recálculo de PV, PE e SAN máximos. */
-const CAMPOS_DO_RECALCULO: ReadonlyArray<keyof FichaPersonagem> = ['classe', 'nex', 'vig', 'pre', 'nivelExperiencia', 'regraNexExperiencia', 'regraSemSanidade', 'estagio', 'trilha']
+const CAMPOS_DO_RECALCULO: ReadonlyArray<keyof FichaPersonagem> = [...CAMPOS_DOS_BONUS, 'classe', 'nex', 'vig', 'pre', 'nivelExperiencia', 'regraNexExperiencia', 'regraSemSanidade', 'estagio']
 
 /** Atual de PV/PE: null significa "cheio". Quem estava cheio continua cheio no novo máximo. */
 function ajustarAtual(atual: number | null, maxAntigo: number, maxNovo: number): number | null {
@@ -438,7 +466,22 @@ function ajustarAtual(atual: number | null, maxAntigo: number, maxNovo: number):
   return Math.min(atual, maxNovo)
 }
 
-const CAMPOS_DA_PATENTE: ReadonlyArray<keyof FichaPersonagem> = ['classe', 'vig', 'pre', 'prestigio', 'regraPatente']
+type Maximos = Pick<FichaPersonagem, 'pvMax' | 'peMax' | 'sanMax'>
+
+/** Os novos máximos e os atuais ajustados a eles; vazio quando nada mudou. */
+function maximosNovos(ficha: FichaPersonagem, { pvMax, peMax, sanMax }: Maximos): Partial<FichaPersonagem> {
+  if (pvMax === ficha.pvMax && peMax === ficha.peMax && sanMax === ficha.sanMax) return {}
+  return {
+    pvMax,
+    peMax,
+    sanMax,
+    pvAtual: ajustarAtual(ficha.pvAtual, ficha.pvMax, pvMax),
+    peAtual: ajustarAtual(ficha.peAtual, ficha.peMax, peMax),
+    sanPerdida: Math.min(ficha.sanPerdida, sanMax),
+  }
+}
+
+const CAMPOS_DA_PATENTE: ReadonlyArray<keyof FichaPersonagem> = [...CAMPOS_DOS_BONUS, 'classe', 'vig', 'pre', 'prestigio', 'regraPatente']
 
 /**
  * Evolução por patentes: PV e PD máximos vêm da classe, da patente, do Vigor e da Presença.
@@ -456,22 +499,25 @@ function recalculoPorPatente(
 
   const ligouAgora = !ficha.regraPatente && depois.regraPatente
   const antiga = ficha.regraPatente ? sugerirRecursosPatente(ficha) : null
-  const noPadrao = antiga !== null && ficha.pvMax === antiga.pvMax && ficha.peMax === antiga.pdMax
   const zerados = ficha.pvMax === 0 && ficha.peMax === 0
+  const padrao = antiga && { pvMax: antiga.pvMax, peMax: antiga.pdMax }
+  const bonus = antiga ? somaDosBonus(antiga.bonus) : null
+  const semBonus = padrao && bonus && { pvMax: padrao.pvMax - bonus.pv, peMax: padrao.peMax - bonus.pe }
+  const noPadrao = [padrao, semBonus].some((p) => p && ficha.pvMax === p.pvMax && ficha.peMax === p.peMax)
   if (!ligouAgora && !zerados && !noPadrao) return {}
 
-  return {
-    pvMax: nova.pvMax,
-    peMax: nova.pdMax,
-    pvAtual: ajustarAtual(ficha.pvAtual, ficha.pvMax, nova.pvMax),
-    peAtual: ajustarAtual(ficha.peAtual, ficha.peMax, nova.pdMax),
-  }
+  const doZero = ligouAgora || zerados || !padrao
+  return maximosNovos(ficha, {
+    pvMax: doZero ? nova.pvMax : ficha.pvMax + nova.pvMax - padrao.pvMax,
+    peMax: doZero ? nova.pdMax : ficha.peMax + nova.pdMax - padrao.peMax,
+    sanMax: ficha.sanMax,
+  })
 }
 
 /**
- * Recalcula PV, PE e SAN máximos sozinho quando classe, NEX, Vigor ou Presença mudam.
+ * Recalcula PV, PE e SAN máximos sozinho quando classe, NEX, atributo, origem, trilha ou poder mudam.
  * Só age se os máximos ainda estão no padrão (zerados, ou iguais ao valor calculado antes da
- * mudança): quem digitou outro valor à mão não é sobrescrito.
+ * mudança, com ou sem os bônus): quem digitou outro valor à mão não é sobrescrito.
  * Retorna só o que deve ser somado ao patch (vazio quando não há o que fazer).
  */
 function recalculoDeRecursos(
@@ -488,21 +534,19 @@ function recalculoDeRecursos(
 
   const antiga = sugerirRecursos(ficha)
   const zerados = ficha.pvMax === 0 && ficha.peMax === 0 && ficha.sanMax === 0
-  const noPadrao =
-    antiga !== null &&
-    ficha.pvMax === antiga.pvMax &&
-    ficha.peMax === antiga.peMax &&
-    ficha.sanMax === antiga.sanMax
-  if (!zerados && !noPadrao) return {}
+  if (zerados || !antiga) return zerados ? maximosNovos(ficha, nova) : {}
 
-  return {
-    pvMax: nova.pvMax,
-    peMax: nova.peMax,
-    sanMax: nova.sanMax,
-    pvAtual: ajustarAtual(ficha.pvAtual, ficha.pvMax, nova.pvMax),
-    peAtual: ajustarAtual(ficha.peAtual, ficha.peMax, nova.peMax),
-    sanPerdida: Math.min(ficha.sanPerdida, nova.sanMax),
-  }
+  const bonus = somaDosBonus(antiga.bonus)
+  const semBonus = { pvMax: antiga.pvMax - bonus.pv, peMax: antiga.peMax - bonus.pe, sanMax: antiga.sanMax - bonus.san }
+  const noPadrao = [antiga, semBonus].some((p) => ficha.pvMax === p.pvMax && ficha.peMax === p.peMax && ficha.sanMax === p.sanMax)
+  if (!noPadrao) return {}
+
+  // Só a diferença: a ficha que ainda não tinha os bônus não ganha os antigos de surpresa.
+  return maximosNovos(ficha, {
+    pvMax: Math.max(0, ficha.pvMax + nova.pvMax - antiga.pvMax),
+    peMax: Math.max(0, ficha.peMax + nova.peMax - antiga.peMax),
+    sanMax: Math.max(0, ficha.sanMax + nova.sanMax - antiga.sanMax),
+  })
 }
 
 // ——— Carga ———
@@ -658,5 +702,8 @@ function recalculoDaProtecao(ficha: FichaPersonagem, patch: Partial<FichaPersona
 }
 
 export function recalculoAutomatico(ficha: FichaPersonagem, patch: Partial<FichaPersonagem>): Partial<FichaPersonagem> {
-  return { ...recalculoDeRecursos(ficha, patch), ...recalculoDaProtecao(ficha, patch) }
+  const recursos = recalculoDeRecursos(ficha, patch)
+  // O que já veio no pedido vale como está: é o desfazer, ou quem mudou já fez a conta.
+  const calculados = Object.fromEntries(Object.entries(recursos).filter(([campo]) => !(campo in patch)))
+  return { ...calculados, ...recalculoDaProtecao(ficha, patch) }
 }

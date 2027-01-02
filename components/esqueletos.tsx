@@ -86,7 +86,7 @@ export function EsqueletoFicha() {
 
 /** Rituais, Poderes, Trilhas, Origens e Ameaças: barra em cima, tabela | ficha. */
 export function EsqueletoAcervo({ botoes, colunas = 3, grade = 'xl:grid-cols-[minmax(0,44rem)_minmax(0,1fr)]', telaCheia }: { botoes: number; colunas?: number; grade?: string; telaCheia?: boolean }) {
-  const altura = telaCheia && 'lg:h-[calc(100vh-11rem)]'
+  const altura = telaCheia && 'lg:h-[calc(100vh-8.5rem)]'
   return (
     <Carregando telaCheia={telaCheia}>
       <Barra botoes={botoes} />
@@ -112,7 +112,7 @@ export function EsqueletoEquipamentos({ abas = 3 }: { abas?: number }) {
         </div>
       )}
       <Barra botoes={5} />
-      <Tabela colunas={5} linhas={24} className={abas > 0 ? 'max-h-[calc(100vh-14.5rem)]' : 'max-h-[calc(100vh-11rem)]'} />
+      <Tabela colunas={5} linhas={24} className={abas > 0 ? 'max-h-[calc(100vh-14.5rem)] sm:max-h-[calc(100vh-12rem)]' : 'max-h-[calc(100vh-11rem)] sm:max-h-[calc(100vh-8.5rem)]'} />
     </Carregando>
   )
 }

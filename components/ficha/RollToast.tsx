@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import type { Resultado } from '@/lib/dice'
+import { NoPeDaTela } from '@/components/pe-da-tela'
+import type { Resultado, ResultadoFormula, ResultadoPericia } from '@/lib/dice'
 import { useRoll } from './RollContext'
 import Dado3D from './Dado3D'
 
@@ -9,12 +10,14 @@ const TEMPO_DO_TOAST_MS = 6000
 const DURACAO_DA_ROLAGEM_MS = 1100
 const TROCA_DE_NUMERO_MS = 60
 
-function titulo(r: Resultado): string {
+type Rolagem = ResultadoPericia | ResultadoFormula
+
+export function titulo(r: Rolagem): string {
   return r.tipo === 'pericia' ? r.nome : (r.rotulo ?? r.formula)
 }
 
 /** "[20, 14d, 7d]+5": os dados descartados levam "d" (só o maior vale, ou o menor com atributo 0). */
-function detalhe(r: Resultado): string {
+export function detalhe(r: Rolagem): string {
   let itens: string[]
   if (r.tipo === 'formula') {
     // Rolagem montada por botões: o resultado diz quais dados contaram.
@@ -39,7 +42,7 @@ function detalhe(r: Resultado): string {
 type Critico = 'acerto' | 'falha' | null
 
 /** 20 ou 1 natural de um teste de perícia. */
-function critico(r: Resultado): Critico {
+export function critico(r: Rolagem): Critico {
   if (r.tipo !== 'pericia') return null
   if (r.escolhido === 20) return 'acerto'
   if (r.escolhido === 1) return 'falha'
@@ -101,7 +104,7 @@ function Cartao({ r, onFechar, animar = false }: { r: Resultado; onFechar?: () =
   const cor = rolando ? 'text-muted-foreground' : tipoDeCritico ? COR_DO_TOTAL[tipoDeCritico] : 'text-foreground'
 
   return (
-    <div aria-busy={rolando} className={`relative flex items-center gap-3 border ${borda} bg-card py-3 pl-3 shadow-xl ${onFechar ? 'pr-9' : 'pr-3'}`}>
+    <div aria-busy={rolando} className={`relative flex items-center gap-3 border ${borda} bg-card py-3 pl-3 shadow-xl ${onFechar ? 'pr-9 max-sm:pr-11' : 'pr-3'}`}>
       {r.tipo === 'pericia' ? (
         // Teste de d20: o dado mostra o que valeu; os descartados seguem no texto.
         <Dado3D
@@ -131,7 +134,7 @@ function Cartao({ r, onFechar, animar = false }: { r: Resultado; onFechar?: () =
           type="button"
           onClick={onFechar}
           aria-label="Fechar resultado"
-          className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute right-1 top-1 flex h-8 w-8 max-sm:right-0 max-sm:top-0 max-sm:h-11 max-sm:w-11 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           ✕
         </button>
@@ -177,12 +180,13 @@ export function RollToast() {
         ))}
       </div>
       {mostrando.length > 0 && (
-        // Abaixo de xl fica acima do botão "Dados", que ocupa o canto de baixo.
-        <div className="fixed bottom-[calc(5rem+var(--pe))] left-1/2 z-50 w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 space-y-2 print:hidden xl:bottom-4">
-          {mostrando.map((r) => (
-            <Cartao key={r.id} r={r} animar onFechar={() => setMostrando((atual) => atual.filter((x) => x.id !== r.id))} />
-          ))}
-        </div>
+        <NoPeDaTela lugar="rolagem">
+          <div className="w-full max-w-104 space-y-2">
+            {mostrando.map((r) => (
+              <Cartao key={r.id} r={r} animar onFechar={() => setMostrando((atual) => atual.filter((x) => x.id !== r.id))} />
+            ))}
+          </div>
+        </NoPeDaTela>
       )}
     </>
   )
@@ -209,8 +213,8 @@ export function BotaoHistorico({ aberto, onAlternar, className, rotulo }: { aber
   )
 }
 
-/** Painel com todas as rolagens da sessão; fica no canto inferior direito e cresce para cima. */
-export function PainelHistorico({ aberto, onFechar, podeLimpar = true }: { aberto: boolean; onFechar: () => void; podeLimpar?: boolean }) {
+/** Painel com todas as rolagens da sessão; fica no canto inferior direito, cresce para cima e cobre o aviso da rolagem, que ele já mostra. */
+export function PainelHistorico({ aberto, onFechar, podeLimpar = true, aviso }: { aberto: boolean; onFechar: () => void; podeLimpar?: boolean; aviso?: string }) {
   const { historico, limpar } = useRoll()
   const listaRef = useRef<HTMLDivElement>(null)
 
@@ -226,7 +230,7 @@ export function PainelHistorico({ aberto, onFechar, podeLimpar = true }: { abert
   return (
     <section
       aria-label="Resultados"
-      className="fixed bottom-[calc(4rem+var(--pe))] right-2 z-40 flex max-h-[min(75vh,calc(100dvh-8rem-var(--pe)))] w-[min(22rem,calc(100vw-1rem))] flex-col border border-border bg-card shadow-2xl print:hidden xl:bottom-4"
+      className="fixed bottom-[calc(4rem+var(--pe))] right-2 z-[51] flex max-h-[min(75vh,calc(100dvh-8rem-var(--pe)))] w-[min(22rem,calc(100vw-1rem))] flex-col border border-border bg-card shadow-2xl print:hidden xl:bottom-4"
     >
       <header className="flex items-center justify-between border-b border-border px-3 py-2">
         <h2 className="text-sm font-bold text-foreground">Resultados</h2>
@@ -234,7 +238,7 @@ export function PainelHistorico({ aberto, onFechar, podeLimpar = true }: { abert
           type="button"
           onClick={onFechar}
           aria-label="Fechar resultados"
-          className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="toque flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           ✕
         </button>
@@ -250,6 +254,7 @@ export function PainelHistorico({ aberto, onFechar, podeLimpar = true }: { abert
           ))}
         </div>
       </div>
+      {aviso && <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">{aviso}</p>}
       {podeLimpar && historico.length > 0 && (
         <footer className="border-t border-border px-3 py-2">
           <button type="button" onClick={limpar} className="min-h-8 text-xs text-muted-foreground hover:text-foreground">

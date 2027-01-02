@@ -1,6 +1,7 @@
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/session'
-import { getCampanhas, getOrigens, getPoderes, getRituais, getTrilhas } from '@/lib/data'
+import { getCampanhaDoLink, getOrigens, getPoderes, getRituais, getTrilhas } from '@/lib/data'
+import { resumirTrilha } from '@/lib/criacao'
 import CriacaoGuiada from '@/components/ficha/criacao/CriacaoGuiada'
 
 export const dynamic = 'force-dynamic'
@@ -10,31 +11,24 @@ interface Props {
 }
 
 export default async function NovaFichaPage({ searchParams }: Props) {
-  const { campanha } = await searchParams
-  const campanhaId = campanha && /^\d{1,9}$/.test(campanha) ? Number(campanha) : null
+  const { campanha: trecho } = await searchParams
 
   const session = await getSession()
-  if (!session) redirect(`/login?redirect=${encodeURIComponent(campanhaId ? `/fichas/nova?campanha=${campanhaId}` : '/fichas/nova')}`)
+  if (!session) redirect(`/login?redirect=${encodeURIComponent(trecho ? `/fichas/nova?campanha=${encodeURIComponent(trecho)}` : '/fichas/nova')}`)
 
-  const [origens, trilhas, poderes, rituais, campanhas] = await Promise.all([
+  const [origens, trilhas, poderes, rituais, campanha] = await Promise.all([
     getOrigens(),
     getTrilhas().catch(() => []),
     getPoderes().catch(() => []),
     getRituais().catch(() => []),
-    campanhaId === null ? [] : getCampanhas().catch(() => []),
+    trecho ? getCampanhaDoLink(trecho) : null,
   ])
-  const regras = campanhas.find((c) => c.id === campanhaId)?.regras
+  // Sem acesso à campanha pedida, parar: seguir criaria uma ficha avulsa sem avisar.
+  if (trecho && !campanha) notFound()
   const ordenadas = [...origens].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
 
   // Só o que a criação usa: evita mandar ids, elemento e afins para o navegador.
-  const trilhasResumo = trilhas.map((t) => ({
-    slug: t.slug,
-    nome: t.nome,
-    descricao: t.descricao,
-    classeSlug: t.classe.slug,
-    fonte: { nome: t.fonte.nome, sigla: t.fonte.abreviacao ?? t.fonte.nome },
-    habilidades: t.habilidades.map((h) => ({ progressao: h.progressao, nome: h.nome, descricao: h.descricao })),
-  }))
+  const trilhasResumo = trilhas.map(resumirTrilha)
   const poderesResumo = poderes.map((p) => ({ slug: p.slug, nome: p.nome, tipo: p.tipo, requisitos: p.requisitos, descricao: p.descricao }))
 
   const rituaisResumo = rituais.map((r) => ({
@@ -54,5 +48,5 @@ export default async function NovaFichaPage({ searchParams }: Props) {
     modificacoes: r.modificacoes ?? [],
   }))
 
-  return <CriacaoGuiada usuarioId={session.id} origens={ordenadas} trilhas={trilhasResumo} poderes={poderesResumo} rituais={rituaisResumo} campanhaId={campanhaId} regraDaCampanha={regras ? regras.nexExperiencia : null} />
+  return <CriacaoGuiada usuarioId={session.id} origens={ordenadas} trilhas={trilhasResumo} poderes={poderesResumo} rituais={rituaisResumo} campanha={campanha && { id: campanha.id, codigo: campanha.codigo }} regraDaCampanha={campanha?.regras?.nexExperiencia ?? null} />
 }

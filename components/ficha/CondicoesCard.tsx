@@ -92,7 +92,7 @@ export default function CondicoesCard({ catalogo }: { catalogo: CondicaoCatalogo
             role="switch"
             aria-checked={calcular}
             onClick={alternarCalculo}
-            className="flex min-h-8 items-center gap-2 text-[11px] text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-8 items-center gap-2 text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Aplicar nos números
             <span className={`flex h-4 w-7 rounded-full p-0.5 ${calcular ? 'justify-end bg-primary' : 'justify-start bg-muted-foreground/40'}`}>
@@ -162,7 +162,7 @@ export default function CondicoesCard({ catalogo }: { catalogo: CondicaoCatalogo
           <div
             role="dialog"
             aria-label={selecionada.nome}
-            className="absolute inset-x-0 top-full z-20 mt-2 space-y-1 rounded border border-border bg-card p-2 text-[11px] leading-relaxed text-muted-foreground shadow-xl"
+            className="absolute inset-x-0 top-full z-20 mt-2 space-y-1 rounded border border-border bg-card p-2 text-xs leading-relaxed text-muted-foreground shadow-xl"
           >
             <span
               aria-hidden="true"
@@ -187,7 +187,7 @@ export default function CondicoesCard({ catalogo }: { catalogo: CondicaoCatalogo
             </div>
             <div className="flex flex-wrap items-center gap-1">
               {selosDaCondicao(selecionada.nome).map((selo) => (
-                <span key={selo} className="rounded bg-amber-500/20 px-1 text-[10px] font-bold text-amber-700 dark:text-amber-400">
+                <span key={selo} className="rounded bg-amber-500/20 px-1 text-xs font-bold text-amber-700 dark:text-amber-400">
                   {selo}
                 </span>
               ))}

@@ -98,7 +98,7 @@ export default function AparenciaSection({ ehDono, podeEditar, campanhas }: Prop
     const res = await clonarFicha(ficha.id, Number(destino))
     setOcupado(false)
     if (!res.ok) return setErro(res.error)
-    router.push(`/fichas/${res.data.id}`)
+    router.push(`/fichas/${res.data.codigo}`)
   }
 
   return (
@@ -152,7 +152,7 @@ export default function AparenciaSection({ ehDono, podeEditar, campanhas }: Prop
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-[11px] font-semibold uppercase leading-none tracking-wider text-muted-foreground">Aparência</span>
+          <span className="text-xs font-semibold uppercase leading-none tracking-wider text-muted-foreground">Aparência</span>
           {podeEditar ? (
             <EditorMarkdown
               rotulo="Aparência"
@@ -179,18 +179,14 @@ export default function AparenciaSection({ ehDono, podeEditar, campanhas }: Prop
           {campanhaAtual ? (
             <>
               Ficha da campanha{' '}
-              <Link href={`/campanhas/${campanhaAtual.id}`} className="text-primary hover:underline">
+              <Link href={`/campanhas/${campanhaAtual.codigo}`} className="text-primary hover:underline">
                 {campanhaAtual.nome}
               </Link>
               .
             </>
           ) : ficha.campanhaId ? (
             <>
-              Ficha da{' '}
-              <Link href={`/campanhas/${ficha.campanhaId}`} className="text-primary hover:underline">
-                campanha
-              </Link>
-              .
+              Ficha de uma campanha.
             </>
           ) : (
             'Ficha avulsa, sem campanha.'

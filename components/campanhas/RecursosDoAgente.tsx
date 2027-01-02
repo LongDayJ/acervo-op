@@ -15,6 +15,7 @@ export interface Recursos {
 
 export interface Agente {
   id: number
+  codigo: string
   nome: string
   donoNome: string
   temAvatar: boolean
@@ -28,6 +29,8 @@ export interface Agente {
   defesa: number | null
   /** Turnos morrendo; nulo = não está. */
   morrendo: number | null
+  /** Níveis liberados e ainda não subidos. Nulo = quem vê não é o mestre, ou a ficha não sobe por nível. */
+  subidas: number | null
 }
 
 export const recursosDoResumo = (r: ResumoFicha): Recursos => ({
@@ -84,7 +87,7 @@ export function Defesa({ valor }: { valor: number }) {
 }
 
 export function Morrendo({ turnos }: { turnos: number }) {
-  return <span className="font-semibold text-red-700 dark:text-red-400">Morrendo, {turnos} de 3</span>
+  return <span className="font-semibold text-red-700 dark:text-red-300">Morrendo, {turnos} de 3</span>
 }
 
 export function ClasseENex({ agente }: { agente: Agente }) {

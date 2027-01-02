@@ -26,7 +26,7 @@ export default function CampanhasClient() {
     startTransition(async () => {
       const res = await criarCampanha(nome.trim(), descricao.trim())
       if (!res.ok) return setErro(res.error)
-      router.push(`/campanhas/${res.data.id}`)
+      router.push(`/campanhas/${res.data.codigo}`)
     })
   }
 
@@ -36,7 +36,7 @@ export default function CampanhasClient() {
     startTransition(async () => {
       const res = await entrarCampanha(extrairCodigo(codigo))
       if (!res.ok) return setErro(res.error)
-      router.push(`/campanhas/${res.data.id}`)
+      router.push(`/campanhas/${res.data.codigo}`)
     })
   }
 

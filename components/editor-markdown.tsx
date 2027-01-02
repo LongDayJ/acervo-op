@@ -75,7 +75,7 @@ export function EditorMarkdown({ valor, onChange, rotulo, dica, maxLength, class
         ))}
         <div className="ml-auto flex gap-1 @3xl:hidden">
           {[false, true].map((modo) => (
-            <button key={String(modo)} type="button" aria-pressed={previa === modo} onClick={() => setPrevia(modo)} className={cn('rounded px-3 py-1 text-xs font-medium', previa === modo ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-accent')}>
+            <button key={String(modo)} type="button" aria-pressed={previa === modo} onClick={() => setPrevia(modo)} className={cn('rounded px-3 py-1 text-xs font-medium', previa === modo ? 'bg-primary/15 text-primary-forte' : 'text-muted-foreground hover:bg-accent')}>
               {modo ? 'Prévia' : 'Escrever'}
             </button>
           ))}
@@ -96,12 +96,12 @@ export function EditorMarkdown({ valor, onChange, rotulo, dica, maxLength, class
             e.preventDefault()
             envolver(tecla === 'b' ? '**' : '*')
           }}
-          className={cn('w-full min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-base leading-relaxed text-foreground focus:outline-none', previa && 'hidden @3xl:block')}
+          className={cn('w-full min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-base leading-relaxed text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring', previa && 'hidden @3xl:block')}
         />
         <section aria-label="Prévia" className={cn('relative min-h-0 min-w-0 flex-1 @3xl:block @3xl:border-l @3xl:border-border', !previa && 'hidden')}>
           {/* Fora do fluxo quando ao lado: texto longo rola aqui sem esticar a caixa. */}
           <div className="h-full overflow-y-auto px-3 py-2 @3xl:absolute @3xl:inset-0">
-            <p aria-hidden="true" className="mb-1 hidden text-[11px] font-semibold uppercase tracking-wide text-muted-foreground @3xl:block">
+            <p aria-hidden="true" className="mb-1 hidden text-xs font-semibold uppercase tracking-wide text-muted-foreground @3xl:block">
               Prévia
             </p>
             {valor.trim() ? <MarkdownText text={valor} quebras /> : <p className="text-sm text-muted-foreground">Nada para mostrar ainda.</p>}

@@ -1,5 +1,5 @@
 import type { IconType } from 'react-icons'
-import { GiD10, GiD12, GiD4, GiDiceEightFacesEight, GiDiceTwentyFacesTwenty, GiPerspectiveDiceSix } from 'react-icons/gi'
+import { GiD10, GiD12, GiD4, GiDiceEightFacesEight, GiDiceTwentyFacesTwenty, GiPerspectiveDiceSix } from '@/components/desenhos-comuns'
 
 /** Ícone de dado de RPG (d4 a d20), do conjunto game-icons. */
 const ICONES: Record<number, IconType> = {

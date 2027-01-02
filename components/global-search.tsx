@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { usePathname, useRouter } from 'next/navigation'
-import { Activity, Backpack, BookOpen, ChevronRight, Route, ScrollText, Search, Skull, Sword, Users, Wrench, X, Zap } from 'lucide-react'
+import { Activity, Backpack, BookOpen, ChevronRight, Route, ScrollText, Search, Skull, Sword, Users, Wrench, X } from 'lucide-react'
+import { GiUpgrade } from '@/components/desenhos-comuns'
+import { PainelDeConsulta } from '@/components/painel-de-consulta'
 import { combina, nomePrimeiro, normalizar } from '@/lib/busca'
 import type { TabelaDeRegra } from '@/lib/regras-rapidas'
 import { cn } from '@/lib/utils'
@@ -40,7 +42,7 @@ interface SearchData {
 
 const TYPE_CONFIG: Record<ItemType, { label: string; href?: string; Icon: React.ElementType; color: string }> = {
   ritual: { label: 'Rituais', href: '/rituais', Icon: BookOpen, color: 'text-blue-600 dark:text-blue-400' },
-  poder: { label: 'Poderes', href: '/poderes', Icon: Zap, color: 'text-amber-600 dark:text-amber-400' },
+  poder: { label: 'Poderes', href: '/poderes', Icon: GiUpgrade, color: 'text-amber-600 dark:text-amber-400' },
   origem: { label: 'Origens', href: '/origens', Icon: Users, color: 'text-primary' },
   trilha: { label: 'Trilhas', href: '/trilhas', Icon: Route, color: 'text-primary' },
   arma: { label: 'Armas', href: '/armas', Icon: Sword, color: 'text-red-600 dark:text-red-400' },
@@ -55,10 +57,11 @@ const ORDER: ItemType[] = ['ritual', 'poder', 'origem', 'trilha', 'arma', 'equip
 /** Máximo de resultados por grupo: a lista não pode ser dominada por um só. */
 const LIMITE_POR_GRUPO = 5
 
+/** Ficha ou campanha aberta: o resultado aparece por cima, sem sair da tela. "/fichas/nova" conta. */
+const CONSULTA_POR_CIMA = /^\/(fichas|campanhas)\/[^/]+/
+
 /** Evento do botão de busca do cabeçalho (celular). */
 export const ABRIR_BUSCA = 'abrir-busca'
-/** Altura do cabeçalho fixo: abaixo disso o campo está coberto por ele. */
-const ALTURA_CABECALHO = 52
 
 /** Cada tabela vira um resultado inteiro e um por linha ("Agarrar", "Porta de madeira"). */
 function regrasParaBusca(tabelas: readonly TabelaDeRegra[]): SearchItem[] {
@@ -94,7 +97,7 @@ function regrasParaBusca(tabelas: readonly TabelaDeRegra[]): SearchItem[] {
 function ItemMeta({ item }: { item: SearchItem }) {
   const extra = item.elementos?.join(', ') || item.tipo || item.pericias?.join(', ')
   return (
-    <span className="mt-[1px] flex items-center gap-1.5 text-[11px] text-muted-foreground">
+    <span className="mt-[1px] flex items-center gap-1.5 text-xs text-muted-foreground">
       {extra && <span className="truncate">{extra}</span>}
       {extra && item.fonte && <span aria-hidden="true">·</span>}
       <span className="shrink-0 font-medium">{item.fonte}</span>
@@ -117,8 +120,9 @@ export function GlobalSearch({ fullWidth = false }: { fullWidth?: boolean }) {
   const [expandido, setExpandido] = useState<string | null>(null)
   /** Condições e regras não têm página: "ver todos" solta o limite aqui mesmo. */
   const [semLimite, setSemLimite] = useState<ItemType[]>([])
-  /** Página rolada: o campo desce para logo abaixo do cabeçalho, sem perder o lugar da leitura. */
+  /** No celular, aberta: o campo aparece logo abaixo do cabeçalho. */
   const [flutua, setFlutua] = useState(false)
+  const [consulta, setConsulta] = useState<{ nome: string; href: string } | null>(null)
 
   const router = useRouter()
   const pathname = usePathname()
@@ -205,12 +209,29 @@ export function GlobalSearch({ fullWidth = false }: { fullWidth?: boolean }) {
     router.push(href, { scroll: !href.startsWith(`${pathname}?`) })
   }
 
+  function consultar(nome: string, href: string) {
+    const anterior = voltarPara.current
+    setQuery('')
+    fechar()
+    inputRef.current?.blur()
+    voltarPara.current = anterior
+    window.history.pushState({ ...window.history.state }, '')
+    setConsulta({ nome, href })
+  }
+
+  function fecharConsulta() {
+    setConsulta(null)
+    voltarPara.current?.focus({ preventScroll: true })
+    voltarPara.current = null
+  }
+
   function escolher(linha: Linha) {
     if ('verTodos' in linha) {
       const { href } = TYPE_CONFIG[linha.verTodos]
       if (href) irPara(`${href}?q=${encodeURIComponent(trimmed)}`)
       else setSemLimite((l) => [...l, linha.verTodos])
-    } else if (linha.item.href) irPara(linha.item.href)
+    } else if (linha.item.href && CONSULTA_POR_CIMA.test(pathname)) consultar(linha.item.nome, linha.item.href)
+    else if (linha.item.href) irPara(linha.item.href)
     else setExpandido((atual) => (atual === linha.id ? null : linha.id))
   }
 
@@ -262,7 +283,7 @@ export function GlobalSearch({ fullWidth = false }: { fullWidth?: boolean }) {
       if (!caixa || !campo || !caixa.parentElement?.getClientRects().length) return false
       if (document.activeElement !== campo) voltarPara.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
       // Na mesma hora: o celular só abre o teclado se o foco vier dentro do toque.
-      if (fullWidth || caixa.getBoundingClientRect().top < ALTURA_CABECALHO) flushSync(() => setFlutua(true))
+      if (fullWidth) flushSync(() => setFlutua(true))
       campo.focus({ preventScroll: true })
       campo.select()
       return true
@@ -291,139 +312,140 @@ export function GlobalSearch({ fullWidth = false }: { fullWidth?: boolean }) {
   const aviso = !showDropdown || erro || !allItems ? '' : textoAberto && 'item' in textoAberto ? `${textoAberto.item.nome}. ${textoAberto.item.texto}` : linhas.length === 0 ? 'Nenhum resultado' : `${grupos.reduce((n, g) => n + g.total, 0)} resultados`
 
   return (
-    <div
-      ref={containerRef}
-      // Sem destino (o teclado do celular fechou), os resultados ficam; o toque fora fecha.
-      onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) fechar() }}
-      className={cn(
-        flutua ? 'fixed top-[52px] z-40 border-b border-border bg-card px-3 py-2 shadow-lg' : 'relative',
-        flutua && (fullWidth ? 'inset-x-0' : 'right-4 rounded-b-lg border-x'),
-        !flutua && fullWidth && 'hidden',
-      )}
-    >
+    <>
       <div
+        ref={containerRef}
+        // Sem destino (o teclado do celular fechou), os resultados ficam; o toque fora fecha.
+        onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) fechar() }}
         className={cn(
-          'flex items-center gap-1.5 px-2 rounded border transition-all duration-200',
-          fullWidth ? 'h-10 w-full' : 'h-[26px]',
-          focused
-            ? 'border-primary/50 bg-background/80 ring-1 ring-primary/20'
-            : 'border-border bg-background/20 hover:border-muted-foreground/60',
+          flutua ? 'fixed inset-x-0 top-[52px] z-40 border-b border-border bg-card px-3 py-2 shadow-lg' : 'relative',
+          !flutua && fullWidth && 'hidden',
         )}
-        style={fullWidth ? undefined : { width: focused ? 240 : 170 }}
       >
-        <Search aria-hidden="true" className={cn('h-3 w-3 shrink-0 transition-colors', focused ? 'text-primary' : 'text-muted-foreground')} />
-        <input
-          ref={inputRef}
-          type="text"
-          role="combobox"
-          value={query}
-          onChange={(e) => escrever(e.target.value)}
-          onFocus={() => { setFocused(true); setOpen(true); void load() }}
-          onBlur={() => setFocused(false)}
-          onKeyDown={handleKeyDown}
-          placeholder="Buscar acervo..."
-          aria-label="Buscar no acervo"
-          aria-keyshortcuts="/ Control+K Meta+K"
-          aria-autocomplete="list"
-          aria-expanded={showDropdown && linhas.length > 0}
-          aria-controls={idLista}
-          aria-activedescendant={showDropdown && linhas.length > 0 ? idOpcao(ativa) : undefined}
-          autoComplete="off"
-          enterKeyHint="search"
-          className={cn('flex-1 min-w-0 bg-transparent text-foreground placeholder:text-muted-foreground outline-none', fullWidth ? 'text-base' : 'text-[11px]')}
-        />
-        {!fullWidth && !query && (
-          <kbd title="Atalho: / ou Ctrl+K" className="shrink-0 rounded border border-border px-1.5 font-mono text-[11px] leading-4 text-muted-foreground">/</kbd>
-        )}
-        {query && (
-          <button
-            type="button"
-            aria-label="Limpar busca"
-            // Sem isto o campo perde o foco antes do clique.
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => { escrever(''); inputRef.current?.focus({ preventScroll: true }) }}
-            className={cn('-mr-1.5 flex shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', fullWidth ? 'h-9 w-9' : 'h-6 w-6')}
-          >
-            <X aria-hidden="true" className={fullWidth ? 'h-4 w-4' : 'h-3 w-3'} />
-          </button>
-        )}
-      </div>
-
-      <span role="status" className="sr-only">{aviso}</span>
-
-      {showDropdown && (
         <div
           className={cn(
-            'absolute z-[100] overflow-hidden rounded-lg border border-border bg-popover shadow-xl',
-            flutua ? 'top-[calc(100%+2px)]' : 'top-[calc(100%+6px)]',
-            fullWidth ? (flutua ? 'inset-x-3' : 'inset-x-0') : 'right-0 w-[420px]',
+            'flex items-center gap-1.5 px-2 rounded border transition-all duration-200',
+            fullWidth ? 'h-10 w-full' : 'h-8 w-[140px] lg:w-[200px]',
+            focused
+              ? 'border-primary/50 bg-background/80 ring-1 ring-primary/20'
+              : 'border-border bg-background/20 hover:border-muted-foreground/60',
           )}
         >
-          {erro && !loading ? (
-            <div role="alert" className="flex flex-col items-center gap-2 px-4 py-3 text-center text-xs text-foreground">
-              {erro}
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => void load()}
-                className="min-h-9 rounded border border-border px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Tentar novamente
-              </button>
-            </div>
-          ) : !allItems ? (
-            <div className="px-4 py-3 text-center text-xs text-muted-foreground">Carregando...</div>
-          ) : linhas.length === 0 ? (
-            <div className="px-4 py-3 text-center text-xs text-muted-foreground">Nenhum resultado para “{trimmed}”.</div>
-          ) : (
-            <div id={idLista} role="listbox" aria-label="Resultados da busca" className="max-h-[min(480px,60vh)] overflow-y-auto overscroll-contain py-1">
-              {grupos.map(({ type, total, linhas: doGrupo }) => {
-                const { label, Icon, color, href } = TYPE_CONFIG[type]
-                return (
-                  <div key={type} role="group" aria-label={label}>
-                    <div aria-hidden="true" className="flex items-center gap-1.5 px-3 pt-2 pb-1 text-[10px] text-muted-foreground">
-                      <Icon className={cn('h-3 w-3', color)} />
-                      <span className="font-semibold uppercase tracking-wider">{label}</span>
-                      <span className="ml-auto tabular-nums">{total}</span>
-                    </div>
-                    {doGrupo.map((linha) => {
-                      const i = linhas.indexOf(linha)
-                      const isActive = i === ativa
-                      const aberto = linha.id === expandido
-                      return (
-                        <div
-                          key={linha.id}
-                          id={idOpcao(i)}
-                          role="option"
-                          aria-selected={isActive}
-                          onMouseDown={(e) => e.preventDefault()}
-                          onMouseEnter={() => setActiveIdx(i)}
-                          onClick={() => escolher(linha)}
-                          className={cn('cursor-pointer px-4 py-[5px] max-sm:py-2', isActive && 'bg-primary/10')}
-                        >
-                          {'verTodos' in linha ? (
-                            <span className="text-xs font-medium text-primary">{href ? 'Ver todos em' : 'Mostrar todos em'} {label} ({linha.total})</span>
-                          ) : (
-                            <>
-                              <span className="flex items-center gap-1.5 text-[13px] leading-tight text-foreground">
-                                {linha.item.texto && <ChevronRight aria-hidden="true" className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform', aberto && 'rotate-90')} />}
-                                <span className="truncate">{linha.item.nome}</span>
-                                {linha.item.texto && !aberto && <span className="sr-only">(mostra o texto aqui)</span>}
-                              </span>
-                              <ItemMeta item={linha.item} />
-                              {aberto && <span className="mt-1.5 block whitespace-pre-line pb-1 text-[13px] leading-relaxed text-foreground">{linha.item.texto}</span>}
-                            </>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-                )
-              })}
-            </div>
+          <Search aria-hidden="true" className={cn('h-3 w-3 shrink-0 transition-colors', focused ? 'text-primary' : 'text-muted-foreground')} />
+          <input
+            ref={inputRef}
+            type="text"
+            role="combobox"
+            value={query}
+            onChange={(e) => escrever(e.target.value)}
+            onFocus={() => { setFocused(true); setOpen(true); void load() }}
+            onBlur={() => setFocused(false)}
+            onKeyDown={handleKeyDown}
+            placeholder="Buscar acervo..."
+            aria-label="Buscar no acervo"
+            aria-keyshortcuts="/ Control+K Meta+K"
+            aria-autocomplete="list"
+            aria-expanded={showDropdown && linhas.length > 0}
+            aria-controls={idLista}
+            aria-activedescendant={showDropdown && linhas.length > 0 ? idOpcao(ativa) : undefined}
+            autoComplete="off"
+            enterKeyHint="search"
+            className={cn('flex-1 min-w-0 bg-transparent text-foreground placeholder:text-muted-foreground outline-none', fullWidth ? 'text-base' : 'text-xs')}
+          />
+          {!fullWidth && !query && (
+            <kbd title="Atalho: / ou Ctrl+K" className="shrink-0 rounded border border-border px-1.5 font-mono text-xs leading-4 text-muted-foreground">/</kbd>
+          )}
+          {query && (
+            <button
+              type="button"
+              aria-label="Limpar busca"
+              // Sem isto o campo perde o foco antes do clique.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { escrever(''); inputRef.current?.focus({ preventScroll: true }) }}
+              className={cn('-mr-1.5 flex shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', fullWidth ? 'h-9 w-9' : 'h-6 w-6')}
+            >
+              <X aria-hidden="true" className={fullWidth ? 'h-4 w-4' : 'h-3 w-3'} />
+            </button>
           )}
         </div>
-      )}
-    </div>
+
+        <span role="status" className="sr-only">{aviso}</span>
+
+        {showDropdown && (
+          <div
+            className={cn(
+              'absolute z-[100] overflow-hidden rounded-lg border border-border bg-popover shadow-xl',
+              flutua ? 'top-[calc(100%+2px)]' : 'top-[calc(100%+6px)]',
+              fullWidth ? (flutua ? 'inset-x-3' : 'inset-x-0') : 'right-0 w-[420px]',
+            )}
+          >
+            {erro && !loading ? (
+              <div role="alert" className="flex flex-col items-center gap-2 px-4 py-3 text-center text-xs text-foreground">
+                {erro}
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => void load()}
+                  className="min-h-9 rounded border border-border px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Tentar novamente
+                </button>
+              </div>
+            ) : !allItems ? (
+              <div className="px-4 py-3 text-center text-xs text-muted-foreground">Carregando...</div>
+            ) : linhas.length === 0 ? (
+              <div className="px-4 py-3 text-center text-xs text-muted-foreground">Nenhum resultado para “{trimmed}”.</div>
+            ) : (
+              <div id={idLista} role="listbox" aria-label="Resultados da busca" className="max-h-[min(480px,60vh)] overflow-y-auto overscroll-contain py-1">
+                {grupos.map(({ type, total, linhas: doGrupo }) => {
+                  const { label, Icon, color, href } = TYPE_CONFIG[type]
+                  return (
+                    <div key={type} role="group" aria-label={label}>
+                      <div aria-hidden="true" className="flex items-center gap-1.5 px-3 pt-2 pb-1 text-xs text-muted-foreground">
+                        <Icon className={cn('h-3 w-3', color)} />
+                        <span className="font-semibold uppercase tracking-wider">{label}</span>
+                        <span className="ml-auto tabular-nums">{total}</span>
+                      </div>
+                      {doGrupo.map((linha) => {
+                        const i = linhas.indexOf(linha)
+                        const isActive = i === ativa
+                        const aberto = linha.id === expandido
+                        return (
+                          <div
+                            key={linha.id}
+                            id={idOpcao(i)}
+                            role="option"
+                            aria-selected={isActive}
+                            onMouseDown={(e) => e.preventDefault()}
+                            onMouseEnter={() => setActiveIdx(i)}
+                            onClick={() => escolher(linha)}
+                            className={cn('cursor-pointer px-4 py-[5px] max-sm:py-2', isActive && 'bg-primary/10')}
+                          >
+                            {'verTodos' in linha ? (
+                              <span className="text-xs font-medium text-primary">{href ? 'Ver todos em' : 'Mostrar todos em'} {label} ({linha.total})</span>
+                            ) : (
+                              <>
+                                <span className="flex items-center gap-1.5 text-[13px] leading-tight text-foreground">
+                                  {linha.item.texto && <ChevronRight aria-hidden="true" className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform', aberto && 'rotate-90')} />}
+                                  <span className="truncate">{linha.item.nome}</span>
+                                  {linha.item.texto && !aberto && <span className="sr-only">(mostra o texto aqui)</span>}
+                                </span>
+                                <ItemMeta item={linha.item} />
+                                {aberto && <span className="mt-1.5 block whitespace-pre-line pb-1 text-[13px] leading-relaxed text-foreground">{linha.item.texto}</span>}
+                              </>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      {consulta && <PainelDeConsulta key={consulta.href} {...consulta} onFechar={fecharConsulta} />}
+    </>
   )
 }

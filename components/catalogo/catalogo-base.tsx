@@ -11,13 +11,13 @@ import { cn } from '@/lib/utils'
 
 /** Etiqueta de seção, como as tarjas pretas do livro (invertida no tema escuro). */
 export function Etiqueta({ children }: { children: React.ReactNode }) {
-  return <h3 className="mb-1.5 inline-block bg-foreground px-2 py-[3px] text-[10px] font-extrabold uppercase tracking-[0.14em] text-background">{children}</h3>
+  return <h3 className="mb-1.5 inline-block bg-foreground px-2 py-[3px] text-xs font-extrabold uppercase tracking-[0.14em] text-background">{children}</h3>
 }
 
 export function GrupoFiltro({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
     <fieldset className="space-y-1.5">
-      <legend className="mb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/70">{titulo}</legend>
+      <legend className="mb-1 text-xs font-bold uppercase tracking-widest text-muted-foreground/70">{titulo}</legend>
       <div className="flex flex-wrap gap-1">{children}</div>
     </fieldset>
   )
@@ -207,7 +207,7 @@ export function CatalogoBase<T>({
       ref={detalheRef}
       aria-label={rotuloFicha}
       aria-live="polite"
-      className={cn('min-h-[24rem] scroll-mt-[68px] rounded-lg lg:scroll-mt-4 border border-border bg-card p-4 sm:p-6 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto', telaCheia && 'lg:h-[calc(100vh-11rem)] lg:max-h-none', painelMovel === 'lista' && 'hidden lg:block')}
+      className={cn('min-h-[24rem] scroll-mt-[68px] rounded-lg lg:scroll-mt-4 border border-border bg-card p-4 sm:p-6 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto', telaCheia && 'lg:h-[calc(100vh-8.5rem)] lg:max-h-none', painelMovel === 'lista' && 'hidden lg:block')}
     >
       <button type="button" onClick={fechar} className="mb-3 flex h-10 items-center gap-1.5 rounded border border-border bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden">
         <ArrowLeft aria-hidden="true" className="h-4 w-4" />
@@ -226,15 +226,15 @@ export function CatalogoBase<T>({
       </BarraFiltros>
 
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[26rem_minmax(0,1fr)] xl:grid-cols-[minmax(0,44rem)_minmax(0,1fr)]">
-        <div className={cn('flex max-h-[70vh] flex-col overflow-hidden rounded-lg border border-border bg-card lg:max-h-[calc(100vh-12rem)]', telaCheia && 'lg:h-[calc(100vh-11rem)] lg:max-h-none', painelMovel === 'detalhe' && 'hidden lg:flex')}>
+        <div className={cn('flex max-h-[70vh] flex-col overflow-hidden rounded-lg border border-border bg-card lg:max-h-[calc(100vh-9.5rem)]', telaCheia && 'lg:h-[calc(100vh-8.5rem)] lg:max-h-none', painelMovel === 'detalhe' && 'hidden lg:flex')}>
           <div ref={tabelaRef} className="min-h-0 overflow-y-auto">
           <table aria-label={rotuloLista} className="w-full table-fixed border-collapse text-[13px]" onKeyDown={teclaLista}>
             <thead className="sticky top-0 z-10 bg-card">
               <tr className="border-b border-border">
                 {colunas.map((c) => (
-                  <th key={c.rotulo} scope="col" aria-sort={c.ordenacao?.direcao} className={cn('px-2 py-0.5 text-left text-[11px] font-bold uppercase tracking-wide text-muted-foreground dark:text-slate-100', c.className)}>
+                  <th key={c.rotulo} scope="col" aria-sort={c.ordenacao?.direcao} className={cn('px-2 py-0.5 text-left text-xs font-bold uppercase tracking-wide text-muted-foreground dark:text-slate-100', c.className)}>
                     {c.ordenacao ? (
-                      <button type="button" onClick={c.ordenacao.alternar} aria-label={`Ordenar por ${c.rotulo}`} className={cn('inline-flex min-h-8 items-center gap-0.5 uppercase hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', c.ordenacao.direcao && 'text-foreground')}>
+                      <button type="button" onClick={c.ordenacao.alternar} aria-label={`Ordenar por ${c.rotulo}`} className={cn('inline-flex min-h-8 max-sm:min-h-11 items-center gap-0.5 uppercase hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', c.ordenacao.direcao && 'text-foreground')}>
                         {c.rotulo}
                         {c.ordenacao.direcao && <span aria-hidden="true">{c.ordenacao.direcao === 'ascending' ? '▲' : '▼'}</span>}
                       </button>
@@ -249,7 +249,7 @@ export function CatalogoBase<T>({
               {filtrados.length === 0 && (
                 <tr>
                   <td colSpan={colunas.length} className="p-4 text-sm text-muted-foreground dark:text-slate-100">
-                    {textoVazio} <button type="button" onClick={onLimpar} className="text-primary hover:underline">Limpar filtros</button>
+                    {textoVazio} <button type="button" onClick={onLimpar} className="text-primary hover:underline max-sm:min-h-11">Limpar filtros</button>
                   </td>
                 </tr>
               )}
@@ -266,7 +266,7 @@ export function CatalogoBase<T>({
                             aria-current={ativa ? 'true' : undefined}
                             tabIndex={ativa ? 0 : -1}
                             ref={(el) => { if (el) itensRef.current.set(chave, el); else itensRef.current.delete(chave) }}
-                            className={cn('flex min-h-9 w-full scroll-mt-10 items-center rounded text-left font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', ativa ? 'text-primary' : 'text-foreground dark:text-slate-100')}
+                            className={cn('flex min-h-9 w-full scroll-mt-10 items-center rounded text-left font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', ativa ? 'text-primary-forte' : 'text-foreground dark:text-slate-100')}
                           >
                             <span className="truncate">{c.celula(t)}</span>
                           </button>

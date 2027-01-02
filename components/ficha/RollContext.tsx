@@ -34,9 +34,11 @@ interface RollProviderProps {
   children: React.ReactNode
   /** Chamado a cada teste com d20 feito aqui. */
   aoTestar?: (r: ResultadoPericia) => void
+  /** Chamado a cada rolagem feita aqui. As que vêm do servidor já estão guardadas lá. */
+  aoRolar?: (r: ResultadoPericia | ResultadoFormula) => void
 }
 
-export function RollProvider({ children, aoTestar }: RollProviderProps) {
+export function RollProvider({ children, aoTestar, aoRolar }: RollProviderProps) {
   const [historico, setHistorico] = useState<Resultado[]>([])
   const proximoId = useRef(1)
 
@@ -50,19 +52,22 @@ export function RollProvider({ children, aoTestar }: RollProviderProps) {
       const r = rolarPericia(nome, atributo, bonus, penalidade)
       adicionar(r)
       aoTestar?.(r)
+      aoRolar?.(r)
       return r
     },
-    [adicionar, aoTestar],
+    [adicionar, aoTestar, aoRolar],
   )
 
   const rolarFormulaCb = useCallback(
     (texto: string, rotulo?: string) => {
       const r = rolarFormula(texto)
       if (!r) return false
-      adicionar({ ...r, rotulo })
+      const comRotulo = { ...r, rotulo }
+      adicionar(comRotulo)
+      aoRolar?.(comRotulo)
       return true
     },
-    [adicionar],
+    [adicionar, aoRolar],
   )
 
   const rolarMonteCb = useCallback(
@@ -70,9 +75,10 @@ export function RollProvider({ children, aoTestar }: RollProviderProps) {
       const r = rolarMonte(monte, bonus, modo)
       if (!r) return false
       adicionar(r)
+      aoRolar?.(r)
       return true
     },
-    [adicionar],
+    [adicionar, aoRolar],
   )
 
   const registrarPericia = useCallback(

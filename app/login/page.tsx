@@ -38,7 +38,7 @@ function LoginForm() {
 
           <form action={action} className="space-y-4">
             <div className="space-y-1.5">
-              <label htmlFor="email" className="text-xs font-medium text-foreground/80">
+              <label htmlFor="email" className="text-xs font-medium text-foreground/90">
                 E-mail
               </label>
               <input
@@ -59,7 +59,7 @@ function LoginForm() {
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="password" className="text-xs font-medium text-foreground/80">
+              <label htmlFor="password" className="text-xs font-medium text-foreground/90">
                 Senha
               </label>
               <input
@@ -95,7 +95,7 @@ function LoginForm() {
             </button>
           </form>
 
-          <p className="text-center text-[11px] text-muted-foreground/50">
+          <p className="text-center text-xs text-muted-foreground/50">
             <Link href="/" className="text-primary hover:text-primary/80 transition-colors">
               Voltar ao início
             </Link>

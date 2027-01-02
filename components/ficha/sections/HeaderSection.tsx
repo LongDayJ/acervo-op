@@ -8,7 +8,7 @@ import type { FichaPersonagem } from '@/lib/types'
 
 type TextoField = 'nome' | 'origem' | 'classe' | 'trilha'
 
-const rotuloCls = 'text-[11px] font-semibold uppercase leading-none tracking-wider text-foreground dark:text-slate-100'
+const rotuloCls = 'text-xs font-semibold uppercase leading-none tracking-wider text-foreground dark:text-slate-100'
 
 /** Campo de texto com o rótulo em caixa alta em cima e o valor sublinhado embaixo, como numa ficha de papel. */
 function Campo({ rotulo, campo, dica, maxLength = 100 }: { rotulo: string; campo: TextoField; dica: string; maxLength?: number }) {

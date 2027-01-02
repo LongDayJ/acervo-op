@@ -16,14 +16,14 @@ export default function CampoDeAfinidade() {
 
   return (
     <div className="rounded border border-border bg-muted/20 px-3 py-2">
-      <label className="flex items-center justify-between gap-3 text-[11px] font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100">
+      <label className="flex items-center justify-between gap-3 text-xs font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100">
         Afinidade
         <select
           value={atual}
           disabled={jogo || !podeEditar}
           onChange={(e) => update({ afinidade: e.target.value || null })}
           aria-describedby={ajuda}
-          className="min-h-9 min-w-0 rounded border border-border bg-background px-2 text-sm font-semibold normal-case tracking-normal text-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-100"
+          className="min-h-9 max-sm:min-h-11 min-w-0 rounded border border-border bg-background px-2 text-sm font-semibold normal-case tracking-normal text-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-100"
         >
           <option value="">Nenhuma</option>
           {fora && <option value={atual}>{atual}</option>}
@@ -35,7 +35,7 @@ export default function CampoDeAfinidade() {
         </select>
       </label>
       <p id={ajuda} className="mt-1 text-xs text-muted-foreground">
-        {atual ? `Rituais de ${atual} não pedem componentes.` : 'O elemento é escolhido em NEX 50%; a afinidade vem no poder paranormal seguinte.'}
+        {atual ? `Rituais de ${atual} não pedem componentes.` : 'Vem na primeira vez que você transcende a partir de NEX 50%.'}
       </p>
     </div>
   )

@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { combina, nomePrimeiro } from '@/lib/busca'
 import type { Poder, PoderTipo } from '@/lib/types'
-import { cn } from '@/lib/utils'
+import { cn, semMarkdown } from '@/lib/utils'
 
 // ── Tipo colors ───────────────────────────────────────────────────────────────
 
@@ -181,7 +181,7 @@ function Dialogo({
                   type="button"
                   aria-pressed={active}
                   onClick={() => toggleType(tipo)}
-                  className="px-2.5 py-1 rounded text-[11px] font-medium border transition-all"
+                  className="px-2.5 py-1 rounded text-xs font-medium border transition-all"
                   style={
                     active
                       ? { color: c.text, background: c.bg, borderColor: c.border }
@@ -196,7 +196,7 @@ function Dialogo({
                 </button>
               )
             })}
-            <span role="status" className="ml-auto text-[10px] text-muted-foreground tabular-nums">
+            <span role="status" className="ml-auto text-xs text-muted-foreground tabular-nums">
               {filtered.length} resultado{filtered.length !== 1 ? 's' : ''}
             </span>
           </div>
@@ -237,20 +237,20 @@ function Dialogo({
                         {poder.nome}
                       </span>
                       <span
-                        className="text-[10px] font-semibold px-1.5 py-0.5 rounded border leading-none"
+                        className="text-xs font-semibold px-1.5 py-0.5 rounded border leading-none"
                         style={{ color: c.text, background: c.bg, borderColor: c.border }}
                       >
                         {poder.tipo}
                       </span>
                       {poder.requisitos && poder.requisitos.length > 0 && (
-                        <span className="text-[10px] text-muted-foreground/40 ml-auto shrink-0">
+                        <span className="text-xs text-muted-foreground/40 ml-auto shrink-0">
                           Req: {poder.requisitos.join(', ')}
                         </span>
                       )}
                     </div>
                     {poder.descricao && (
                       <p className="text-[12px] text-muted-foreground/65 leading-snug line-clamp-2">
-                        {poder.descricao}
+                        {semMarkdown(poder.descricao)}
                       </p>
                     )}
                   </button>

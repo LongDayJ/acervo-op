@@ -6,37 +6,24 @@ import { usePathname } from 'next/navigation'
 import { Compass, FileText, House, LibraryBig, Search, X } from 'lucide-react'
 import { BarraDePe, type ItemDaBarra } from '@/components/barra-de-pe'
 import { ABRIR_BUSCA } from '@/components/global-search'
-import { ICONE_DA_SECAO } from '@/components/icones-de-secao'
+import { dentroDe, ICONE_DA_SECAO, SECOES_DO_ACERVO } from '@/components/icones-de-secao'
 import { cn } from '@/lib/utils'
-
-const SECOES: ReadonlyArray<{ href: keyof typeof ICONE_DA_SECAO; nome: string }> = [
-  { href: '/rituais', nome: 'Rituais' },
-  { href: '/poderes', nome: 'Poderes' },
-  { href: '/trilhas', nome: 'Trilhas' },
-  { href: '/origens', nome: 'Origens' },
-  { href: '/armas', nome: 'Armas' },
-  { href: '/equipamentos', nome: 'Equipamentos' },
-  { href: '/modificacoes', nome: 'Modificações' },
-  { href: '/ameacas', nome: 'Ameaças' },
-]
 
 type Id = 'inicio' | 'fichas' | 'campanhas' | 'acervo' | 'buscar'
 
 const ITENS: ReadonlyArray<ItemDaBarra<Id> & { href?: string; soLogado?: boolean }> = [
   { id: 'inicio', nome: 'Início', Icone: House, href: '/' },
+  { id: 'acervo', nome: 'Acervo', Icone: LibraryBig },
   { id: 'fichas', nome: 'Fichas', Icone: FileText, href: '/fichas', soLogado: true },
   { id: 'campanhas', nome: 'Campanhas', Icone: Compass, href: '/campanhas', soLogado: true },
-  { id: 'acervo', nome: 'Acervo', Icone: LibraryBig },
   { id: 'buscar', nome: 'Buscar', Icone: Search },
 ]
-
-const dentroDe = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`)
 
 function itemDaRota(pathname: string): Id | null {
   if (pathname === '/') return 'inicio'
   if (dentroDe(pathname, '/fichas')) return 'fichas'
   if (dentroDe(pathname, '/campanhas')) return 'campanhas'
-  return SECOES.some((s) => dentroDe(pathname, s.href)) ? 'acervo' : null
+  return SECOES_DO_ACERVO.some((s) => dentroDe(pathname, s.href)) ? 'acervo' : null
 }
 
 const foco = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
@@ -119,7 +106,7 @@ export function BarraDoCelular({ logado }: { logado: boolean }) {
               </button>
             </div>
             <ul className="grid grid-cols-2 gap-2">
-              {SECOES.map(({ href, nome }) => {
+              {SECOES_DO_ACERVO.map(({ href, nome }) => {
                 const aqui = dentroDe(pathname, href)
                 return (
                   <li key={href}>

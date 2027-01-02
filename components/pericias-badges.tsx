@@ -36,7 +36,7 @@ export function PericiasTexto({ frases, semSigla = false }: { frases: string[] |
         return (
           <span key={i} className={cn(p && 'whitespace-nowrap')}>
             {t}
-            {p && !semSigla && <>{' '}<abbr title={ATRIBUTO_EXTENSO[p.atributo]} className="text-[11px] font-semibold text-muted-foreground no-underline">{ATRIBUTO_NOME[p.atributo]}</abbr></>}
+            {p && !semSigla && <>{' '}<abbr title={ATRIBUTO_EXTENSO[p.atributo]} className="text-xs font-semibold text-foreground/90 no-underline">{ATRIBUTO_NOME[p.atributo]}</abbr></>}
             {virgula && ','}
           </span>
         )

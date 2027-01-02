@@ -1,12 +1,12 @@
 'use server'
 
-import { getItens, getProtecoes, getPoderes, getRituais, getArmas, getModificacoes } from '@/lib/data'
+import { getItens, getProtecoes, getPoderes, getRituais, getArmas, getModificacoes, getTrilhas } from '@/lib/data'
 import { armaParaFicha } from '@/lib/ficha-rules'
 import { ALCANCE, EMPUNHADURA, PROFICIENCIA, SUBTIPO, TIPO_DANO } from '@/lib/arma-rotulos'
 import type { AplicaA, ArmaCatalogo, ModificacaoCatalogo, Ritual } from '@/lib/types'
 import { TIPO_PROTECAO } from '@/lib/protecao'
 import { ELEMENTOS_DE_COMPONENTE, lerComponente } from '@/lib/componentes'
-import { descreverRitual } from '@/lib/criacao'
+import { descreverRitual, resumirTrilha, type TrilhaResumo } from '@/lib/criacao'
 import type { ActionResult } from '@/lib/api'
 
 export interface ItemCatalogo {
@@ -18,6 +18,9 @@ export interface ItemCatalogo {
   circulo?: number
   /** Só poderes paranormais. */
   elemento?: string
+  requisitos?: string[]
+  /** Efeito de escolher o poder pela segunda vez. */
+  afinidade?: string
   /** Ritual de mais de um elemento: o jogador escolhe um ao adicionar. */
   elementos?: string[]
   /** Só rituais: o que o cartão da ficha busca no acervo. Variantes do símbolo: '' = padrão; senão o elemento. */
@@ -49,10 +52,20 @@ export async function catalogoPoderes(): Promise<ActionResult<ItemCatalogo[]>> {
         descricao: p.descricao,
         rotulo: p.tipo,
         elemento: p.elemento?.nome,
+        requisitos: p.requisitos ?? undefined,
+        afinidade: p.afinidade ?? undefined,
       })),
     }
   } catch {
     return { ok: false, error: 'Não foi possível carregar o catálogo de poderes.' }
+  }
+}
+
+export async function catalogoTrilhas(): Promise<ActionResult<TrilhaResumo[]>> {
+  try {
+    return { ok: true, data: (await getTrilhas()).map(resumirTrilha) }
+  } catch {
+    return { ok: false, error: 'Não foi possível carregar as trilhas.' }
   }
 }
 

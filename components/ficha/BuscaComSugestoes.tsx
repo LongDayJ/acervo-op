@@ -116,7 +116,7 @@ export default function BuscaComSugestoes({ valor, onMudar, sugestoes, onEscolhe
             {sugestoes.map((s, i) => (
               <Fragment key={s.id}>
                 {s.grupo && s.grupo !== sugestoes[i - 1]?.grupo && (
-                  <li role="presentation" className="sticky top-0 z-10 flex items-end gap-2 border-b border-border bg-card px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <li role="presentation" className="sticky top-0 z-10 flex items-end gap-2 border-b border-border bg-card px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     <span className="flex-1">{s.grupo}</span>
                     {s.valores && colunas?.map((nome) => (
                       <span key={nome} className="w-12 text-right">
@@ -146,7 +146,7 @@ export default function BuscaComSugestoes({ valor, onMudar, sugestoes, onEscolhe
                       </span>
                     ))}
                   </span>
-                  <span className={compacta ? 'sr-only' : 'line-clamp-2 text-[11px] text-muted-foreground'}>{s.detalhe}</span>
+                  <span className={compacta ? 'sr-only' : 'line-clamp-2 text-xs text-muted-foreground'}>{s.detalhe}</span>
                 </li>
               </Fragment>
             ))}
@@ -154,7 +154,7 @@ export default function BuscaComSugestoes({ valor, onMudar, sugestoes, onEscolhe
           {compacta && sugestoes[indice].detalhe && (
             // Fica abaixo da lista: mudar de tamanho não desloca as opções.
             <div aria-hidden="true" className="border-t border-border bg-background px-3 py-2">
-              <p className="line-clamp-4 text-[11px] leading-[1.15rem] text-muted-foreground">{sugestoes[indice].detalhe}</p>
+              <p className="line-clamp-4 text-xs leading-[1.15rem] text-muted-foreground">{sugestoes[indice].detalhe}</p>
             </div>
           )}
         </div>

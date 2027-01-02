@@ -1,5 +1,5 @@
 import type { IconType } from 'react-icons'
-import { GiFlashlight, GiKevlarVest, GiMagnifyingGlass, GiPentacle, GiPerson } from 'react-icons/gi'
+import { GiFlashlight, GiKevlarVest, GiMagnifyingGlass, GiPentacle, GiPerson } from '@/components/desenhos-comuns'
 
 const ICONES = new Map<string, IconType>([
   ['combatente', GiKevlarVest],

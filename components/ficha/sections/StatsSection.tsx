@@ -1,7 +1,7 @@
 'use client'
 
 import { Shield } from 'lucide-react'
-import { PiHandPalm, PiSneakerMove } from 'react-icons/pi'
+import { PiHandPalm, PiSneakerMove } from '@/components/desenhos-comuns'
 import { useModoJogo } from '../JogoContext'
 import { useEdicao } from '../EdicaoContext'
 import SimboloAtributos from '../SimboloAtributos'
@@ -21,9 +21,11 @@ import {
   usaDeterminacao,
   limitar,
   limiteDeGasto,
+  sanidadeDeTranscender,
   sugerirRecursos,
   ehSobrevivente,
   semTreinamento,
+  nivelDaFicha,
   valorBloqueio,
   valorDoRecurso,
   valorEsquiva,
@@ -33,6 +35,10 @@ import type { FichaPersonagem } from '@/lib/types'
 import { useFicha } from '../FichaContext'
 import { useDesfazer } from '../DesfazerContext'
 import { useRoll } from '../RollContext'
+import JanelaDeNivel from '../JanelaDeNivel'
+import { btnGhost, btnPrimary } from '@/components/ui-classes'
+import { bonusParaConferir } from '@/lib/bonus-de-recursos'
+import { proximaSubida } from '@/lib/subir-de-nivel'
 import { useCondicoes } from '../CondicoesContext'
 import { deslocamentoComCondicao } from '@/lib/condicoes-efeitos'
 
@@ -91,7 +97,7 @@ function HexagonoAtributo({ atributo: a, valor, travado, onValor, onRolar }: Hex
         readOnly={!edita}
         tabIndex={edita ? 0 : -1}
         rotulo={`Valor de ${ATRIBUTO_NOME[a]}`}
-        className={`relative z-10 w-3/4 bg-transparent p-0 text-center text-[clamp(1.2rem,5vw,1.9rem)]! font-bold leading-none text-foreground focus:outline-none dark:text-white [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
+        className={`relative z-10 w-3/4 bg-transparent p-0 text-center text-[clamp(1.2rem,5vw,1.9rem)]! font-bold leading-none text-foreground focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-ring dark:text-white [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${
           edita ? 'rounded max-sm:h-11 bg-primary/20 ring-1 ring-primary' : 'pointer-events-none select-none'
         }`}
       />
@@ -142,8 +148,8 @@ export function AtributosCard() {
 function Caixa({ rotulo, children }: { rotulo?: string; children: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col items-center gap-1">
-      <div className="flex h-9 w-full min-w-0 items-center justify-center border border-muted-foreground/60 px-1.5 text-sm font-semibold">{children}</div>
-      {rotulo && <span className="text-center text-[11px] font-semibold uppercase leading-tight tracking-wider text-foreground dark:text-slate-100">{rotulo}</span>}
+      <div className="flex h-9 max-sm:h-11 w-full min-w-0 items-center justify-center border border-muted-foreground/60 px-1.5 text-sm font-semibold">{children}</div>
+      {rotulo && <span className="text-center text-xs font-semibold uppercase leading-tight tracking-wider text-foreground dark:text-slate-100">{rotulo}</span>}
     </div>
   )
 }
@@ -259,13 +265,14 @@ function Barra({ rotulo, cor, atual, max, acoes, onAtual, onMax, travarMax, marc
             aria-expanded={quantidade !== null}
             aria-label={`${rotulo}: ${acoes[0]} ou ${acoes[1]} uma quantidade`}
             title={`${acoes[0]} ou ${acoes[1]} uma quantidade`}
-            className="absolute bottom-0 right-0 flex h-8 items-end rounded px-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="absolute bottom-0 right-0 flex h-8 items-end rounded px-1 max-sm:min-w-11 max-sm:justify-end text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             ± {acoes[0]}
           </button>
         )}
       </div>
-      <div className="relative flex h-9 max-sm:h-11 overflow-hidden border border-border bg-muted">
+      {/* Números e setas são brancos: no tema claro o trilho também é escuro, senão somem com o recurso baixo. */}
+      <div className="relative flex h-9 max-sm:h-11 overflow-hidden border border-border bg-slate-700 dark:bg-muted">
         {/* Preenchimento sólido, como na ficha de referência */}
         <div className={`absolute inset-y-0 left-0 transition-[width] ${cor.fundo}`} style={{ width: `${pct}%` }} />
         {marcasMorrendo ? (
@@ -291,9 +298,9 @@ function Barra({ rotulo, cor, atual, max, acoes, onAtual, onMax, travarMax, marc
             onMudar={(v) => onAtual(v)}
             rotulo={`${rotulo}: atual`}
             dica="Digite o novo valor, ou −7 e +5 para tirar e somar"
-            className="h-full w-10 bg-transparent focus:outline-none text-right"
+            className="h-full w-10 bg-transparent focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-white text-right"
           />
-          <span className="text-white/80">/</span>
+          <span>/</span>
           <CampoComRascunho
             valor={max}
             ler={lerMaximo}
@@ -301,7 +308,7 @@ function Barra({ rotulo, cor, atual, max, acoes, onAtual, onMax, travarMax, marc
             readOnly={travarMax}
             rotulo={`${rotulo}: máximo`}
             dica={travarMax ? 'Máximo travado no modo de jogo' : 'Máximo'}
-            className="h-full w-10 bg-transparent focus:outline-none text-left text-white/80 focus:text-white"
+            className="h-full w-10 bg-transparent focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-white text-left"
           />
         </div>
         {marcasMorrendo ? (
@@ -380,7 +387,7 @@ function MarcasDaCena() {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 text-xs text-muted-foreground">
       <span title="Três turnos iniciados morrendo na mesma cena, mesmo com cura no meio, matam">
-        <strong className="text-red-700 dark:text-red-400">
+        <strong className="text-red-700 dark:text-red-300">
           {turnos} de {TURNOS_PARA_MORRER}
         </strong>{' '}
         turnos morrendo nesta cena
@@ -438,7 +445,7 @@ function Morrendo({ inconsciente, onEstabilizar, children }: { inconsciente: boo
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 text-xs text-muted-foreground">
       <span>
-        <strong className="text-red-700 dark:text-red-400">Morrendo</strong> {inconsciente ? 'e inconsciente' : 'mesmo acordado'}
+        <strong className="text-red-700 dark:text-red-300">Morrendo</strong> {inconsciente ? 'e inconsciente' : 'mesmo acordado'}
       </span>
       {children}
       {podeEditar && (
@@ -468,7 +475,7 @@ function PainelPatente() {
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-xs font-bold uppercase tracking-wider text-foreground dark:text-slate-100">{atual.nome}</h3>
         {ficha.patenteAutomatica !== false && (
-          <label className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted-foreground">
+          <label className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-muted-foreground">
             Prestígio
             <CampoComRascunho
               valor={ficha.prestigio}
@@ -481,7 +488,7 @@ function PainelPatente() {
           </label>
         )}
       </div>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Limite de PD por turno <strong className="text-foreground">{atual.limitePd}</strong> · Recuperação{' '}
         <strong className="text-foreground">{atual.recuperacao}</strong> PV ao dormir ou PD ao relaxar
         {ficha.patenteAutomatica !== false && (proxima ? ` · Próxima patente (${proxima.nome}): ${proxima.prestigio} pontos` : ' · Patente máxima')}
@@ -512,7 +519,10 @@ export function SugestaoDeRecursos() {
   const { jogo } = useModoJogo()
   const sugestao = sugerirRecursos(ficha)
   const usaPd = usaDeterminacao(ficha)
+  const bonus = sugestao?.bonus.map((b) => b.nome).join(', ')
+  const conferir = sugestao ? bonusParaConferir(ficha, sugestao.nivel) : null
   const permanente = ficha.sanPermanente ?? 0
+  const transcendida = sanidadeDeTranscender(ficha.poderesParanormais)
   // Sobrevivente evolui por estágios, não por NEX.
   const porEstagio = !ficha.regraPatente && ehSobrevivente(ficha)
   const jaCalculado =
@@ -564,12 +574,14 @@ export function SugestaoDeRecursos() {
           </button>
         </div>
       )}
+      {!usaPd && transcendida > 0 && <p className="mt-1">Sanidade não recebida ao transcender: {transcendida} (já fora do máximo).</p>}
       {porEstagio && ficha.estagio > 1 && (
         <p className="mt-1">{GANHOS_DO_ESTAGIO[ficha.estagio]}</p>
       )}
-      <p className="mt-1 text-[11px] text-muted-foreground">{porEstagio
-        ? 'Inclui os PV da trilha Durão. Não inclui bônus de origem, outras trilhas, poderes e itens.'
-        : 'Não inclui bônus de origem, trilha, poderes e itens.'}</p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {bonus ? `Já soma: ${bonus}.` : 'Soma os bônus de origem, trilha e poderes, quando a ficha tem algum.'} Não inclui itens.
+      </p>
+      {conferir && <p className="mt-1 text-xs">{conferir}</p>}
     </div>
   )
 }
@@ -620,10 +632,32 @@ export function BarraDoRecurso({ recurso }: { recurso: Recurso }) {
   )
 }
 
+/** Só para quem sobe por nível. Em campanha, o jogador espera o mestre liberar. */
+function SubirDeNivel() {
+  const { ficha, podeEditar, subidaLivre } = useFicha()
+  const { jogo } = useModoJogo()
+  const [aberta, setAberta] = useState(false)
+  const subida = proximaSubida(ficha)
+  const liberadas = subidaLivre ? 0 : ficha.subidasLiberadas
+  if (!podeEditar || !subida) return null
+  if (!aberta && (subidaLivre ? jogo : liberadas <= 0)) return null
+
+  return (
+    <>
+      <button type="button" onClick={() => setAberta(true)} className={`${subidaLivre ? btnGhost : btnPrimary} w-full`}>
+        {subidaLivre ? 'Subir de nível' : `O mestre liberou ${liberadas === 1 ? 'um nível' : `${liberadas} níveis`}: subir`}
+      </button>
+      {aberta && <JanelaDeNivel subida={subida} onFechar={() => setAberta(false)} />}
+    </>
+  )
+}
+
 export function RecursosCard() {
-  const { ficha, update } = useFicha()
+  const { ficha, update, subidaLivre } = useFicha()
   const { mudar, mudarRecurso } = useDesfazer()
   const { jogo } = useModoJogo()
+  /** Até onde a lista vai: em campanha, o nível atual mais o que o mestre liberou. Sem classe, a ficha ainda está sendo criada. */
+  const nivelAlcancavel = subidaLivre || !ficha.classe ? 20 : (nivelDaFicha(ficha) ?? 0) + ficha.subidasLiberadas
   const pv = valorDoRecurso(ficha, 'pv')
   const morrendo = estadoDaFicha(ficha) === 'morrendo'
   const semPv = morrendo && pv <= 0
@@ -670,10 +704,10 @@ export function RecursosCard() {
                 disabled={jogo}
                 aria-label="Nível de experiência"
                 title="Nível de experiência: no lugar do NEX para PV, PE, SAN, limite de PE e pré-requisitos. 1 nível = 5% de NEX."
-                className="h-full w-full cursor-pointer appearance-none bg-transparent text-center focus:outline-none disabled:cursor-default"
+                className="h-full w-full cursor-pointer appearance-none bg-transparent text-center focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
               >
                 {Array.from({ length: 21 - nivelMinimo }, (_, i) => i + nivelMinimo).map((n) => (
-                  <option key={n} value={n} className="bg-card text-foreground">
+                  <option key={n} value={n} disabled={n > nivelAlcancavel} className="bg-card text-foreground">
                     {n}
                   </option>
                 ))}
@@ -688,7 +722,7 @@ export function RecursosCard() {
                 onChange={(e) => update({ estagio: Number(e.target.value) })}
                 disabled={jogo}
                 aria-label="Estágio"
-                className="h-full w-full cursor-pointer appearance-none bg-transparent text-center focus:outline-none disabled:cursor-default"
+                className="h-full w-full cursor-pointer appearance-none bg-transparent text-center focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
               >
                 {[1, 2, 3, 4, 5].map((n) => (
                   <option key={n} value={n} className="bg-card text-foreground">
@@ -708,7 +742,7 @@ export function RecursosCard() {
                   onMudar={(nex) => update({ nex })}
                   readOnly={jogo}
                   rotulo="NEX"
-                  className="w-7 bg-transparent text-center focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                  className="w-7 bg-transparent text-center focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-ring [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
                 />
                 <span>%</span>
               </>
@@ -719,10 +753,10 @@ export function RecursosCard() {
                 onChange={(e) => update({ nex: Number(e.target.value) })}
                 disabled={jogo}
                 aria-label="NEX"
-                className="h-full w-full cursor-pointer appearance-none bg-transparent text-center focus:outline-none disabled:cursor-default"
+                className="h-full w-full cursor-pointer appearance-none bg-transparent text-center focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
               >
                 {opcoesNex(ficha.nex).map((n) => (
-                  <option key={n} value={n} className="bg-card text-foreground">
+                  <option key={n} value={n} disabled={(n >= 99 ? 20 : Math.floor(n / 5)) > nivelAlcancavel} className="bg-card text-foreground">
                     {n}%
                   </option>
                 ))}
@@ -751,7 +785,7 @@ export function RecursosCard() {
               readOnly={jogo}
               aria-label="Deslocamento"
               style={{ width: `${Math.max(3, textoDeslocamento.length + 1)}ch` }}
-              className="bg-transparent text-center focus:outline-none max-sm:h-9"
+              className="bg-transparent text-center focus:outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-ring max-sm:h-9"
             />
             {quadrados !== null && (
               <>
@@ -760,16 +794,18 @@ export function RecursosCard() {
               </>
             )}
             {condicaoDoPasso && (
-              <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400">{condicaoDoPasso.causa}</span>
+              <span className="text-xs font-bold text-amber-700 dark:text-amber-400">{condicaoDoPasso.causa}</span>
             )}
             {deslocamento.penalidade !== 0 && (
-              <span className="text-[10px] font-bold text-amber-500" title="Carga acima do limite: −3 m">
+              <span className="text-xs font-bold text-amber-500" title="Carga acima do limite: −3 m">
                 −3 carga
               </span>
             )}
           </span>
         </Caixa>
       </div>
+
+      <SubirDeNivel />
 
       <BarraDoRecurso recurso="pv" />
       {morrendo ? (
@@ -797,7 +833,7 @@ function CampoLinha({ rotulo, campo, maxLength, className = '' }: { rotulo: stri
   const { ficha, update } = useFicha()
   return (
     <label className={`flex min-w-0 flex-col gap-1 ${className}`}>
-      <span className="text-[11px] font-semibold uppercase leading-none tracking-wider text-foreground dark:text-slate-100">{rotulo}</span>
+      <span className="text-xs font-semibold uppercase leading-none tracking-wider text-foreground dark:text-slate-100">{rotulo}</span>
       <input
         type="text"
         value={ficha[campo] ?? ''}
@@ -827,17 +863,17 @@ function Proficiencias() {
           <CampoLinha rotulo="Proficiências" campo="proficiencias" maxLength={2000} />
         </div>
       ) : (
-        <p className="text-[11px] font-semibold uppercase leading-none tracking-wider text-foreground dark:text-slate-100">Proficiências</p>
+        <p className="text-xs font-semibold uppercase leading-none tracking-wider text-foreground dark:text-slate-100">Proficiências</p>
       )}
       <div className="flex flex-wrap items-center gap-1">
         {!mostrarCampo &&
           itens.map((t) => (
-            <span key={t} className="rounded border border-border bg-muted/60 px-1.5 py-0.5 text-[11px] font-semibold text-foreground first-letter:uppercase dark:text-slate-100">
+            <span key={t} className="rounded border border-border bg-muted/60 px-1.5 py-0.5 text-xs font-semibold text-foreground first-letter:uppercase dark:text-slate-100">
               {t}
             </span>
           ))}
         {(editar || itens.length > 0) && (
-          <button type="button" onClick={() => setEditar((v) => !v)} className="min-h-6 px-1 text-[11px] font-semibold text-primary hover:underline">
+          <button type="button" onClick={() => setEditar((v) => !v)} className="min-h-6 px-1 text-xs font-semibold text-primary hover:underline">
             {editar ? 'Concluir' : 'Editar'}
           </button>
         )}
@@ -884,7 +920,7 @@ export function DefesaCard() {
     <div title={dica} className="flex min-w-0 items-center justify-center gap-2.5 rounded-md border border-border bg-muted/40 px-2 py-2 max-sm:gap-1.5 max-sm:px-1">
       <Icone className="h-8 w-8 shrink-0 text-primary max-sm:h-6 max-sm:w-6" aria-hidden="true" {...(Icone === Shield ? { strokeWidth: 2.25 } : {})} />
       <div className="min-w-0 space-y-1">
-        <p className="text-[10px] font-extrabold uppercase leading-none tracking-wider text-foreground max-sm:tracking-normal dark:text-slate-100">{rotulo}</p>
+        <p className="text-xs font-extrabold uppercase leading-none tracking-wider text-foreground max-sm:tracking-normal dark:text-slate-100">{rotulo}</p>
         <p className="text-2xl font-extrabold leading-none tabular-nums text-foreground dark:text-slate-100">{valor}</p>
       </div>
     </div>
@@ -914,7 +950,7 @@ export function DefesaCard() {
 
       {/* Informação de consulta rara: fica recolhida. */}
       <details className="group">
-        <summary className="flex min-h-7 cursor-pointer list-none items-center gap-2 text-xs font-bold uppercase tracking-wider text-foreground dark:text-slate-100">
+        <summary className="flex min-h-7 max-sm:min-h-11 cursor-pointer list-none items-center gap-2 text-xs font-bold uppercase tracking-wider text-foreground dark:text-slate-100">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-muted-foreground transition-transform group-open:rotate-90">
             <path d="M9 6l6 6-6 6" />
           </svg>

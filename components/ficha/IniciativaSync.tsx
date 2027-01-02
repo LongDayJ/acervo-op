@@ -9,6 +9,8 @@ import { useFicha } from './FichaContext'
 import { useRoll } from './RollContext'
 
 const INTERVALO_MS = 5_000
+/** Sem combate ativo na campanha, só um pedido a cada dois. A folga cobre o atraso do timer. */
+const INTERVALO_SEM_COMBATE_MS = 2 * INTERVALO_MS - 1_000
 
 interface Props {
   onCombate: (combate: CombateDaFicha) => void
@@ -27,12 +29,16 @@ export default function IniciativaSync({ onCombate }: Props) {
   useEffect(() => {
     if (campanhaId === null) return onCombate(SEM_COMBATE)
     let vivo = true
+    /** Último pedido respondido sem combate ativo; zero = há combate, ou ainda não se sabe. */
+    let semCombateEm = 0
 
     async function sincronizar() {
       // Rota de leitura, e nao server action: actions saem uma por vez e atrasariam o salvamento da ficha.
       const pedidoEm = Date.now()
+      if (pedidoEm - semCombateEm < INTERVALO_SEM_COMBATE_MS) return
       const combates = await buscarCombates(campanhaId!)
       if (!vivo || !combates) return
+      semCombateEm = combates.some((c) => c.ativo) ? 0 : pedidoEm
       const daFicha = combateDaFicha(combates, campanhaId!, fichaId)
       onCombate(daFicha)
       // O mestre dá dano pelo combate, e ele cai direto na ficha.

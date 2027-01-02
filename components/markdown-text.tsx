@@ -1,13 +1,13 @@
 'use client'
 
-import { cn } from '@/lib/utils'
+import { cn, comQuebras } from '@/lib/utils'
 
 /**
  * Renderer Markdown minimalista — suporta **negrito**, *itálico*, "## título", listas com "- " e parágrafos.
  * Sem dependências externas e sem HTML cru: o texto do usuário nunca vira marcação.
  */
 export function MarkdownText({ text, className, quebras }: { text: string; className?: string; quebras?: boolean }) {
-  const paragraphs = text.replace(/\\n/g, '\n').split(/\n\n+/)
+  const paragraphs = comQuebras(text).split('\n\n')
 
   return (
     <div className={cn('space-y-2', className)}>

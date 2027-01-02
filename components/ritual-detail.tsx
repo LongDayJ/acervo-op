@@ -226,7 +226,7 @@ export function RitualDetail({ ritual }: { ritual: Ritual }) {
         <div className="min-w-48 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {ritual.elementos.map((el) => {
-              const classe = cn('inline-block rounded px-2 py-[3px] text-[11px] font-extrabold uppercase leading-none tracking-[0.14em]', getElementStyle(el).pill)
+              const classe = cn('inline-block rounded px-2 py-[3px] text-xs font-extrabold uppercase leading-none tracking-[0.14em]', getElementStyle(el).pill)
               if (!escolhivel || !variantes.includes(el)) return <span key={el} className={classe}>{el}</span>
               const ativo = el === variante
               return (
@@ -242,7 +242,7 @@ export function RitualDetail({ ritual }: { ritual: Ritual }) {
             </span>
             <h2 className="min-w-0 break-words font-serif text-3xl font-bold">{ritual.nome}</h2>
           </div>
-          <p className="text-[11px] uppercase tracking-wider text-white/80">{ritual.fonte.abreviacao ?? ritual.fonte.nome}</p>
+          <p className="text-xs uppercase tracking-wider text-white/80">{ritual.fonte.abreviacao ?? ritual.fonte.nome}</p>
         </div>
       </header>
 
@@ -255,7 +255,7 @@ export function RitualDetail({ ritual }: { ritual: Ritual }) {
             <dl>
               {campos.map(({ rotulo, chave, Icone }) => (
                 <div key={chave} className="flex gap-3 py-[3px] text-[13px]">
-                  <dt className="flex h-5 w-28 shrink-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide">
+                  <dt className="flex h-5 w-28 shrink-0 items-center gap-1.5 text-xs font-bold uppercase tracking-wide">
                     <Icone className="h-3.5 w-3.5 shrink-0" aria-hidden />
                     {rotulo}
                   </dt>

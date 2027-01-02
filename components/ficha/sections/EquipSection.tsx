@@ -19,7 +19,7 @@ import { lerItemDePericia, vestimentaRepetida } from '@/lib/kit'
 import { nomeDoItem } from '@/lib/item'
 import EspacosDeCarga, { Icone, iconeDaArmaPorNome, iconeDoEquipamentoPorNome, type IconeDeItem, type Ocupante } from '../EspacosDeCarga'
 import { Check, ChevronDown, Plus, Wrench } from 'lucide-react'
-import { GiKnapsack } from 'react-icons/gi'
+import { GiKnapsack } from '@/components/desenhos-comuns'
 import SeletorCatalogo from '../SeletorCatalogo'
 import { CabecalhoHabilidade, TARJA } from '../HabilidadeVisual'
 import { nomeDoRitual } from '../RitualVisual'
@@ -44,7 +44,7 @@ import type { ItemCatalogo } from '@/actions/catalogo'
 const campo =
   'rounded border border-border bg-background px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring'
 const adicionar = 'rounded border border-dashed border-border p-3'
-const rotuloDeCampo = 'flex min-w-0 flex-col gap-1 text-[10px] font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100'
+const rotuloDeCampo = 'flex min-w-0 flex-col gap-1 text-xs font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100'
 const campoCheio =
   'min-h-9 w-full min-w-0 rounded border border-border bg-background px-2 text-sm font-medium normal-case tracking-normal text-foreground focus:outline-none focus:ring-1 focus:ring-ring'
 
@@ -295,8 +295,8 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
       type="button"
       aria-pressed={ativo}
       onClick={alternar}
-      className={`h-8 rounded-full border px-2.5 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-        ativo ? 'border-primary bg-primary/10 text-primary' : 'border-border text-foreground hover:bg-accent dark:text-slate-100'
+      className={`h-8 rounded-full border px-2.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+        ativo ? 'border-primary bg-primary/10 text-primary-forte' : 'border-border text-foreground hover:bg-accent dark:text-slate-100'
       }`}
     >
       {rotulo}
@@ -556,7 +556,7 @@ export function ArmasSection({ catalogo = [] }: { catalogo?: ArmaCatalogo[] }) {
                         ...(direto ? [{ rotulo: 'Munição', valor: String(tirosDisponiveis(ficha.itens, direto)) }] : []),
                       ].map((d) => (
                         <div key={d.rotulo} className="flex items-baseline gap-1.5">
-                          <dt className="text-[10px] font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100">{d.rotulo}</dt>
+                          <dt className="text-xs font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100">{d.rotulo}</dt>
                           <dd className={`whitespace-nowrap text-sm font-bold first-letter:uppercase ${d.rotulo === 'Munição' && semTiro(a) ? 'text-red-400' : 'text-foreground dark:text-slate-100'}`}>{d.valor}</dd>
                         </div>
                       ))}
@@ -840,7 +840,7 @@ export function ItensSection({
       <section className="space-y-3 rounded-lg border border-border bg-muted/20 p-3" aria-label="Carga, patente e limites">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1 space-y-1">
-            <p className="flex items-baseline justify-between gap-2 text-[11px] font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100">
+            <p className="flex items-baseline justify-between gap-2 text-xs font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100">
               Carga
               <span className="text-sm font-bold normal-case tracking-normal tabular-nums">
                 <span className={carga.situacao === 'normal' ? '' : carga.situacao === 'excedido' ? 'text-red-400' : 'text-amber-400'}>{carga.usados}</span> / {carga.limite} espaços
@@ -849,7 +849,7 @@ export function ItensSection({
             <EspacosDeCarga ocupantes={ocupantes} usados={carga.usados} limite={carga.limite} />
           </div>
         </div>
-        {carga.bonus > 0 && <p className="text-[11px] text-emerald-600 dark:text-emerald-400">Inclui +{carga.bonus} da mochila militar.</p>}
+        {carga.bonus > 0 && <p className="text-xs text-emerald-700 dark:text-emerald-400">Inclui +{carga.bonus} da mochila militar.</p>}
         {carga.situacao === 'sobrecarregado' && (
           <p role="status" className="text-xs text-amber-400">
             Sobrecarregado: −5 em Defesa e nas perícias com penalidade de carga, e −3 m de deslocamento.
@@ -863,7 +863,7 @@ export function ItensSection({
 
         <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
           <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100">Patente</p>
+            <p className="text-xs font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100">Patente</p>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             {!automatica && editando ? (
               <select
@@ -903,7 +903,7 @@ export function ItensSection({
         <dl className="grid grid-cols-4 gap-2 text-center" aria-label="Itens por categoria: usados e limite">
           {contagem.map(({ cat, usados, limite }) => (
             <div key={cat} className={`rounded-md border py-1 ${usados > limite ? 'border-red-500/60 bg-red-500/10' : 'border-border bg-muted/40'}`}>
-              <dt className="text-[10px] font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100">Cat. {cat}</dt>
+              <dt className="text-xs font-extrabold uppercase tracking-wider text-foreground dark:text-slate-100">Cat. {cat}</dt>
               <dd className={`text-sm font-bold tabular-nums ${usados > limite ? 'text-red-400' : 'text-foreground dark:text-slate-100'}`}>
                 {usados}/{limite}
               </dd>
@@ -962,7 +962,7 @@ export function ItensSection({
         {ficha.armas.some((a) => a.espacos > 0) && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-foreground">
             <span>Há armas salvas só como ataque. Elas já contam na carga, mas não estão no inventário.</span>
-            <button type="button" onClick={moverArmasAntigas} disabled={!podeEditar} className="min-h-8 rounded border border-border px-2 py-1 font-semibold hover:bg-accent disabled:opacity-40">
+            <button type="button" onClick={moverArmasAntigas} disabled={!podeEditar} className="min-h-8 max-sm:min-h-11 rounded border border-border px-2 py-1 font-semibold hover:bg-accent disabled:opacity-40">
               Passar para o inventário
             </button>
           </div>
@@ -1013,8 +1013,8 @@ export function ItensSection({
                           disabled={(semAtaque && !modelo) || !podeEditar}
                           onClick={() => equipar(i, !equipado, modelo)}
                           title={semAtaque && !modelo ? 'Arma fora do catálogo: crie o ataque pelo botão Novo, no Combate.' : equipado ? 'Desequipar' : 'Equipar'}
-                          className={`mr-1 flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${
-                            equipado ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:bg-accent hover:text-foreground'
+                          className={`mr-1 flex h-8 items-center gap-1 rounded-full max-sm:h-11 border px-2.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${
+                            equipado ? 'border-primary bg-primary/10 text-primary-forte' : 'border-border text-muted-foreground hover:bg-accent hover:text-foreground'
                           }`}
                         >
                           {equipado && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -1031,7 +1031,7 @@ export function ItensSection({
                       setEditandoDados(false)
                     }}
                     aria-expanded={expandido}
-                    className="flex items-center gap-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex items-center gap-1.5 text-left max-sm:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {(item.tipo === 'Arma' || iconeDoEquipamentoPorNome(item.nome) || item.tipo === TIPO_PROTECAO) && (
                       <span
@@ -1167,7 +1167,7 @@ export function ItensSection({
       </section>
 
       {/* Crédito exigido pela licença dos desenhos das armas. */}
-      <p className="text-center text-[10px] text-muted-foreground">
+      <p className="text-center text-xs text-muted-foreground">
         Ícones:{' '}
         <a href="https://game-icons.net" target="_blank" rel="noreferrer" className="underline">
           game-icons.net
@@ -1210,7 +1210,7 @@ export function ItensSection({
               <dl className="flex gap-1.5" aria-label={`Limite de itens por categoria (${patente.nome})`}>
                 {contagem.map(({ cat, usados, limite }) => (
                   <div key={cat} className={`rounded-md border px-2 py-1 text-center ${usados > limite ? 'border-destructive text-destructive' : 'border-border'}`}>
-                    <dt className="text-[10px] font-semibold text-foreground dark:text-slate-100">Cat. {cat}</dt>
+                    <dt className="text-xs font-semibold text-foreground dark:text-slate-100">Cat. {cat}</dt>
                     <dd className="text-xs font-bold tabular-nums">{usados}/{limite}</dd>
                   </div>
                 ))}

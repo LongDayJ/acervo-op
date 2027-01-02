@@ -4,7 +4,7 @@ import {
   GiDominoMask, GiEmptyHourglass, GiFootTrip, GiGate, GiGrapple, GiGuillotine, GiHammerBreak, GiHandcuffs, GiHidden, GiHighGrass, GiHourglass, GiInvisible,
   GiKneeling, GiMagicSwirl, GiPaper, GiPlainDagger, GiPush, GiRopeCoil, GiRun, GiRunningNinja, GiShieldReflect, GiStairs, GiSteelDoor, GiSurroundedShield,
   GiSwordClash, GiSwordSlice, GiTalk, GiTwoHandedSword, GiWalk, GiWoodCabin, GiWoodenChair, GiWoodenCrate, GiWoodenDoor,
-} from 'react-icons/gi'
+} from './desenhos-do-escudo'
 import type { IconType } from 'react-icons'
 import {
   ACOES_POR_TURNO, GRUPOS_DE_ACAO, RD_DA_ARMA,

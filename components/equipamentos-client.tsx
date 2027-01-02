@@ -183,7 +183,7 @@ const catPeso = (c: string | null): number => (c === null ? -1 : c.startsWith('+
 
 function ElementoTag({ nome }: { nome: string }) {
   return (
-    <span className={cn('inline-block px-[6px] py-[2px] rounded text-[10px] font-medium leading-tight whitespace-nowrap', getElementStyle(nome).pill)}>
+    <span className={cn('inline-block px-[6px] py-[2px] rounded text-xs font-medium leading-tight whitespace-nowrap', getElementStyle(nome).pill)}>
       {nome}
     </span>
   )
@@ -192,9 +192,9 @@ function ElementoTag({ nome }: { nome: string }) {
 function Selos({ e }: { e: Entrada }) {
   return (
     <>
-      {e.amaldicoado && <span className="text-[10px] font-semibold text-rose-700 dark:text-rose-400">amaldiçoado</span>}
+      {e.amaldicoado && <span className="text-xs font-semibold text-rose-700 dark:text-rose-400">amaldiçoado</span>}
       {e.amaldicoado && e.elemento && <ElementoTag nome={e.elemento} />}
-      {!e.amaldicoado && e.paranormal && <span className="text-[10px] font-semibold text-violet-600 dark:text-violet-400">paranormal</span>}
+      {!e.amaldicoado && e.paranormal && <span className="text-xs font-semibold text-violet-600 dark:text-violet-400">paranormal</span>}
     </>
   )
 }
@@ -285,13 +285,13 @@ function Detalhe({ e, colunas }: { e: Entrada; colunas: Coluna[] }) {
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-3 xl:hidden">
         {colunas.filter((c) => c.rotulo !== 'Nome' && !c.previa).map((c) => (
           <div key={c.rotulo} className="min-w-0">
-            <dt className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{c.rotulo}</dt>
+            <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{c.rotulo}</dt>
             <dd className="break-words text-foreground">{c.celula(e)}</dd>
           </div>
         ))}
       </dl>
       {e.descricao ? (
-        <p className="whitespace-pre-line text-[14px] leading-7 text-foreground/85">{e.descricao}</p>
+        <p className="whitespace-pre-line text-[14px] leading-7 text-foreground/90">{e.descricao}</p>
       ) : (
         <p className="text-sm text-muted-foreground">Sem descrição cadastrada.</p>
       )}
@@ -323,15 +323,21 @@ function Grupo({ e, className }: { e: Entrada; className?: string }) {
   return <span title={grupo} className={cn('inline-block max-w-full truncate align-middle', COR_GRUPO[grupo], className)}>{grupo}</span>
 }
 
-/** Ficha ao lado da lista (itens e proteções). */
-function FichaEquipamento({ e }: { e: Entrada }) {
+/** Um registro do catálogo sozinho, fora da página dele. */
+export function FichaDoCatalogo({ armas = [], itens = [], protecoes = [], modificacoes = [] }: { armas?: Arma[]; itens?: ItemCatalogoApi[]; protecoes?: ProtecaoCatalogo[]; modificacoes?: ModificacaoCatalogo[] }) {
+  return montar(armas, itens, protecoes, modificacoes).map((e) => <FichaEquipamento key={e.chave} e={e} completa />)
+}
+
+/** Ficha ao lado da lista (itens e proteções). Completa: com as propriedades que na lista são colunas. */
+function FichaEquipamento({ e, completa = false }: { e: Entrada; completa?: boolean }) {
+  const outras = completa ? e.propriedades.filter((p) => !['Proficiência', 'Tipo'].includes(p.rotulo)) : []
   const numeros = [
     { rotulo: 'Categoria', valor: e.categoria ?? '—' },
     { rotulo: 'Espaços', valor: e.espacos === null ? '—' : String(e.espacos) },
     ...e.numeros,
     ...e.propriedades.filter((p) => p.rotulo === 'Proficiência'),
   ]
-  const selo = 'inline-block rounded px-2 py-[3px] text-[11px] font-extrabold uppercase leading-none tracking-[0.14em]'
+  const selo = 'inline-block rounded px-2 py-[3px] text-xs font-extrabold uppercase leading-none tracking-[0.14em]'
   return (
     <article className="space-y-5">
       <header className="flex flex-wrap items-stretch justify-between gap-4 rounded-lg border border-primary/30 bg-primary/10 p-4">
@@ -343,21 +349,31 @@ function FichaEquipamento({ e }: { e: Entrada }) {
             {e.paranormal && !e.amaldicoado && e.grupo !== 'Itens paranormais' && <span className={cn(selo, 'bg-violet-500/15 text-violet-600 dark:text-violet-300')}>Paranormal</span>}
           </div>
           <h2 className="text-3xl font-extrabold uppercase tracking-wide text-foreground dark:text-slate-100">{e.nome}</h2>
-          {e.fonte && <p className="text-[11px] uppercase tracking-wider text-muted-foreground dark:text-slate-100">{e.fonte}</p>}
+          {e.fonte && <p className="text-xs uppercase tracking-wider text-muted-foreground dark:text-slate-100">{e.fonte}</p>}
         </div>
         <dl className="flex flex-wrap items-stretch gap-2">
           {numeros.map((n) => (
             <div key={n.rotulo} className="flex min-w-[6rem] flex-col justify-center rounded bg-black/70 px-4 py-2 text-center text-white">
-              <dt className="text-[10px] font-bold uppercase tracking-widest opacity-70">{n.rotulo}</dt>
+              <dt className="text-xs font-bold uppercase tracking-widest opacity-70">{n.rotulo}</dt>
               <dd className="text-2xl font-extrabold leading-tight">{n.valor}</dd>
             </div>
           ))}
         </dl>
       </header>
+      {outras.length > 0 && (
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          {outras.map((p) => (
+            <div key={p.rotulo} className="min-w-0">
+              <dt className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{p.rotulo}</dt>
+              <dd className="break-words text-foreground">{p.valor}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <section>
         <Etiqueta>Descrição</Etiqueta>
         {e.descricao ? (
-          <p className="whitespace-pre-line text-[15px] leading-7 text-foreground/85 dark:text-slate-100">{e.descricao}</p>
+          <p className="whitespace-pre-line text-[15px] leading-7 text-foreground/90 dark:text-slate-100">{e.descricao}</p>
         ) : (
           <p className="text-sm text-muted-foreground dark:text-slate-100">Sem descrição cadastrada.</p>
         )}
@@ -620,7 +636,7 @@ export function EquipamentosClient({
         {filtroEspacos}
       </BarraFiltros>
 
-      <div className={cn('flex flex-col overflow-hidden rounded-lg border border-border bg-card', abas.length > 1 ? 'max-h-[calc(100vh-14.5rem)]' : 'max-h-[calc(100vh-11rem)]')}>
+      <div className={cn('flex flex-col overflow-hidden rounded-lg border border-border bg-card', abas.length > 1 ? 'max-h-[calc(100vh-14.5rem)] sm:max-h-[calc(100vh-12rem)]' : 'max-h-[calc(100vh-11rem)] sm:max-h-[calc(100vh-8.5rem)]')}>
       <div className="min-h-0 overflow-auto">
         <table className={cn('w-full border-collapse', aba === 'armas' ? 'text-sm' : 'text-[13px]')} onKeyDown={teclaLista}>
           <thead className="sticky top-0 z-20 bg-card">
@@ -629,7 +645,7 @@ export function EquipamentosClient({
                 const par = c.ordem
                 const direcao = par ? (ordem === par[0] ? 'ascending' : ordem === par[1] ? 'descending' : undefined) : undefined
                 return (
-                  <th key={c.rotulo} scope="col" aria-sort={direcao} className={cn('whitespace-nowrap bg-card px-3 py-0.5 text-left text-[11px] font-bold uppercase tracking-wide text-muted-foreground', i === 0 && 'sticky left-0 z-10')}>
+                  <th key={c.rotulo} scope="col" aria-sort={direcao} className={cn('whitespace-nowrap bg-card px-3 py-0.5 text-left text-xs font-bold uppercase tracking-wide text-muted-foreground', i === 0 && 'sticky left-0 z-10')}>
                     {par ? (
                       <button type="button" onClick={() => setOrdem(ordem === par[0] ? par[1] : par[0])} aria-label={`Ordenar por ${c.rotulo}`} className={cn('toque inline-flex min-h-8 items-center gap-1 uppercase hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', direcao && 'text-primary')}>
                         {c.rotulo} {direcao && <span aria-hidden="true">{direcao === 'ascending' ? '↑' : '↓'}</span>}
@@ -646,7 +662,7 @@ export function EquipamentosClient({
             {filtradas.length === 0 && (
               <tr>
                 <td colSpan={colunas.length} className="p-6 text-sm text-muted-foreground">
-                  Nada encontrado com esses filtros. <button type="button" onClick={limpar} className="text-primary hover:underline">Limpar filtros</button>
+                  Nada encontrado com esses filtros. <button type="button" onClick={limpar} className="text-primary hover:underline max-sm:min-h-11">Limpar filtros</button>
                 </td>
               </tr>
             )}
@@ -671,7 +687,7 @@ export function EquipamentosClient({
                           </button>
                         </th>
                       ) : (
-                        <td key={c.rotulo} className={cn('px-3 py-2 text-foreground/85', c.className)}>
+                        <td key={c.rotulo} className={cn('px-3 py-2 text-foreground/90', c.className)}>
                           {/* invisible mantém a largura da coluna; h-5 tira a altura. */}
                           {c.previa && expandida ? <div aria-hidden="true" className="invisible h-5 overflow-hidden">{c.celula(e)}</div> : c.celula(e)}
                         </td>

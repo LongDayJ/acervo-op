@@ -18,6 +18,7 @@ import {
   GiBeltArmor,
   GiBeveledStar,
   GiBinoculars,
+  GiBleedingHeart,
   GiBlunderbuss,
   GiBracer,
   GiBrain,
@@ -136,7 +137,60 @@ import {
   GiUsbKey,
   GiVial,
   GiVortex,
-} from 'react-icons/gi'
+  GiAk47,
+  GiBarbedSpear,
+  GiBattleAxe,
+  GiBayonet,
+  GiBowieKnife,
+  GiChainsaw,
+  GiClawHammer,
+  GiCrossbow,
+  GiDesertEagle,
+  GiFlamethrower,
+  GiFlatHammer,
+  GiHeavyArrow,
+  GiHighShot,
+  GiKatana,
+  GiLeeEnfield,
+  GiMachete,
+  GiMachineGun,
+  GiMeatHook,
+  GiMissileLauncher,
+  GiNails,
+  GiNinjaStar,
+  GiNunchaku,
+  GiPiercingSword,
+  GiPocketBow,
+  GiPointySword,
+  GiRevolver,
+  GiSawedOffShotgun,
+  GiScythe,
+  GiSharpAxe,
+  GiSlingshot,
+  GiSpikedMace,
+  GiStiletto,
+  GiTelescopicBaton,
+  GiTrenchKnife,
+  GiTwoHandedSword,
+  GiUzi,
+  GiWaltherPpk,
+  GiWarPick,
+  GiWavyChains,
+  GiWinchesterRifle,
+  GiWizardStaff,
+  GiWoodAxe,
+  GiWoodClub,
+  GiLeatherVest,
+  GiBreastplate,
+  GiRiotShield,
+  GiBullets,
+  GiHeavyBullets,
+  GiShotgunRounds,
+  GiQuiver,
+  GiJerrycan,
+  GiIncomingRocket,
+} from './desenhos-de-itens'
+import type { NomeComDesenho } from './nomes-de-itens'
 
 /** Junta desenhos numa caixa só: os componentes são montinhos de objetos, um por elemento. */
 const cena = (pecas: ReactNode) => (
@@ -174,7 +228,7 @@ const NOTEBOOK_COM_TERMINAL = (
   </svg>
 )
 
-export const DE_ITEM = {
+const DE_ITEM = {
   'catalisador de sangue': <GiTentacleHeart className="h-6 w-6" />,
   'catalisador de conhecimento': <GiGems className="h-6 w-6" />,
   'catalisador de morte': <GiDesertSkull className="h-6 w-6" />,
@@ -268,6 +322,7 @@ export const DE_ITEM = {
   coagulante: <GiDrop className="h-6 w-6" />,
   antielemento: <GiCrystalShine className="h-6 w-6" />,
   'coroa de espinhos': <GiCrownOfThorns className="h-6 w-6" />,
+  'coracao pulsante': <GiBleedingHeart className="h-6 w-6" />,
   'frasco de vitalidade': <GiHeartBottle className="h-6 w-6" />,
   'perola de sangue': <GiPearlNecklace className="h-6 w-6" />,
   'punhos enraivecidos': <GiMailedFist className="h-6 w-6" />,
@@ -313,4 +368,73 @@ export const DE_ITEM = {
   'repositorio do fracasso': <GiLockedChest className="h-6 w-6" />,
   'retalho tenebroso': <GiRolledCloth className="h-6 w-6" />,
   'tabula do saber custoso': <GiStoneTablet className="h-6 w-6" />,
+}
+
+/** Um desenho por arma do livro (Game Icons, CC BY 3.0), pela chave do nome sem acento. */
+const DE_ARMA = {
+  faca: <GiBowieKnife className="h-6 w-6" />,
+  martelo: <GiClawHammer className="h-6 w-6" />,
+  punhal: <GiStiletto className="h-6 w-6" />,
+  bastao: <GiWoodClub className="h-6 w-6" />,
+  machete: <GiMachete className="h-6 w-6" />,
+  lanca: <GiBarbedSpear className="h-6 w-6" />,
+  cajado: <GiWizardStaff className="h-6 w-6" />,
+  arco: <GiHighShot className="h-6 w-6" />,
+  besta: <GiCrossbow className="h-6 w-6" />,
+  pistola: <GiPistolGun className="h-6 w-6" />,
+  revolver: <GiRevolver className="h-6 w-6" />,
+  'fuzil de caca': <GiWinchesterRifle className="h-6 w-6" />,
+  machadinha: <GiWoodAxe className="h-6 w-6" />,
+  nunchaku: <GiNunchaku className="h-6 w-6" />,
+  corrente: <GiWavyChains className="h-6 w-6" />,
+  espada: <GiPointySword className="h-6 w-6" />,
+  florete: <GiPiercingSword className="h-6 w-6" />,
+  machado: <GiBattleAxe className="h-6 w-6" />,
+  maca: <GiSpikedMace className="h-6 w-6" />,
+  acha: <GiSharpAxe className="h-6 w-6" />,
+  gadanho: <GiScythe className="h-6 w-6" />,
+  katana: <GiKatana className="h-6 w-6" />,
+  marreta: <GiFlatHammer className="h-6 w-6" />,
+  montante: <GiTwoHandedSword className="h-6 w-6" />,
+  motosserra: <GiChainsaw className="h-6 w-6" />,
+  'arco composto': <GiHeavyArrow className="h-6 w-6" />,
+  balestra: <GiPocketBow className="h-6 w-6" />,
+  submetralhadora: <GiUzi className="h-6 w-6" />,
+  espingarda: <GiBlunderbuss className="h-6 w-6" />,
+  'fuzil de assalto': <GiAk47 className="h-6 w-6" />,
+  'fuzil de precisao': <GiLeeEnfield className="h-6 w-6" />,
+  bazuca: <GiMissileLauncher className="h-6 w-6" />,
+  'lanca-chamas': <GiFlamethrower className="h-6 w-6" />,
+  metralhadora: <GiMachineGun className="h-6 w-6" />,
+  'pregador pneumatico': <GiNails className="h-6 w-6" />,
+  estilingue: <GiSlingshot className="h-6 w-6" />,
+  'revolver compacto': <GiWaltherPpk className="h-6 w-6" />,
+  baioneta: <GiBayonet className="h-6 w-6" />,
+  'faca tatica': <GiTrenchKnife className="h-6 w-6" />,
+  'gancho de carne': <GiMeatHook className="h-6 w-6" />,
+  'bastao policial': <GiTelescopicBaton className="h-6 w-6" />,
+  picareta: <GiWarPick className="h-6 w-6" />,
+  shuriken: <GiNinjaStar className="h-6 w-6" />,
+  'pistola pesada': <GiDesertEagle className="h-6 w-6" />,
+  'espingarda de cano duplo': <GiSawedOffShotgun className="h-6 w-6" />,
+}
+
+/** Proteções e pacotes de munição do livro, também com desenho próprio. */
+const DE_EQUIPAMENTO = {
+  'protecao leve': <GiLeatherVest className="h-6 w-6" />,
+  'protecao pesada': <GiBreastplate className="h-6 w-6" />,
+  escudo: <GiRiotShield className="h-6 w-6" />,
+  'balas curtas': <GiBullets className="h-6 w-6" />,
+  'balas longas': <GiHeavyBullets className="h-6 w-6" />,
+  cartuchos: <GiShotgunRounds className="h-6 w-6" />,
+  flechas: <GiQuiver className="h-6 w-6" />,
+  combustivel: <GiJerrycan className="h-6 w-6" />,
+  foguete: <GiIncomingRocket className="h-6 w-6" />,
+}
+
+const DESENHOS: Record<NomeComDesenho, ReactNode> = { ...DE_ARMA, ...DE_EQUIPAMENTO, ...DE_ITEM }
+
+/** Carregado sob demanda por EspacosDeCarga: os desenhos pesam mais que o resto da ficha. */
+export default function DesenhoDoItem({ nome }: { nome: NomeComDesenho }) {
+  return DESENHOS[nome]
 }

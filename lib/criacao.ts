@@ -5,7 +5,7 @@
  */
 
 import { PERICIAS, sugerirRecursos, ATRIBUTO_NOME, type Atributo, nivelDeExposicao } from '@/lib/ficha-rules'
-import type { Ritual, FichaPersonagem, Origem } from '@/lib/types'
+import type { Ritual, FichaPersonagem, Origem, Trilha } from '@/lib/types'
 
 export type ClasseSlug = 'combatente' | 'especialista' | 'ocultista' | 'mundano' | 'sobrevivente'
 
@@ -19,6 +19,8 @@ export interface ClasseCriacao {
   escolhas: string[][]
   /** Perícias livres: este número mais o Intelecto. */
   livresBase: number
+  /** Perícias que sobem um grau em NEX 35% e 70%: este número mais o Intelecto. */
+  grausBase?: number
   proficiencias: string
   /** NEX 0%: recebe 3 pontos de atributo (e não 4), sem trilha, poderes nem rituais. */
   semTreino?: boolean
@@ -42,6 +44,7 @@ export const CLASSES: ReadonlyArray<ClasseCriacao> = [
       ['Fortitude', 'Reflexos'],
     ],
     livresBase: 1,
+    grausBase: 2,
     proficiencias: 'Armas simples, armas táticas e proteções leves',
   },
   {
@@ -51,6 +54,7 @@ export const CLASSES: ReadonlyArray<ClasseCriacao> = [
     fixas: [],
     escolhas: [],
     livresBase: 7,
+    grausBase: 5,
     proficiencias: 'Armas simples e proteções leves',
   },
   {
@@ -60,6 +64,7 @@ export const CLASSES: ReadonlyArray<ClasseCriacao> = [
     fixas: ['Ocultismo', 'Vontade'],
     escolhas: [],
     livresBase: 3,
+    grausBase: 3,
     proficiencias: 'Armas simples',
   },
   {
@@ -290,9 +295,9 @@ export function resumirPericias(
 
 // ——— Grau de treinamento (NEX 35% e 70%) ———
 
-/** Em cada marco: "2 + Intelecto" perícias treinadas sobem um grau (treinado → veterano → expert). */
-export function pontosDeGrau(intelecto: number, aumentosGrau: number): number {
-  return aumentosGrau * (2 + intelecto)
+/** Em cada marco, perícias treinadas sobem um grau (treinado → veterano → expert): o número da classe + Intelecto. */
+export function pontosDeGrau(classe: ClasseCriacao | null, intelecto: number, aumentosGrau: number): number {
+  return aumentosGrau * ((classe?.grausBase ?? 0) + intelecto)
 }
 
 /** Treinado (1) pode chegar a veterano (2) no primeiro marco e a expert (3) no segundo. */
@@ -410,6 +415,16 @@ export interface PoderResumo {
   requisitos: string[] | null
   descricao: string
 }
+
+/** Só o que a criação e a subida de nível usam: evita mandar ids e afins para o navegador. */
+export const resumirTrilha = (t: Trilha): TrilhaResumo => ({
+  slug: t.slug,
+  nome: t.nome,
+  descricao: t.descricao,
+  classeSlug: t.classe.slug,
+  fonte: { nome: t.fonte.nome, sigla: t.fonte.abreviacao ?? t.fonte.nome },
+  habilidades: t.habilidades.map((h) => ({ progressao: h.progressao, nome: h.nome, descricao: h.descricao })),
+})
 
 /** Habilidades da trilha já liberadas no NEX informado. */
 export function habilidadesLiberadas(trilha: TrilhaResumo, nex: number): HabilidadeResumo[] {
@@ -550,7 +565,6 @@ export function montarFicha(e: EntradaCriacao): Partial<FichaPersonagem> {
 
   const separado = e.exposicao !== null
   const nivelExperiencia = !separado ? 1 : e.classe.semTreino ? 0 : nivelDeExposicao(e.nex)
-  const recursos = sugerirRecursos({ classe: e.classe.nome, nex: e.nex, vig: e.atributos.vig, pre: e.atributos.pre, regraNexExperiencia: separado, nivelExperiencia, regraSemSanidade: false, estagio: 1, trilha: null })
 
   const habilidades = [
     ...(e.classe.habilidades ?? []),
@@ -558,6 +572,7 @@ export function montarFicha(e: EntradaCriacao): Partial<FichaPersonagem> {
     ...(e.trilha ? habilidadesLiberadas(e.trilha, e.nex).map((h) => ({ nome: h.nome, descricao: h.descricao })) : []),
     ...e.poderes.map((p) => ({ nome: p.nome, descricao: p.descricao })),
   ]
+  const recursos = sugerirRecursos({ classe: e.classe.nome, nex: e.nex, vig: e.atributos.vig, pre: e.atributos.pre, regraNexExperiencia: separado, nivelExperiencia, regraSemSanidade: false, estagio: 1, trilha: e.trilha?.nome ?? null, origem: e.origem.nome, intAttr: e.atributos.int, poderesClasse: habilidades })
 
   return {
     nome: e.nome.trim(),

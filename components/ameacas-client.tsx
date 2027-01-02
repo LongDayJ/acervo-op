@@ -52,7 +52,7 @@ const numero = (s: string): number | null => (s.trim() !== '' && Number.isFinite
 
 function ElementoTag({ nome }: { nome: string }) {
   return (
-    <span className={cn('inline-block px-[6px] py-[2px] rounded text-[10px] font-medium leading-tight whitespace-nowrap', getElementStyle(nome).pill)}>
+    <span className={cn('inline-block px-[6px] py-[2px] rounded text-xs font-medium leading-tight whitespace-nowrap', getElementStyle(nome).pill)}>
       {nome}
     </span>
   )
@@ -72,7 +72,7 @@ function ArteAmeaca({ slug, nome, className }: { slug: string; nome: string; cla
 /** Etiqueta de seção, como as tarjas pretas do livro (invertida no tema escuro). */
 function Etiqueta({ children, id }: { children: React.ReactNode; id?: string }) {
   return (
-    <h3 id={id} className="mb-1.5 inline-block bg-foreground px-2 py-[3px] text-[10px] font-extrabold uppercase tracking-[0.14em] text-background">
+    <h3 id={id} className="mb-1.5 inline-block bg-foreground px-2 py-[3px] text-xs font-extrabold uppercase tracking-[0.14em] text-background">
       {children}
     </h3>
   )
@@ -81,7 +81,7 @@ function Etiqueta({ children, id }: { children: React.ReactNode; id?: string }) 
 function Linha({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-3 py-[3px] text-[13px]">
-      <dt className="w-28 shrink-0 text-right text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{rotulo}</dt>
+      <dt className="w-28 shrink-0 text-right text-xs font-bold uppercase tracking-wide text-muted-foreground">{rotulo}</dt>
       <dd className="min-w-0 flex-1 text-foreground/90">{children}</dd>
     </div>
   )
@@ -92,13 +92,13 @@ const HEXAGONO = '[clip-path:polygon(25%_0,75%_0,100%_50%,75%_100%,25%_100%,0_50
 function Atributo({ rotulo, valor }: { rotulo: string; valor: number | null }) {
   return (
     <div className="flex flex-col items-center gap-1">
-      <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{rotulo}</span>
+      <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{rotulo}</span>
       <span className={cn('flex h-11 w-12 items-center justify-center bg-foreground text-lg font-extrabold text-background', HEXAGONO)}>{valor ?? '—'}</span>
     </div>
   )
 }
 
-function FichaAmeaca({ a }: { a: Ameaca }) {
+export function FichaAmeaca({ a }: { a: Ameaca }) {
   const at = a.atributos
   const sal = a.salvaguardas
   const presenca = a.habilidades.find((h) => /presen[cç]a perturbadora/i.test(h.nome))
@@ -113,13 +113,13 @@ function FichaAmeaca({ a }: { a: Ameaca }) {
       <header className={cn('flex flex-wrap items-stretch gap-4 rounded-lg border p-4', a.elemento ? estilo.pill : 'border-border bg-white/5')}>
         <div className="min-w-0 flex-1 basis-60 space-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            {a.elemento && <span className="text-[11px] font-extrabold uppercase tracking-[0.18em]">{a.elemento}</span>}
+            {a.elemento && <span className="text-xs font-extrabold uppercase tracking-[0.18em]">{a.elemento}</span>}
             {a.descritores.map((d) => (
               <ElementoTag key={d} nome={d} />
             ))}
           </div>
           <h2 className="break-words text-2xl font-extrabold uppercase tracking-wide text-foreground sm:text-3xl">{a.nome}</h2>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+          <p className="text-xs uppercase tracking-wider text-muted-foreground">
             {[a.tipoSer, a.tamanho].filter(Boolean).join(' · ') || a.categoria}
             <span className="mx-2 opacity-50">•</span>
             {a.fonte?.abreviacao ?? a.fonte?.nome}
@@ -128,14 +128,14 @@ function FichaAmeaca({ a }: { a: Ameaca }) {
         </div>
         <div className="flex shrink-0 items-center gap-4">
           <div className="rounded bg-black/70 px-4 py-2 text-center text-white">
-            <p className="text-[10px] font-bold uppercase tracking-widest opacity-70">VD</p>
+            <p className="text-xs font-bold uppercase tracking-widest opacity-70">VD</p>
             <p className="text-3xl font-extrabold leading-none tabular-nums">{a.vd ?? '—'}</p>
           </div>
           {a.temImagem ? (
             <figure className="w-36">
               <ArteAmeaca slug={a.slug} nome={a.nome} className="h-36 w-36 object-contain" />
               {credito && (
-                <figcaption className="mt-1 break-words text-[10px] leading-tight text-muted-foreground">
+                <figcaption className="mt-1 break-words text-xs leading-tight text-muted-foreground">
                   Foto:{' '}
                   <a href={credito.origem} target="_blank" rel="noreferrer" className="underline">{credito.autor}</a>
                   {' · '}
@@ -159,7 +159,7 @@ function FichaAmeaca({ a }: { a: Ameaca }) {
           {presenca && (
             <section>
               <Etiqueta>Presença perturbadora</Etiqueta>
-              <p className="text-[13px] text-foreground/85">{presenca.texto}</p>
+              <p className="text-[13px] text-foreground/90">{presenca.texto}</p>
             </section>
           )}
 
@@ -244,7 +244,7 @@ function FichaAmeaca({ a }: { a: Ameaca }) {
           {passivas.map((h, i) => (
             <section key={`${h.nome}-${i}`}>
               <Etiqueta>{h.nome}</Etiqueta>
-              <p className="whitespace-pre-line text-[13px] leading-relaxed text-foreground/80">{h.texto}</p>
+              <p className="whitespace-pre-line text-[13px] leading-relaxed text-foreground/90">{h.texto}</p>
             </section>
           ))}
         </div>
@@ -266,15 +266,15 @@ function FichaAmeaca({ a }: { a: Ameaca }) {
                       <p className="font-bold text-foreground">
                         {t.nome} <span className="font-normal italic text-muted-foreground">{t.tipo}{t.detalhe ? ` ${t.detalhe}` : ''}</span>
                       </p>
-                      <p className="text-foreground/85">
-                        <span className="text-[11px] font-bold uppercase text-muted-foreground">Teste</span> <b className="tabular-nums">{t.teste}</b>
+                      <p className="text-foreground/90">
+                        <span className="text-xs font-bold uppercase text-muted-foreground">Teste</span> <b className="tabular-nums">{t.teste}</b>
                         {t.critico && <span className="text-muted-foreground">, crítico {t.critico}</span>}
                         <span className="mx-2 text-border">|</span>
-                        <span className="text-[11px] font-bold uppercase text-muted-foreground">Dano</span> <b className="tabular-nums">{t.dano}</b>
+                        <span className="text-xs font-bold uppercase text-muted-foreground">Dano</span> <b className="tabular-nums">{t.dano}</b>
                       </p>
                     </div>
                   ))}
-                  {ac.texto && <p className="ml-4 mt-1 whitespace-pre-line text-[13px] leading-relaxed text-foreground/80">{ac.texto}</p>}
+                  {ac.texto && <p className="ml-4 mt-1 whitespace-pre-line text-[13px] leading-relaxed text-foreground/90">{ac.texto}</p>}
                 </div>
               ))}
             </div>
@@ -285,14 +285,14 @@ function FichaAmeaca({ a }: { a: Ameaca }) {
       {enigma && (
         <section className="rounded-lg border border-border/60 bg-white/[0.02] p-4">
           <Etiqueta>Enigma de Medo</Etiqueta>
-          <p className="whitespace-pre-line text-[13px] leading-relaxed text-foreground/80">{enigma.texto}</p>
+          <p className="whitespace-pre-line text-[13px] leading-relaxed text-foreground/90">{enigma.texto}</p>
         </section>
       )}
 
       {a.descricao && (
         <details className="rounded-lg border border-border/60 p-3">
           <summary className="cursor-pointer text-sm font-semibold text-foreground">Descrição</summary>
-          <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-foreground/80">{a.descricao}</p>
+          <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-foreground/90">{a.descricao}</p>
         </details>
       )}
     </article>
@@ -524,7 +524,7 @@ export function AmeacasClient({ ameacas, inicial }: { ameacas: AmeacaResumo[]; i
             <input type="number" min={0} inputMode="numeric" value={vdMax} onChange={(e) => setVdMax(e.target.value)} placeholder="máx." aria-label="VD máximo" className="h-9 w-full rounded border border-border bg-background px-2 text-sm" />
           </div>
           <div className="rounded border border-dashed border-border p-2.5">
-            <p className="mb-1.5 text-[11px] text-muted-foreground">Encontro para o grupo (regra do livro: VD ≈ soma dos NEX)</p>
+            <p className="mb-1.5 text-xs text-muted-foreground">Encontro para o grupo (regra do livro: VD ≈ soma dos NEX)</p>
             <div className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground">
               <input type="number" min={1} max={12} value={agentes} onChange={(e) => setAgentes(e.target.value)} aria-label="Número de agentes" className="h-8 w-14 rounded border border-border bg-background px-2 text-sm text-foreground" />
               agentes de NEX
@@ -552,7 +552,7 @@ export function AmeacasClient({ ameacas, inicial }: { ameacas: AmeacaResumo[]; i
       {barraFiltros}
 
       <div className="grid items-start gap-4 lg:grid-cols-[26rem_minmax(0,1fr)] xl:grid-cols-[32rem_minmax(0,1fr)]">
-        <div className={cn('flex max-h-[70vh] flex-col overflow-hidden rounded-lg border border-border bg-card lg:max-h-[calc(100vh-12rem)]', painelMovel === 'detalhe' && 'max-lg:hidden')}>
+        <div className={cn('flex max-h-[70vh] flex-col overflow-hidden rounded-lg border border-border bg-card lg:max-h-[calc(100vh-9.5rem)]', painelMovel === 'detalhe' && 'max-lg:hidden')}>
         <div ref={listaRef} className="min-h-0 overflow-y-auto">
           <table className="w-full table-fixed border-collapse text-[13px]" onKeyDown={teclaLista}>
             <thead className="sticky top-0 z-10 bg-card">
@@ -560,9 +560,9 @@ export function AmeacasClient({ ameacas, inicial }: { ameacas: AmeacaResumo[]; i
                 {COLUNAS.map((c) => {
                   const ativa = c.ordens?.includes(ordem) ?? false
                   return (
-                    <th key={c.rotulo} scope="col" aria-sort={ativa ? (crescente(ordem) ? 'ascending' : 'descending') : undefined} className={cn('px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground', c.className)}>
+                    <th key={c.rotulo} scope="col" aria-sort={ativa ? (crescente(ordem) ? 'ascending' : 'descending') : undefined} className={cn('px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-muted-foreground', c.className)}>
                       {c.ordens ? (
-                        <button type="button" onClick={() => setOrdem(ordem === c.ordens![0] ? c.ordens![1] : c.ordens![0])} aria-label={`Ordenar por ${c.rotulo}`} className={cn('inline-flex min-h-8 items-center gap-0.5 uppercase hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', ativa && 'text-foreground')}>
+                        <button type="button" onClick={() => setOrdem(ordem === c.ordens![0] ? c.ordens![1] : c.ordens![0])} aria-label={`Ordenar por ${c.rotulo}`} className={cn('inline-flex min-h-8 max-sm:min-h-11 items-center gap-0.5 uppercase hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', ativa && 'text-foreground')}>
                           {c.rotulo}
                           {ativa && <span aria-hidden="true">{crescente(ordem) ? '▲' : '▼'}</span>}
                         </button>
@@ -579,7 +579,7 @@ export function AmeacasClient({ ameacas, inicial }: { ameacas: AmeacaResumo[]; i
                 <tr>
                   <td colSpan={COLUNAS.length} className="p-4 text-sm text-muted-foreground">
                     Nenhuma ameaça com esses filtros.{' '}
-                    <button type="button" onClick={limparFiltros} className="text-primary hover:underline">Limpar filtros</button>
+                    <button type="button" onClick={limparFiltros} className="text-primary hover:underline max-sm:min-h-11">Limpar filtros</button>
                   </td>
                 </tr>
               )}
@@ -593,15 +593,15 @@ export function AmeacasClient({ ameacas, inicial }: { ameacas: AmeacaResumo[]; i
                         aria-current={ativa ? 'true' : undefined}
                         tabIndex={ativa ? 0 : -1}
                         ref={(el) => { if (el) itens.current.set(a.slug, el); else itens.current.delete(a.slug) }}
-                        className={cn('flex min-h-9 w-full scroll-mt-10 items-center truncate rounded text-left font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', ativa ? 'text-primary' : 'text-foreground')}
+                        className={cn('flex min-h-9 w-full scroll-mt-10 items-center truncate rounded text-left font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', ativa ? 'text-primary-forte' : 'text-foreground')}
                       >
                         <span className="truncate">{a.nome}</span>
                       </button>
                     </td>
                     <td className="px-2 max-sm:hidden">{a.elemento ? <ElementoTag nome={a.elemento} /> : <span className="text-muted-foreground">—</span>}</td>
                     <td className="px-2 text-right font-semibold tabular-nums text-foreground">{a.vd ?? '—'}</td>
-                    <td className="px-2 text-right tabular-nums text-muted-foreground">{a.pv ?? '—'}</td>
-                    <td className="px-2 text-right tabular-nums text-muted-foreground">{a.defesa ?? '—'}</td>
+                    <td className="px-2 text-right tabular-nums text-foreground/90">{a.pv ?? '—'}</td>
+                    <td className="px-2 text-right tabular-nums text-foreground/90">{a.defesa ?? '—'}</td>
                   </tr>
                 )
               })}

@@ -31,6 +31,16 @@ export const ELEMENT_STYLES: Record<string, { pill: string; filter: string; acti
     filter: 'border-purple-200 text-purple-600/80 hover:bg-purple-100 hover:text-purple-700 dark:border-purple-900/50 dark:text-purple-300/70 dark:hover:bg-purple-950/40 dark:hover:text-purple-200',
     active: 'bg-purple-100 border-purple-300 text-purple-700 dark:bg-purple-950/70 dark:border-purple-700/60 dark:text-purple-200',
   },
+  Intenção: {
+    pill:   'bg-orange-100 text-orange-700 border border-orange-200 dark:bg-orange-950/70 dark:text-orange-400 dark:border-orange-900/50',
+    filter: 'border-orange-200 text-orange-600/80 hover:bg-orange-100 hover:text-orange-700 dark:border-orange-900/50 dark:text-orange-400/70 dark:hover:bg-orange-950/40 dark:hover:text-orange-300',
+    active: 'bg-orange-100 border-orange-300 text-orange-700 dark:bg-orange-950/70 dark:border-orange-700/60 dark:text-orange-300',
+  },
+  Transmissão: {
+    pill:   'bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-400 dark:border-emerald-900/50',
+    filter: 'border-emerald-200 text-emerald-600/80 hover:bg-emerald-100 hover:text-emerald-700 dark:border-emerald-900/50 dark:text-emerald-400/70 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-300',
+    active: 'bg-emerald-100 border-emerald-300 text-emerald-700 dark:bg-emerald-950/70 dark:border-emerald-700/60 dark:text-emerald-300',
+  },
   'Morto-Vivo': {
     pill:   'bg-violet-100 text-violet-700 border border-violet-200 dark:bg-violet-950/70 dark:text-violet-300 dark:border-violet-900/50',
     filter: 'border-violet-200 text-violet-600/80 hover:bg-violet-100 hover:text-violet-700 dark:border-violet-900/50 dark:text-violet-300/70 dark:hover:bg-violet-950/40 dark:hover:text-violet-200',
@@ -120,3 +130,9 @@ export const CIRCLE_COLOR: Record<number, string> = {
   4: 'text-fuchsia-400',
   5: 'text-rose-400',
 }
+
+/** Parte do acervo guarda a quebra de linha como as letras "\n": aqui ela vira quebra de verdade. */
+export const comQuebras = (texto: string): string => texto.replace(/\\n/g, '\n').replace(/\n{3,}/g, '\n\n')
+
+/** Texto corrido, sem as marcas de markdown: prévias cortadas e PDF. */
+export const semMarkdown = (texto: string): string => comQuebras(texto).replace(/\*\*|__|`/g, '').replace(/^#{1,6}\s+/gm, '')

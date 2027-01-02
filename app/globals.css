@@ -9,8 +9,20 @@
   font-display: block;
 }
 
+@font-face {
+  font-family: 'SinaisTransmissao';
+  src: url('/fonts/sinais-transmissao.ttf') format('truetype');
+  font-display: block;
+}
+
+/* A partir daqui as oito seções do acervo cabem na linha do cabeçalho. */
+@theme {
+  --breakpoint-barra-larga: 94rem;
+}
+
 @theme inline {
   --font-sigilos: 'SigilosConhecimento';
+  --font-sinais: 'SinaisTransmissao';
   --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
   --font-titulo: var(--font-barlow-condensed), var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, monospace;
@@ -23,6 +35,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-forte: var(--primary-forte);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -122,7 +135,7 @@
   --accent:            #e0e0e3;
   --accent-foreground: #383a42;
 
-  --destructive:       oklch(0.560 0.220 25);
+  --destructive:       oklch(0.530 0.210 25);
   --destructive-foreground: #ffffff;
 
   /* Bordas */
@@ -413,6 +426,14 @@
   }
 }
 
+/* Destaque como texto sobre o próprio destaque clareado (etiqueta, item escolhido): a cor pura não chega a 4,5:1 ali. */
+.dark {
+  --primary-forte: color-mix(in oklab, var(--primary) 55%, white);
+}
+.light {
+  --primary-forte: color-mix(in oklab, var(--primary) 80%, black);
+}
+
 /* No celular, leva a área de toque a 44px sem mudar o desenho do botão. Não serve dentro de overflow-hidden. */
 @utility toque {
   @media (width < 40rem) {
@@ -448,6 +469,11 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+  }
+  /* Foco do teclado em tudo que é clicável. Quem desenha o próprio anel usa outline-none e vence esta regra. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
   /* Espaço que a barra do celular ocupa no pé da tela: o que é preso ali soma este valor. */
   :root {
@@ -515,8 +541,7 @@
     background: #fff;
   }
   body > header,
-  header,
-  nav[aria-label='Navegação de seções'] {
+  header {
     display: none !important;
   }
   body {
@@ -543,9 +568,9 @@
   }
 }
 
-/* No celular a ficha traz o próprio topo e a própria barra. Fora das camadas para vencer o `flex` do cabeçalho. */
+/* No celular a ficha e a campanha trazem o próprio topo e a própria barra. Fora das camadas para vencer o `flex` do cabeçalho. */
 @media (width < 40rem) {
-  :root:has(.ficha-aberta) :is(.cabecalho-do-site, .barra-do-site) {
+  :root:has(.ficha-aberta, .campanha-aberta) :is(.cabecalho-do-site, .barra-do-site) {
     display: none;
   }
 }

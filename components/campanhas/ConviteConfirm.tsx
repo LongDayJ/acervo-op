@@ -20,7 +20,7 @@ export default function ConviteConfirm({ codigo }: { codigo: string }) {
     startTransition(async () => {
       const res = await entrarCampanha(codigo)
       if (!res.ok) return setErro(res.error)
-      router.push(`/campanhas/${res.data.id}`)
+      router.push(`/campanhas/${res.data.codigo}`)
     })
   }
 

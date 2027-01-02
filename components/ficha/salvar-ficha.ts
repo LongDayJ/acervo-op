@@ -26,8 +26,8 @@ export function variacaoDoPv(ficha: Pick<FichaPersonagem, 'pvAtual' | 'pvMax'>, 
 }
 
 /** `recusado`: a API não aceitou o conteúdo, e repetir igual não adianta. Falso em falha passageira. */
-/** `pvAtual` e `morrendo`: o que ficou no banco. */
-export type ResultadoDeSalvar = { ok: true; pvAtual: number | null; morrendo: boolean } | { ok: false; error: string; recusado: boolean }
+/** `pvAtual`, `morrendo` e `subidasLiberadas`: o que ficou no banco. */
+export type ResultadoDeSalvar = { ok: true; pvAtual: number | null; morrendo: boolean; subidasLiberadas: number } | { ok: false; error: string; recusado: boolean }
 
 export interface Salvamento {
   /** Campo e motivo do que a API não aceitou. */

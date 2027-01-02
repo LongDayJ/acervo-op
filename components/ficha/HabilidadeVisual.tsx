@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { getElementStyle } from '@/lib/utils'
 import { FundoDoElemento, temTextura, texturaDoElemento } from './texturas-de-ritual'
 
-export const TARJA = 'rounded px-2 py-[3px] text-[10px] font-extrabold uppercase leading-none tracking-[0.14em]'
+export const TARJA = 'rounded px-2 py-[3px] text-xs font-extrabold uppercase leading-none tracking-[0.14em]'
 
 interface Props {
   /** Poder paranormal: dá a cor de fundo e ganha tarja própria. */

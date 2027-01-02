@@ -1,6 +1,6 @@
 'use client'
 
-import { GiBackpack, GiCrossedSwords, GiDiceTwentyFacesTwenty, GiPerson, GiPowerLightning } from 'react-icons/gi'
+import { GiBackpack, GiCrossedSwords, GiDiceTwentyFacesTwenty, GiPerson, GiUpgrade } from '@/components/desenhos-comuns'
 import { BarraDePe, type ItemDaBarra } from '@/components/barra-de-pe'
 import type { AbaDoCelular } from './use-aba-do-celular'
 
@@ -8,7 +8,7 @@ const ITENS: readonly ItemDaBarra<AbaDoCelular>[] = [
   { id: 'agente', nome: 'Agente', Icone: GiPerson },
   { id: 'pericias', nome: 'Perícias', Icone: GiDiceTwentyFacesTwenty },
   { id: 'combate', nome: 'Combate', Icone: GiCrossedSwords },
-  { id: 'poderes', nome: 'Poderes', Icone: GiPowerLightning },
+  { id: 'poderes', nome: 'Poderes', Icone: GiUpgrade },
   { id: 'inventario', nome: 'Inventário', Icone: GiBackpack },
 ]
 

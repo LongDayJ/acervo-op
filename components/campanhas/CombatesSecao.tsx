@@ -20,6 +20,8 @@ import {
   type MudancaDoParticipante,
   type NovoParticipante,
 } from '@/actions/combates'
+import { NoPeDaTela, useBarraFixa } from '@/components/pe-da-tela'
+import { BotaoTelaAcesa } from '@/components/tela-acesa'
 import type { ActionResult } from '@/lib/api'
 import { useConfirmacao } from '@/components/ConfirmDialog'
 import { RollToast } from '@/components/ficha/RollToast'
@@ -27,6 +29,7 @@ import AdicionarAoCombate from './AdicionarAoCombate'
 import AmeacaMiniPainel from './AmeacaMiniPainel'
 import FichaMiniPainel from './FichaMiniPainel'
 import LinhaParticipante, { DanoOuCura, type ParteDoDano } from './LinhaParticipante'
+import RolagensDaCampanha from './RolagensDaCampanha'
 import { useAtalhoDeTurno } from './useAtalhoDeTurno'
 import { badgeCls, btnDanger, btnGhost, btnPrimary, cardCls, inputCls, secaoTitulo } from '@/components/ui-classes'
 import type { CondicaoCatalogo, Combate, FichaCampanhaItem, ParticipanteCombate } from '@/lib/types'
@@ -42,6 +45,9 @@ const CONDICOES_PADRAO = [
   'Em chamas', 'Enjoado', 'Enredado', 'Envenenado', 'Exausto', 'Fatigado', 'Fraco', 'Imóvel', 'Inconsciente',
   'Indefeso', 'Lento', 'Machucado', 'Morrendo', 'Paralisado', 'Sangrando', 'Surdo', 'Vulnerável',
 ]
+
+/** Lista e, ao lado, rolagens e resumo. */
+const COM_COLUNA = 'grid-cols-1 lg:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]'
 
 const ATUALIZAR_MS = 8000
 const ERRO_AO_ATUALIZAR = 'Não foi possível atualizar os combates'
@@ -337,69 +343,83 @@ export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoe
     </>
   )
 
+  const formulario = (
+    <form onSubmit={criar} className="flex flex-wrap items-end gap-3">
+      <label className="min-w-0 flex-1 basis-64 text-xs text-muted-foreground">
+        Novo combate
+        <input
+          value={novoNome}
+          onChange={(e) => setNovoNome(e.target.value)}
+          maxLength={255}
+          placeholder="Ex.: Emboscada no galpão"
+          className={`${inputCls} mt-1 w-full`}
+        />
+      </label>
+      <label className="flex min-h-10 items-center gap-2 text-sm text-foreground">
+        <input type="checkbox" checked={incluirAgentes} onChange={(e) => setIncluirAgentes(e.target.checked)} />
+        Incluir os agentes da campanha
+      </label>
+      <button type="submit" disabled={criando || !novoNome.trim()} className={btnPrimary}>
+        Criar combate
+      </button>
+    </form>
+  )
+  const rolagens = <RolagensDaCampanha campanhaId={campanhaId} ehMestre={ehMestre} fichas={fichas} userId={userId} altura="max-h-60" />
+
   return (
     <section className="space-y-4" aria-label="Combates">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className={secaoTitulo}>
           Combates <span className="text-sm font-normal text-muted-foreground">({combates.length})</span>
         </h2>
-        <button type="button" className={btnGhost} onClick={() => void recarregar()}>
-          Atualizar
-        </button>
+        <div className="flex gap-2">
+          <BotaoTelaAcesa className={btnGhost} onFalha={setErro} rotulo={<span className="max-sm:hidden">Tela acesa</span>} />
+          <button type="button" className={btnGhost} onClick={() => void recarregar()}>
+            Atualizar
+          </button>
+        </div>
       </div>
 
-      {ehMestre && conferido && !emAndamento && (
-        <form onSubmit={criar} className={`${cardCls} flex flex-wrap items-end gap-3`}>
-          <label className="min-w-0 flex-1 text-xs text-muted-foreground">
-            Novo combate
-            <input
-              value={novoNome}
-              onChange={(e) => setNovoNome(e.target.value)}
-              maxLength={255}
-              placeholder="Ex.: Emboscada no galpão"
-              className={`${inputCls} mt-1 w-full`}
-            />
-          </label>
-          <label className="flex min-h-10 items-center gap-2 text-sm text-foreground">
-            <input type="checkbox" checked={incluirAgentes} onChange={(e) => setIncluirAgentes(e.target.checked)} />
-            Incluir os agentes da campanha
-          </label>
-          <button type="submit" disabled={criando || !novoNome.trim()} className={btnPrimary}>
-            Criar combate
-          </button>
-        </form>
-      )}
-
-      {combates.length === 0 && !conferido ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {erro ? 'Os combates não carregaram. Toque em Atualizar.' : 'Carregando os combates…'}
-        </p>
-      ) : combates.length === 0 ? (
-        <div className={`${cardCls} border-dashed py-8 text-center`}>
-          <p className="font-medium text-foreground">Nenhum combate ainda</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {ehMestre ? 'Crie um combate para controlar iniciativa, turnos e vida dos inimigos.' : 'O mestre ainda não abriu nenhum combate.'}
-          </p>
+      {combates.length === 0 ? (
+        <div className={`grid items-start gap-3 ${COM_COLUNA}`}>
+          {conferido ? (
+            <div className={`${cardCls} space-y-4`}>
+              <div>
+                <h3 className="font-semibold text-foreground">Nenhum combate ainda</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {ehMestre ? 'Crie um combate para controlar iniciativa, turnos e vida dos inimigos.' : 'O mestre ainda não abriu nenhum combate.'}
+                </p>
+              </div>
+              {ehMestre && formulario}
+            </div>
+          ) : (
+            <p role="status" className={`${cardCls} text-sm text-muted-foreground`}>
+              {erro ? 'Os combates não carregaram. Toque em Atualizar.' : 'Carregando os combates…'}
+            </p>
+          )}
+          {rolagens}
         </div>
       ) : (
-        combates.length > 1 && (
-          <div role="group" aria-label="Combates da campanha" className="flex flex-wrap gap-2">
-            {combates.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                aria-pressed={c.id === selecionado}
-                onClick={() => setSelecionado(c.id)}
-                className={`min-h-10 rounded border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  c.id === selecionado ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:bg-accent hover:text-foreground'
-                }`}
-              >
-                {c.nome}
-                {!c.ativo && <span className="ml-2 text-[11px] opacity-80">encerrado</span>}
-              </button>
-            ))}
-          </div>
-        )
+        ehMestre && conferido && !emAndamento && <div className={cardCls}>{formulario}</div>
+      )}
+
+      {combates.length > 1 && (
+        <div role="group" aria-label="Combates da campanha" className="flex flex-wrap gap-2">
+          {combates.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              aria-pressed={c.id === selecionado}
+              onClick={() => setSelecionado(c.id)}
+              className={`min-h-10 rounded border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                c.id === selecionado ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:bg-accent hover:text-foreground'
+              }`}
+            >
+              {c.nome}
+              {!c.ativo && <span className="ml-2 text-xs opacity-80">encerrado</span>}
+            </button>
+          ))}
+        </div>
       )}
 
       {atual && (
@@ -413,6 +433,7 @@ export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoe
           condicoes={condicoes}
           rolando={rolando}
           avisos={avisos}
+          rolagens={rolagens}
           podeReabrir={emAndamento === null}
           onAtivo={(ativo) => void mudarCombate(atualizarCombate(campanhaId, atual.id, { ativo }))}
           onEditar={(pid, mudanca) => editar(atual, pid, mudanca)}
@@ -435,7 +456,7 @@ export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoe
         />
       )}
 
-      {!atual && avisos && <div className={AVISOS_FIXOS}>{avisos}</div>}
+      {!atual && avisos && <NoPeDaTela lugar="aviso"><div className={AVISOS_NO_PE}>{avisos}</div></NoPeDaTela>}
       <RollToast />
       {dialogo}
     </section>
@@ -445,7 +466,7 @@ export default function CombatesSecao({ campanhaId, ehMestre, iniciais, condicoe
 // ——— Painel de um combate ———
 
 /** No pé da tela: a lista é longa e o aviso no topo não seria visto. */
-const AVISOS_FIXOS = 'fixed bottom-[calc(1rem+var(--pe))] left-4 z-50 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2 sm:max-w-md'
+const AVISOS_NO_PE = 'flex flex-col items-start gap-2 sm:max-w-md'
 
 interface PainelProps {
   combate: Combate
@@ -457,6 +478,8 @@ interface PainelProps {
   rolando: string | null
   /** Erro, desfazer e condições que acabaram. Falso = nada a avisar. */
   avisos: ReactNode
+  /** Cartão das rolagens: no topo da coluna ou, sem ela, depois da lista. */
+  rolagens: ReactNode
   /** false quando já há um combate ativo. */
   podeReabrir: boolean
   onAtivo: (ativo: boolean) => void
@@ -473,7 +496,7 @@ interface PainelProps {
   onEspera: (pid: string, acao: AcaoDeEspera, texto?: string) => void
 }
 
-function Painel({ combate, ehMestre, enviando, fichas, userId, condicoes, rolando, avisos, podeReabrir, onAtivo, onEditar, onPv, onRemover, onAdicionar, onMover, onRolarTodos, onComecar, onExcluir, onRolar, onTirarDoJogador, onEspera }: PainelProps) {
+function Painel({ combate, ehMestre, enviando, fichas, userId, condicoes, rolando, avisos, rolagens, podeReabrir, onAtivo, onEditar, onPv, onRemover, onAdicionar, onMover, onRolarTodos, onComecar, onExcluir, onRolar, onTirarDoJogador, onEspera }: PainelProps) {
   const temColuna = useTela(TELA_COM_COLUNA)
   const { participantes } = combate
   const preparando = combate.ativo && !combate.iniciado
@@ -489,6 +512,7 @@ function Painel({ combate, ehMestre, enviando, fichas, userId, condicoes, roland
   const [adicionando, setAdicionando] = useState<boolean | null>(null)
   /** Alvos do dano em vários; null = fora desse modo. */
   const [alvos, setAlvos] = useState<Record<string, ParteDoDano> | null>(null)
+  const barraDeAlvos = useBarraFixa<HTMLDivElement>(alvos !== null)
 
   const minhas = useMemo(() => new Set(fichas.filter((f) => f.donoId === userId).map((f) => f.id)), [fichas, userId])
   const descricoes = useMemo(() => new Map(condicoes.map((c) => [c.nome.toLowerCase(), c.descricao])), [condicoes])
@@ -615,10 +639,10 @@ function Painel({ combate, ehMestre, enviando, fichas, userId, condicoes, roland
 
       {ehMestre && combate.ativo && formularioAberto && <AdicionarAoCombate agentesDeFora={agentesDeFora} ocupado={enviando} onAdicionar={onAdicionar} />}
 
-      {vazio ? (
-        <p className="text-sm text-muted-foreground">{ehMestre && combate.ativo ? 'Nenhum participante. Adicione um inimigo ou um agente no formulário acima.' : 'Nenhum participante.'}</p>
-      ) : (
-        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]">
+      <div className={`grid items-start gap-3 ${COM_COLUNA}`}>
+        {vazio ? (
+          <p className={`${cardCls} text-sm text-muted-foreground`}>{ehMestre && combate.ativo ? 'Nenhum participante. Adicione um inimigo ou um agente no formulário acima.' : 'Nenhum participante.'}</p>
+        ) : (
           <ol className="min-w-0 space-y-2">
             {participantes.map((p, i) => (
               <LinhaParticipante
@@ -656,20 +680,21 @@ function Painel({ combate, ehMestre, enviando, fichas, userId, condicoes, roland
               />
             ))}
           </ol>
-          {temColuna && (
-            <div className="sticky top-36 max-h-[calc(100vh-10rem)] overflow-y-auto">
-              {(aberto && resumoDe(aberto)) ?? <aside className={`${cardCls} text-sm text-muted-foreground`}>Ninguém aqui tem ficha para mostrar.</aside>}
-            </div>
-          )}
-        </div>
-      )}
+        )}
+        {temColuna && (
+          <div className="sticky top-36 max-h-[calc(100vh-10rem)] space-y-3 overflow-y-auto">
+            {rolagens}
+            {(aberto && resumoDe(aberto)) ?? (!vazio && <aside className={`${cardCls} text-sm text-muted-foreground`}>Ninguém aqui tem ficha para mostrar.</aside>)}
+          </div>
+        )}
+      </div>
 
-      {!alvos && avisos && <div className={AVISOS_FIXOS}>{avisos}</div>}
+      {!temColuna && rolagens}
+
+      {avisos && <NoPeDaTela lugar="aviso"><div className={AVISOS_NO_PE}>{avisos}</div></NoPeDaTela>}
 
       {alvos && (
-        // Os avisos sobem na pilha: a altura da barra muda com os alvos e, fixos, eles a cobririam.
-        <div className="sticky bottom-[calc(0.75rem+var(--pe))] z-20 flex flex-col gap-2">
-          {avisos && <div className="flex max-w-full flex-col items-start gap-2 sm:max-w-md">{avisos}</div>}
+        <div ref={barraDeAlvos} className="sticky bottom-[calc(0.75rem+var(--pe))] z-20">
           <div className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive bg-card p-3 shadow-lg" role="group" aria-label="Dano em vários">
             <p role="status" className="min-w-0 flex-1 basis-48 text-sm text-foreground">
               {escolhidos.length === 0 ? 'Marque os alvos na lista.' : escolhidos.map((p) => `${p.nome}${alvos[p.id] === 'metade' ? ' (metade)' : ''}`).join(', ')}

@@ -17,7 +17,7 @@ const CAMPOS_EDITAVEIS = ['Execução', 'Alcance', 'Área', 'Alvo', 'Efeito', 'D
 const ELEMENTOS = ['Conhecimento', 'Energia', 'Morte', 'Sangue', 'Medo']
 
 const campo = 'min-h-9 w-full rounded border border-white/30 bg-black/50 px-2 py-1 text-xs text-white focus:outline-none focus:ring-1 focus:ring-white'
-const botao = 'flex min-h-9 items-center gap-1.5 rounded-md border border-white/60 px-2.5 text-xs font-semibold hover:bg-white/10'
+const botao = 'flex min-h-9 max-sm:min-h-11 items-center gap-1.5 rounded-md border border-white/60 px-2.5 text-xs font-semibold hover:bg-white/10'
 const botaoDiscreto = 'flex min-h-8 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium'
 
 export interface RitualEditado extends RitualFichaItem {
@@ -94,7 +94,7 @@ export default function CartaoRitual({ ritual, circulo, simbolo, modificacoes, o
                   const Icone = ICONE_DO_CAMPO.get(d.rotulo)
                   return (
                     <div key={d.rotulo} className="flex gap-3 py-[3px]">
-                      <dt className="flex h-5 w-28 shrink-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide">
+                      <dt className="flex h-5 w-28 shrink-0 items-center gap-1.5 text-xs font-bold uppercase tracking-wide">
                         {Icone && <Icone className="h-3.5 w-3.5 shrink-0" aria-hidden />}
                         {d.rotulo}
                       </dt>

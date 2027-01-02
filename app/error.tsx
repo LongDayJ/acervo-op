@@ -32,7 +32,7 @@ export default function GlobalError({ error, reset }: Props) {
         <p className="text-xs text-muted-foreground max-w-xs">
           Não foi possível abrir esta página. Aguarde um instante e tente de novo.
         </p>
-        {error.digest && <p className="text-[11px] text-muted-foreground">Código do erro: {error.digest}</p>}
+        {error.digest && <p className="text-xs text-muted-foreground">Código do erro: {error.digest}</p>}
       </div>
       <button
         type="button"

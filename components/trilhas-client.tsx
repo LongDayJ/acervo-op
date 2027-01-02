@@ -101,7 +101,7 @@ type Ordem = (typeof ORDENS)[number]
 const COR_CLASSE: Record<string, string> = {
   combatente: 'bg-orange-500/15 text-orange-800 dark:text-orange-300 border-orange-500/30',
   especialista: 'bg-sky-500/15 text-sky-800 dark:text-sky-300 border-sky-500/30',
-  ocultista: 'bg-fuchsia-500/15 text-fuchsia-800 dark:text-fuchsia-300 border-fuchsia-500/30',
+  ocultista: 'bg-fuchsia-500/15 text-fuchsia-800 dark:text-fuchsia-200 border-fuchsia-500/30',
   sobrevivente: 'bg-lime-500/15 text-lime-800 dark:text-lime-300 border-lime-500/30',
 }
 const corClasse = (c: Classe) => COR_CLASSE[getProgKey(c)] ?? 'bg-muted text-foreground border-border'
@@ -131,7 +131,7 @@ function ProgressaoClasse({
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full border-collapse text-xs">
             <thead>
-              <tr className="border-b border-border bg-white/[0.03] text-left text-[10px] font-semibold uppercase tracking-widest text-muted-foreground dark:text-slate-100">
+              <tr className="border-b border-border bg-white/[0.03] text-left text-xs font-semibold uppercase tracking-widest text-muted-foreground dark:text-slate-100">
                 <th className="px-3 py-2">{nexCol}</th>
                 <th className="px-3 py-2">Habilidades</th>
                 {stats && (<><th className="px-3 py-2">PV</th><th className="px-3 py-2">PE</th><th className="px-3 py-2">SAN</th></>)}
@@ -145,7 +145,7 @@ function ProgressaoClasse({
                 return (
                   <tr key={i} className={cn('border-b border-border/30', row.trilha ? 'bg-primary/[0.08]' : i % 2 ? 'bg-white/[0.02]' : '')}>
                     <td className="whitespace-nowrap px-3 py-1.5 font-semibold tabular-nums text-primary/80">{row.nex}</td>
-                    <td className="px-3 py-1.5 text-foreground/80 dark:text-slate-100">
+                    <td className="px-3 py-1.5 text-foreground/90 dark:text-slate-100">
                       {abil ? <span className="font-semibold text-primary">{abil.nome}</span> : <span className={row.trilha ? 'italic text-primary/60' : ''}>{row.habilidades}</span>}
                     </td>
                     {stats && (
@@ -176,7 +176,7 @@ function ProgressaoClasse({
           return (
             <div key={i} className="space-y-1">
               <div className="flex items-baseline gap-2">
-                <span className="shrink-0 text-[10px] font-semibold uppercase tracking-widest text-primary/70">{nexCol} {row.nex}</span>
+                <span className="shrink-0 text-xs font-semibold uppercase tracking-widest text-primary/70">{nexCol} {row.nex}</span>
                 <h4 className={cn('text-sm font-bold', row.trilha ? 'text-primary' : 'text-foreground')}>{nome}</h4>
               </div>
               {ehPoder &&
@@ -186,12 +186,12 @@ function ProgressaoClasse({
                       <span className="text-sm font-semibold text-foreground dark:text-slate-100">{escolhido.nome}</span>
                       {escolhido.descricao && <p className="line-clamp-3 text-[12px] leading-snug text-muted-foreground/70 dark:text-slate-100">{escolhido.descricao}</p>}
                     </div>
-                    <button type="button" onClick={() => onEscolher({ rowKey, classeSlug: classe.slug })} className="shrink-0 whitespace-nowrap rounded border border-border/50 px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground">
+                    <button type="button" onClick={() => onEscolher({ rowKey, classeSlug: classe.slug })} className="shrink-0 whitespace-nowrap rounded border border-border/50 px-2 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
                       Trocar
                     </button>
                   </div>
                 ) : (
-                  <button type="button" onClick={() => onEscolher({ rowKey, classeSlug: classe.slug })} className="rounded border border-primary/20 px-2.5 py-1.5 text-[11px] text-primary/80 transition-colors hover:border-primary/40 hover:text-primary">
+                  <button type="button" onClick={() => onEscolher({ rowKey, classeSlug: classe.slug })} className="rounded border border-primary/20 px-2.5 py-1.5 text-xs text-primary/80 transition-colors hover:border-primary/40 hover:text-primary">
                     + Escolher poder
                   </button>
                 ))}
@@ -206,12 +206,13 @@ function ProgressaoClasse({
 
 // ── Ficha da trilha ───────────────────────────────────────────────────────────
 
-function FichaTrilha({
-  trilha, selectedPoderes, onEscolher,
+export function FichaTrilha({
+  trilha, selectedPoderes = {}, onEscolher,
 }: {
   trilha: Trilha
-  selectedPoderes: SelectedPoderes
-  onEscolher: (m: PoderModal) => void
+  selectedPoderes?: SelectedPoderes
+  /** Sem ela, só as habilidades da trilha: a progressão da classe pede a escolha de poderes. */
+  onEscolher?: (m: PoderModal) => void
 }) {
   const [aba, setAba] = useState<'trilha' | 'progressao'>('trilha')
   const classe = trilha.classe
@@ -220,26 +221,26 @@ function FichaTrilha({
     <article className="space-y-5">
       <header className={cn('flex flex-wrap items-center gap-4 rounded-lg border p-4', corClasse(classe))}>
         <div className="min-w-0 flex-[1_1_14rem] space-y-2">
-          <p className="text-[11px] font-extrabold uppercase tracking-[0.18em]">Trilha de {classe.nome}</p>
+          <p className="text-xs font-extrabold uppercase tracking-[0.18em]">Trilha de {classe.nome}</p>
           <h2 className="text-3xl font-extrabold uppercase tracking-wide text-foreground dark:text-slate-100">{trilha.nome}</h2>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground dark:text-slate-100">{trilha.fonte.abreviacao ?? trilha.fonte.nome}</p>
+          <p className="text-xs uppercase tracking-wider text-muted-foreground dark:text-slate-100">{trilha.fonte.abreviacao ?? trilha.fonte.nome}</p>
         </div>
       </header>
 
-      <div role="tablist" aria-label="Seções da trilha" className="flex gap-1 border-b border-border">
+      {onEscolher && <div role="tablist" aria-label="Seções da trilha" className="flex gap-1 border-b border-border">
         {([['trilha', 'Habilidades da trilha'], ['progressao', `Progressão de ${classe.nome}`]] as const).map(([id, rotulo]) => (
           <button key={id} type="button" role="tab" aria-selected={aba === id} onClick={() => setAba(id)} className={cn('-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition-colors', aba === id ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground dark:text-slate-100')}>
             {rotulo}
           </button>
         ))}
-      </div>
+      </div>}
 
-      {aba === 'trilha' ? (
+      {aba === 'trilha' || !onEscolher ? (
         <div className="space-y-5">
           {trilha.descricao && (
             <section>
               <Etiqueta>Descrição</Etiqueta>
-              <p className="text-[14px] leading-relaxed text-foreground/85 dark:text-slate-100" dangerouslySetInnerHTML={{ __html: renderDesc(trilha.descricao) }} />
+              <p className="text-[14px] leading-relaxed text-foreground/90 dark:text-slate-100" dangerouslySetInnerHTML={{ __html: renderDesc(trilha.descricao) }} />
             </section>
           )}
           <section className="space-y-3">
@@ -247,10 +248,10 @@ function FichaTrilha({
             {trilha.habilidades.map((hab) => (
               <div key={hab.id} className="rounded-lg border border-border/60 p-3">
                 <p className="flex flex-wrap items-baseline gap-2">
-                  <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">{nexStr(classe, hab.progressao)}</span>
+                  <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-primary-forte">{nexStr(classe, hab.progressao)}</span>
                   <span className="text-sm font-bold text-foreground dark:text-slate-100">{hab.nome}</span>
                 </p>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-foreground/80 dark:text-slate-100" dangerouslySetInnerHTML={{ __html: renderDesc(hab.descricao) }} />
+                <p className="mt-1.5 text-[13px] leading-relaxed text-foreground/90 dark:text-slate-100" dangerouslySetInnerHTML={{ __html: renderDesc(hab.descricao) }} />
               </div>
             ))}
           </section>
@@ -296,7 +297,7 @@ export function TrilhasClient({ classes, trilhas, poderes, inicial }: Props) {
   const temFiltro = busca.trim() !== '' || classesSel.length > 0 || fontes.length > 0
   const colunas: ColunaCatalogo<Trilha>[] = [
     { rotulo: 'Nome', ordenacao: ordenacaoDe(ordem, setOrdem, 'nome', 'nome-desc'), celula: (t) => t.nome },
-    { rotulo: 'Classe', className: 'w-32', ordenacao: ordenacaoDe(ordem, setOrdem, 'classe', 'classe-desc'), celula: (t) => <span className={cn('inline-block rounded border px-[6px] py-[2px] text-[10px] font-medium leading-tight', corClasse(t.classe))}>{t.classe.nome}</span> },
+    { rotulo: 'Classe', className: 'w-32', ordenacao: ordenacaoDe(ordem, setOrdem, 'classe', 'classe-desc'), celula: (t) => <span className={cn('inline-block rounded border px-[6px] py-[2px] text-xs font-medium leading-tight', corClasse(t.classe))}>{t.classe.nome}</span> },
     { rotulo: 'Fonte', className: 'w-20 max-sm:hidden', ordenacao: ordenacaoDe(ordem, setOrdem, 'fonte', 'fonte-desc'), celula: nomeFonte },
   ]
 

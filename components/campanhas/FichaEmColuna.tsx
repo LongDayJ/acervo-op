@@ -28,7 +28,7 @@ export function DetalhesDaFicha({ agente, comBotao }: { agente: Agente; comBotao
   if (!ficha) return <p role="status" className="text-sm text-muted-foreground">Carregando ficha…</p>
 
   const botao = comBotao && (
-    <Link href={`/fichas/${agente.id}`} className={btnPrimary}>
+    <Link href={`/fichas/${agente.codigo}`} className={btnPrimary}>
       Abrir ficha
     </Link>
   )
@@ -89,7 +89,7 @@ export function DetalhesDaFicha({ agente, comBotao }: { agente: Agente; comBotao
 }
 
 /** Ficha do agente escolhido, em uma coluna ao lado da lista. */
-export default function FichaEmColuna({ agente, onFechar }: { agente: Agente; onFechar: () => void }) {
+export default function FichaEmColuna({ agente, onFechar, acoes }: { agente: Agente; onFechar: () => void; acoes?: React.ReactNode }) {
   return (
     <aside
       aria-label={`Ficha de ${agente.nome}`}
@@ -104,7 +104,7 @@ export default function FichaEmColuna({ agente, onFechar }: { agente: Agente; on
           <p className="text-sm text-muted-foreground">
             {agente.donoNome} {agente.morrendo !== null && <Morrendo turnos={agente.morrendo} />}
           </p>
-          <Link href={`/fichas/${agente.id}`} className={`${btnPrimary} mt-2`}>
+          <Link href={`/fichas/${agente.codigo}`} className={`${btnPrimary} mt-2`}>
             Abrir ficha
           </Link>
         </div>
@@ -117,6 +117,7 @@ export default function FichaEmColuna({ agente, onFechar }: { agente: Agente; on
           <X aria-hidden="true" className="size-5" />
         </button>
       </div>
+      {acoes}
       {agente.recursos && <BarrasDoAgente recursos={agente.recursos} />}
       <DetalhesDaFicha agente={agente} />
     </aside>

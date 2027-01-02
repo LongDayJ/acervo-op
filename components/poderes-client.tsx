@@ -11,7 +11,7 @@ import type { Poder, Elemento } from '@/lib/types'
 const ATRIBUTOS = ['For', 'Agi', 'Int', 'Pre', 'Vig', 'NEX']
 /** Na lista, só as classes levam selo: Geral e Paranormal são texto, para não repetir a cor de uma classe ou de um elemento. */
 const TIPO_EM_TEXTO: Record<string, string> = {
-  Geral: 'text-foreground/85',
+  Geral: 'text-foreground',
   Paranormal: 'font-semibold text-violet-600 dark:text-violet-400',
 }
 
@@ -73,11 +73,11 @@ export function PoderesClient({ poderes, tipos, elementos, inicial }: Props) {
   const temFiltro = busca.trim() !== '' || tiposSel.length > 0 || elsSel.length > 0 || reqs.length > 0 || fontes.length > 0
   const colunas: ColunaCatalogo<Poder>[] = [
     { rotulo: 'Nome', ordenacao: ordenacaoDe(ordem, setOrdem, 'nome', 'nome-desc'), celula: (p) => p.nome },
-    { rotulo: 'Tipo', className: 'w-28', ordenacao: ordenacaoDe(ordem, setOrdem, 'tipo', 'tipo-desc'), celula: (p) => <span className={TIPO_EM_TEXTO[p.tipo] ?? cn('inline-block rounded px-[6px] py-[2px] text-[10px] font-medium leading-tight', getTipoStyle(p.tipo).pill)}>{p.tipo}</span> },
+    { rotulo: 'Tipo', className: 'w-28', ordenacao: ordenacaoDe(ordem, setOrdem, 'tipo', 'tipo-desc'), celula: (p) => <span className={TIPO_EM_TEXTO[p.tipo] ?? cn('inline-block rounded px-[6px] py-[2px] text-xs font-medium leading-tight', getTipoStyle(p.tipo).pill)}>{p.tipo}</span> },
     {
       rotulo: 'Elemento',
       className: 'w-28 max-sm:hidden lg:max-xl:hidden',
-      celula: (p) => (p.elemento ? <span className={cn('inline-block rounded px-[6px] py-[2px] text-[10px] font-medium leading-tight', getElementStyle(p.elemento.nome).pill)}>{p.elemento.nome}</span> : '—'),
+      celula: (p) => (p.elemento ? <span className={cn('inline-block rounded px-[6px] py-[2px] text-xs font-medium leading-tight', getElementStyle(p.elemento.nome).pill)}>{p.elemento.nome}</span> : '—'),
     },
     { rotulo: 'Requisitos', className: 'w-40 max-sm:hidden lg:max-xl:hidden', celula: (p) => <span title={p.requisitos?.join(', ')}>{p.requisitos?.length ? p.requisitos.join(', ') : '—'}</span> },
     { rotulo: 'Fonte', className: 'w-20 max-sm:hidden', ordenacao: ordenacaoDe(ordem, setOrdem, 'fonte', 'fonte-desc'), celula: nomeFonte },

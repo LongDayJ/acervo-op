@@ -46,7 +46,7 @@ const COLUNAS: ColunaOrdenavel<LinhaDeCampanha>[] = [
     celula: (c) => (
       <span className="flex items-center gap-3">
         <CapaMini campanha={c} />
-        <Link href={`/campanhas/${c.id}`} className="min-w-0 truncate rounded py-3 font-semibold text-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Link href={`/campanhas/${c.codigo}`} className="min-w-0 truncate rounded py-3 font-semibold text-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {c.nome}
         </Link>
       </span>

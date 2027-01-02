@@ -90,7 +90,7 @@ export function TabelaOrdenavel<T extends { id: number; nome: string | null }>({
                     type="button"
                     onClick={() => ordenar(c)}
                     className={cn(
-                      'inline-flex min-h-10 items-center gap-1 rounded text-[11px] font-bold uppercase tracking-wide hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      'inline-flex min-h-10 items-center gap-1 rounded text-xs font-bold uppercase tracking-wide hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       ativa ? 'text-primary' : 'text-muted-foreground',
                     )}
                   >
@@ -111,7 +111,7 @@ export function TabelaOrdenavel<T extends { id: number; nome: string | null }>({
               className="cursor-pointer border-b border-border/60 bg-card transition-colors last:border-b-0 hover:bg-[color-mix(in_oklab,var(--accent)_40%,var(--card))]"
             >
               {colunas.map((c, i) => (
-                <td key={c.campo} className={cn('h-12 whitespace-nowrap px-3 text-foreground/85', i === 0 && 'sticky left-0 z-10 max-w-[11.5rem] bg-inherit sm:max-w-[20rem]', c.soLarga && 'max-md:hidden', c.className)}>
+                <td key={c.campo} className={cn('h-12 whitespace-nowrap px-3 text-foreground/90', i === 0 && 'sticky left-0 z-10 max-w-[11.5rem] bg-inherit sm:max-w-[20rem]', c.soLarga && 'max-md:hidden', c.className)}>
                   {c.celula(linha)}
                 </td>
               ))}
